@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from "./routes/__root"
 import { Route as IndexRouteImport } from "./routes/index"
 import { Route as ApiTrpcRouteImport } from "./routes/api/trpc"
+import { Route as ApiAuthSplatRouteImport } from "./routes/api/auth/$"
 import { Route as ApiTrpcSplatRouteImport } from "./routes/api/trpc.$"
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const ApiTrpcRoute = ApiTrpcRouteImport.update({
   path: "/api/trpc",
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: "/api/auth/$",
+  path: "/api/auth/$",
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
   id: "/$",
   path: "/$",
@@ -32,30 +38,34 @@ const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/api/trpc": typeof ApiTrpcRouteWithChildren
+  "/api/auth/$": typeof ApiAuthSplatRoute
   "/api/trpc/$": typeof ApiTrpcSplatRoute
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/api/trpc": typeof ApiTrpcRouteWithChildren
+  "/api/auth/$": typeof ApiAuthSplatRoute
   "/api/trpc/$": typeof ApiTrpcSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   "/": typeof IndexRoute
   "/api/trpc": typeof ApiTrpcRouteWithChildren
+  "/api/auth/$": typeof ApiAuthSplatRoute
   "/api/trpc/$": typeof ApiTrpcSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: "/" | "/api/trpc" | "/api/trpc/$"
+  fullPaths: "/" | "/api/trpc" | "/api/auth/$" | "/api/trpc/$"
   fileRoutesByTo: FileRoutesByTo
-  to: "/" | "/api/trpc" | "/api/trpc/$"
-  id: "__root__" | "/" | "/api/trpc" | "/api/trpc/$"
+  to: "/" | "/api/trpc" | "/api/auth/$" | "/api/trpc/$"
+  id: "__root__" | "/" | "/api/trpc" | "/api/auth/$" | "/api/trpc/$"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiTrpcRoute: typeof ApiTrpcRouteWithChildren
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module "@tanstack/react-router" {
@@ -72,6 +82,13 @@ declare module "@tanstack/react-router" {
       path: "/api/trpc"
       fullPath: "/api/trpc"
       preLoaderRoute: typeof ApiTrpcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    "/api/auth/$": {
+      id: "/api/auth/$"
+      path: "/api/auth/$"
+      fullPath: "/api/auth/$"
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/api/trpc/$": {
@@ -98,6 +115,7 @@ const ApiTrpcRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiTrpcRoute: ApiTrpcRouteWithChildren,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

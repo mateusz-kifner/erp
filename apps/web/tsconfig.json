@@ -28,6 +28,12 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+    // Matches packages/config/tsconfig.base.json and the legacy root
+    // tsconfig: indexed access yields `T | undefined`, so defensive
+    // "row may be missing" checks (e.g. the admin role re-check in
+    // server/trpc.ts) are type-honest instead of lint-flagged as
+    // unnecessary.
+    "noUncheckedIndexedAccess": true
   }
 }

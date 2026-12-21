@@ -29,6 +29,7 @@
     "@bluevoid/spreadsheet": "workspace:*",
     "@bluevoid/user": "workspace:*",
     "drizzle-orm": "0.45.4",
+    "kysely": "0.29.10",
     "postgres": "3.4.11"
   },
   "devDependencies": {

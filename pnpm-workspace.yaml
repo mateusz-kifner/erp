@@ -67,5 +67,14 @@ packageExtensions:
 # app's postgres resolves to 3.4.11 (patch-level, same 3.4 series) —
 # legacy files are untouched and the legacy app runs from `master` with
 # its own lockfile anyway.
+#
+# Same story for `kysely`, this time via the Better Auth stage:
+# @better-auth/drizzle-adapter declares kysely as a peer, so apps/web
+# got the kysely-suffixed drizzle-orm@0.45.4 instance while @bluevoid/db
+# (and the feature packages) kept the unsuffixed one — two instances,
+# same type-identity failure. Declaring kysely in @bluevoid/db's
+# dependencies plus this override pins one kysely version for the whole
+# workspace, so every drizzle-orm consumer resolves the SAME instance.
 overrides:
   postgres: "3.4.11"
+  kysely: "0.29.10"
