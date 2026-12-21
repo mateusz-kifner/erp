@@ -58,3 +58,11 @@ erp/
 - [ ] All WS design deferred to this step's kickoff: scope, transport, topology, handshake — nothing is assumed before then
 - [ ] Replace old `prodServer.ts` (Node http + ws WebSocketServer + tRPC `applyWSSHandler` on PORT+1)
 - [ ] Ship live text chat as the first WS feature
+
+## Step 5 — PWA (skipped for now)
+
+> Skipped in steps 1–4: the new app ships without PWA. The legacy "PWA" is orphaned static files (`public/manifest.webmanifest` + icons, linked from no page), so there is nothing to port — step 5 builds it properly from scratch.
+
+- [ ] Decide scope at kickoff: manifest + icons (installability), service worker / offline strategy, push notifications
+- [ ] Link the manifest from the app and generate icons from the BlueVoid logo (seeds already in repo: `public/bluevoid-*.png`, placeholders in `public/assets/`)
+- [ ] Decide whether `public/notification.ogg` belongs here or to step 4 (it is the old live-notification sound)
