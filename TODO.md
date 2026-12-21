@@ -32,10 +32,10 @@ erp/
 
 ## Step 1 — Scaffold the monorepo
 
-- [ ] pnpm workspace monorepo (pure pnpm, no turbo), Node 22 LTS + latest pnpm
+- [x] pnpm workspace monorepo (pure pnpm, no turbo), Node 22 LTS + latest pnpm
 - [ ] `apps/web` scaffolded via shadcn commands: `npx skills add shadcn/ui` then `npx shadcn@latest init --preset bJfEYdKS --template start` (TanStack Start)
-- [ ] Create `packages/ui`, `packages/test-pages`, `packages/config`, `packages/db`
-- [ ] Root scripts for dev / build / test / lint / typecheck that work from the repo root
+- [x] Create `packages/ui`, `packages/test-pages`, `packages/config`, `packages/db`
+- [x] Root scripts for dev / build / test / lint / typecheck that work from the repo root
 - [ ] End state: empty shell runs in dev, builds clean, old app untouched on `master`
 
 ## Step 2 — Port all features
