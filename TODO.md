@@ -42,7 +42,7 @@ erp/
 
 - [ ] Better Auth: Discord OAuth + email magic link + role gating (port from `src/server/auth`)
 - [x] tRPC v11 stable (latest), wire into apps/web
-- [ ] Drizzle: carry over schema; feature-owned tables; single migration journal in `packages/db`
+- [x] Drizzle: carry over schema; feature-owned tables; single migration journal in `packages/db`
 - [ ] Port all ~37 pages from `src/pages` (barcode, calendar, customer, email, expense, global-properties, order, product, settings, task, user, warehouse + auth)
 - [ ] Port server logic: ~15 tRPC routers, IMAP email (imapflow/mailparser), uploads (formidable/sharp/clamscan), webhooks
 - [ ] i18n (en/pl) carry over
