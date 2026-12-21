@@ -1,0 +1,6 @@
+{
+  "extends": "@bluevoid/config/tsconfig.base.json",
+  "include": [
+    "src"
+  ]
+}

@@ -1,0 +1,244 @@
+import { z } from "zod";
+import { createInsertSchema } from "drizzle-zod";
+import { asc, ilike, not, or, sql, desc, eq } from "drizzle-orm";
+
+import { getDb, type schema } from "@bluevoid/db";
+import type { DB } from "@bluevoid/db";
+
+import { employeeProcedure } from "./trpc";
+import { idRequiredZodSchema } from "./types";
+
+/**
+ * Generic procedure factories shared by the feature routers.
+ * Faithful port of the legacy `src/server/api/procedures.ts`.
+ *
+ * Deviations from legacy (recorded decisions):
+ * - `db` became `getDb()` — the new db client is lazy (no import-time
+ *   connection), so every factory resolves the client per call.
+ * - The legacy `schemaType` (union of every table in the schema
+ *   aggregate, derived from `keyof typeof db.query`) is reproduced here
+ *   from the `@bluevoid/db` client's relational query type — the schema
+ *   namespace also exports relations, so `keyof typeof schema` alone
+ *   would not be tables-only like legacy's.
+ * - drizzle-orm 0.45's builder generics cannot resolve a GENERIC table
+ *   parameter (their conditional return types need the concrete table),
+ *   so the drizzle call sites cast the table through `any` exactly like
+ *   legacy's looser 0.32 generics allowed. The zod input schemas —
+ *   what clients actually depend on for typing — are unaffected.
+ */
+
+type ExtractStringLiterals<T> = T extends `${string}` ? T : never;
+
+/** Legacy `schemaNames` — every table name in the schema aggregate. */
+export type SchemaTableNames = ExtractStringLiterals<keyof DB["query"]>;
+
+/** Legacy `schemaType` — the union of all mounted tables. */
+export type SchemaTable = (typeof schema)[SchemaTableNames];
+
+type ColumnMap<TSchema> = TSchema extends {
+  [column: string]: unknown;
+}
+  ? Record<string, unknown>
+  : never;
+
+const column = <TSchema>(schema: TSchema, key: string) =>
+  (schema as ColumnMap<TSchema>)[key] as any;
+
+export function createProcedureGetAll<TSchema extends SchemaTable>(
+  schema: TSchema,
+) {
+  return employeeProcedure.query(async () => {
+    const db = getDb();
+    const data = await db.select().from(schema as any);
+    return data;
+  });
+}
+
+export function createProcedureGetById<TSchema extends SchemaTable>(
+  schema: TSchema,
+) {
+  return employeeProcedure
+    .input(z.number().or(z.string()))
+    .query(async ({ input: id }) => {
+      if (!(schema && "id" in schema)) {
+        throw new Error(
+          `GetById: Schema ${schema._?.name} does not have property id`,
+        );
+      }
+      const db = getDb();
+      const data = await db
+        .select()
+        .from(schema as any)
+        .where(eq(column(schema, "id"), id as any));
+      return data[0];
+    });
+}
+
+export function createProcedureDeleteById<TSchema extends SchemaTable>(
+  schema: TSchema,
+) {
+  return employeeProcedure
+    .input(z.number().or(z.string()))
+    .mutation(async ({ input: id }) => {
+      if (!(schema && "id" in schema)) {
+        throw new Error(
+          `DeleteById: Schema ${schema._?.name} does not have property id`,
+        );
+      }
+      const db = getDb();
+      const deleted = await db
+        .delete(schema as any)
+        .where(eq(column(schema, "id"), id as any))
+        .returning();
+      return deleted[0];
+    });
+}
+
+export function createProcedureUpdate<TSchema extends SchemaTable>(
+  schema: TSchema,
+) {
+  const zodSchema = createInsertSchema(schema as any).merge(
+    idRequiredZodSchema,
+  );
+  return employeeProcedure.input(zodSchema).query(async ({ input, ctx }) => {
+    if (!(schema && "id" in schema && typeof input?.id === "number")) {
+      throw new Error(
+        `Update: Schema ${schema._?.name} does not have property id`,
+      );
+    }
+    const { id, ...dataToUpdate } = input as { id: number } & Record<
+      string,
+      unknown
+    >;
+    const currentUserId = ctx.session.user.id;
+    const db = getDb();
+    const updated = await db
+      .update(schema as any)
+      .set({
+        ...dataToUpdate,
+        updatedById: currentUserId,
+        updatedAt: new Date(),
+      })
+      .where(eq(column(schema, "id"), id as any))
+      .returning();
+    if (updated[0] === undefined)
+      throw new Error("Update: update failed, requested object not found");
+    return updated[0];
+  });
+}
+
+export function createProcedureOldSearch<TSchema extends SchemaTable>(
+  schema: TSchema,
+) {
+  return employeeProcedure
+    .input(
+      z.object({
+        keys: z.array(z.string()),
+        query: z.string().optional(),
+        sort: z.enum(["desc", "asc"]).default("desc"),
+        sortColumn: z.string().default("name"),
+        excludeKey: z.string().optional(),
+        excludeValue: z.string().optional(),
+        currentPage: z.number().default(1),
+        itemsPerPage: z.number().default(10),
+      }),
+    )
+    .query(async ({ input }) => {
+      const {
+        keys,
+        query,
+        sort,
+        sortColumn,
+        excludeKey,
+        excludeValue,
+        currentPage,
+        itemsPerPage,
+      } = input;
+
+      const queryParam = query && query.length > 0 ? `%${query}%` : undefined;
+
+      const search = queryParam
+        ? keys.map((key) => ilike(column(schema, key), queryParam))
+        : [];
+      const db = getDb();
+      const results = await db
+        .select()
+        .from(schema as any)
+        .where(
+          queryParam
+            ? or(...search)
+            : excludeKey && excludeValue
+              ? not(ilike(column(schema, excludeKey), `${excludeValue}%`))
+              : undefined,
+        )
+        .limit(itemsPerPage)
+        .offset((currentPage - 1) * itemsPerPage)
+        .orderBy((sort === "asc" ? asc : desc)(column(schema, sortColumn)));
+
+      const totalItems = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(schema as any);
+
+      return {
+        results,
+        totalItems: totalItems?.[0]?.count ?? 0,
+      };
+    });
+}
+
+export function createProcedureSimpleSearch<TSchema extends SchemaTable>(
+  schema: TSchema,
+) {
+  return employeeProcedure
+    .input(
+      z.object({
+        keys: z.array(z.string()),
+        query: z.string().optional(),
+        sort: z
+          .union([
+            z.object({
+              id: z.string().default("updatedAt"),
+              desc: z.boolean().default(true),
+            }),
+            z
+              .object({
+                id: z.string().default("updatedAt"),
+                desc: z.boolean().default(true),
+              })
+              .array(),
+          ])
+          .default({ desc: true, id: "updatedAt" }),
+        currentPage: z.number().default(1),
+        itemsPerPage: z.number().default(10),
+      }),
+    )
+    .query(async ({ input }) => {
+      const { keys, query, sort, currentPage, itemsPerPage } = input;
+
+      const queryParam = query && query.length > 0 ? `%${query}%` : undefined;
+
+      const search = queryParam
+        ? keys.map((key) => ilike(column(schema, key), queryParam))
+        : [];
+
+      const order = Array.isArray(sort)
+        ? sort.map((v) => (v.desc ? desc : asc)(column(schema, v.id)))
+        : [(sort.desc ? desc : asc)(column(schema, sort.id))];
+      const db = getDb();
+      const results = await db
+        .select()
+        .from(schema as any)
+        .where(queryParam ? or(...search) : undefined)
+        .limit(itemsPerPage)
+        .offset((currentPage - 1) * itemsPerPage)
+        .orderBy(...order);
+      const totalItems = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(schema as any);
+
+      return {
+        results,
+        totalItems: totalItems?.[0]?.count ?? 0,
+      };
+    });
+}
