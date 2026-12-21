@@ -3,18 +3,23 @@
   "version": "1.2.1",
   "description": "BlueVoid ERP system frontend",
   "scripts": {
-    "dev:wss": "cross-env SKIP_ENV_VALIDATION=1 tsx watch --clear-screen=false --tsconfig='tsconfig.server.json' src/server/wssDevServer.ts",
-    "dev:next": "next dev",
-    "dev": "pnpm run-p dev:*",
-    "build": "next build",
-    "prod": "next start",
-    "lint": "pnpm biome lint --config-path=\"./cli-config\" ./src",
+    "dev": "pnpm -r --parallel --if-present dev",
+    "build": "pnpm -r --if-present build",
+    "test": "pnpm -r --if-present test",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
     "clean": "rm -dr node_modules",
     "node_version": "node --version",
-    "db:push": "drizzle-kit push:pg",
-    "migrate": "cross-env SKIP_ENV_VALIDATION=1 tsx migrate.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "cross-env SKIP_ENV_VALIDATION=1 vitest"
+    "legacy:dev": "pnpm run-p legacy:dev:*",
+    "legacy:dev:next": "next dev",
+    "legacy:dev:wss": "cross-env SKIP_ENV_VALIDATION=1 tsx watch --clear-screen=false --tsconfig='tsconfig.server.json' src/server/wssDevServer.ts",
+    "legacy:build": "next build",
+    "legacy:prod": "next start",
+    "legacy:lint": "pnpm biome lint --config-path=\"./cli-config\" ./src",
+    "legacy:typecheck": "tsc --noEmit",
+    "legacy:test": "cross-env SKIP_ENV_VALIDATION=1 vitest",
+    "legacy:db:push": "drizzle-kit push:pg",
+    "legacy:migrate": "cross-env SKIP_ENV_VALIDATION=1 tsx migrate.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "1.4.2",
@@ -162,7 +167,7 @@
     "initVersion": "7.15.0"
   },
   "engines": {
-    "node": ">20.0.0"
+    "node": ">=22"
   },
-  "packageManager": "pnpm@8.15.4+sha256.cea6d0bdf2de3a0549582da3983c70c92ffc577ff4410cbf190817ddc35137c2"
+  "packageManager": "pnpm@12.30.1"
 }

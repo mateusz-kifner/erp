@@ -1,0 +1,22 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "features/*"
+
+# pnpm 11+ requires an explicit build-script decision for every dependency
+# with install/postinstall scripts (`allowBuilds` replaced
+# onlyBuiltDependencies/ignoredBuiltDependencies, which are now ignored).
+#
+# true  = tooling whose scripts only locate/verify platform binaries already
+#         installed as optional deps (biome, esbuild), sharp's prebuilt
+#         libvips, and core-js's harmless banner script.
+# false = bcrypt 5.1.1 ships no prebuilds for the Node 22/26 ABI, so its
+#         install script would force a node-gyp source compile. The legacy
+#         app is a read-only porting reference on this branch (it runs on
+#         `master`) and auth is rebuilt on Better Auth in step 2.
+allowBuilds:
+  "@biomejs/biome": true
+  core-js: true
+  esbuild: true
+  sharp: true
+  bcrypt: false
