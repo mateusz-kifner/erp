@@ -9,3 +9,7 @@
 // user-management UI land in later step 2 stages.
 export * from "./schema";
 export * from "./validator";
+// The legacy session router (src/server/api/session/router.ts) lives
+// here — it owns no tables of its own and reads this feature's `user`
+// table (recorded home decision, stage B); it mounts under `session`.
+export { sessionRouter } from "./router";

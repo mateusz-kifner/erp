@@ -18,6 +18,7 @@
     "@bluevoid/email": "workspace:*",
     "@bluevoid/order": "workspace:*",
     "@bluevoid/trpc": "workspace:*",
+    "@trpc/server": "11.37.2",
     "drizzle-orm": "0.45.4",
     "drizzle-zod": "0.8.3",
     "zod": "4.6.7"

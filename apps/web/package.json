@@ -19,6 +19,7 @@
     "@bluevoid/customer": "workspace:*",
     "@bluevoid/db": "workspace:*",
     "@bluevoid/email-message": "workspace:*",
+    "@bluevoid/expense": "workspace:*",
     "@bluevoid/file": "workspace:*",
     "@bluevoid/global-property": "workspace:*",
     "@bluevoid/i18n": "workspace:*",
