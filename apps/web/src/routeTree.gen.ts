@@ -17,6 +17,7 @@ import { Route as ErpCalendarRouteImport } from './routes/erp/calendar'
 import { Route as ErpWarehouseRouteImport } from './routes/erp/warehouse'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
+import { Route as ErpBarcodeScannerRouteImport } from './routes/erp/barcode/scanner'
 import { Route as ErpCustomerIndexRouteImport } from './routes/erp/customer/index'
 import { Route as ErpCustomerIdRouteImport } from './routes/erp/customer/$id'
 import { Route as ErpExpenseIndexRouteImport } from './routes/erp/expense/index'
@@ -69,6 +70,11 @@ const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
   id: '/$',
   path: '/$',
   getParentRoute: () => ApiTrpcRoute,
+} as any)
+const ErpBarcodeScannerRoute = ErpBarcodeScannerRouteImport.update({
+  id: '/barcode/scanner',
+  path: '/barcode/scanner',
+  getParentRoute: () => ErpRoute,
 } as any)
 const ErpCustomerIndexRoute = ErpCustomerIndexRouteImport.update({
   id: '/customer/',
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/erp/': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
   '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByTo {
   '/erp': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
   '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
@@ -185,6 +193,7 @@ export interface FileRoutesById {
   '/erp/': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
   '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/erp/'
     | '/api/auth/$'
     | '/api/trpc/$'
+    | '/erp/barcode/scanner'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
     | '/erp/global-properties/$id'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/erp'
     | '/api/auth/$'
     | '/api/trpc/$'
+    | '/erp/barcode/scanner'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
     | '/erp/global-properties/$id'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/erp/'
     | '/api/auth/$'
     | '/api/trpc/$'
+    | '/erp/barcode/scanner'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
     | '/erp/global-properties/$id'
@@ -330,6 +342,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/trpc/$'
       preLoaderRoute: typeof ApiTrpcSplatRouteImport
       parentRoute: typeof ApiTrpcRoute
+    }
+    '/erp/barcode/scanner': {
+      id: '/erp/barcode/scanner'
+      path: '/barcode/scanner'
+      fullPath: '/erp/barcode/scanner'
+      preLoaderRoute: typeof ErpBarcodeScannerRouteImport
+      parentRoute: typeof ErpRoute
     }
     '/erp/customer/': {
       id: '/erp/customer/'
@@ -422,6 +441,7 @@ interface ErpRouteChildren {
   ErpCalendarRoute: typeof ErpCalendarRoute
   ErpWarehouseRoute: typeof ErpWarehouseRoute
   ErpIndexRoute: typeof ErpIndexRoute
+  ErpBarcodeScannerRoute: typeof ErpBarcodeScannerRoute
   ErpCustomerIdRoute: typeof ErpCustomerIdRoute
   ErpExpenseIdRoute: typeof ErpExpenseIdRoute
   ErpGlobalPropertiesIdRoute: typeof ErpGlobalPropertiesIdRoute
@@ -440,6 +460,7 @@ const ErpRouteChildren: ErpRouteChildren = {
   ErpCalendarRoute: ErpCalendarRoute,
   ErpWarehouseRoute: ErpWarehouseRoute,
   ErpIndexRoute: ErpIndexRoute,
+  ErpBarcodeScannerRoute: ErpBarcodeScannerRoute,
   ErpCustomerIdRoute: ErpCustomerIdRoute,
   ErpExpenseIdRoute: ErpExpenseIdRoute,
   ErpGlobalPropertiesIdRoute: ErpGlobalPropertiesIdRoute,
