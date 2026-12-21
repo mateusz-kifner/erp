@@ -20,3 +20,14 @@ allowBuilds:
   esbuild: true
   sharp: true
   bcrypt: false
+  skills: false
+
+permissions:
+  "@tanstack/devtools-vite":
+    skills: false
+  "@tanstack/react-router":
+    skills: false
+  "@tanstack/react-start":
+    skills: false
+  skills:
+    skills: false
