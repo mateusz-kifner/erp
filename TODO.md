@@ -27,7 +27,8 @@ Modernization roadmap for this legacy project. Three sequential steps.
 
 - [ ] Scaffold a new project with the official TanStack CLI: `npx @tanstack/cli create` (TanStack Start)
 - [ ] Rewrite most pages into the new TanStack Start router structure
-- [ ] **Keep the features architecture** — preserve the existing feature-based structure (`src/page-components`, `src/context`, `src/hooks`, `src/server`) when rewriting pages
+- [ ] **Keep the features architecture** and the **server architecture** — files may be mixed, moved, or changed; what matters is that a features-based architecture exists and is logically and soundly made
+- [ ] More sweeping changes to the **UI** are allowed (component functionality rules from Step 3 still apply)
 - [ ] Port server logic (tRPC routers, Drizzle schema, auth) into the new architecture
 - [ ] Re-apply Step 1 work on top of the new scaffold
 - [ ] Final end-to-end verification: dev, build, tests, production deploy
