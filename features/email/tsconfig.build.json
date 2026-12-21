@@ -4,5 +4,11 @@
     "noEmit": false,
     "outDir": "dist",
     "declaration": true
-  }
+  },
+  // Vitest 5.1.2 in this workspace does not apply its default "**/dist/**"
+  // exclude unless passed explicitly, so compiled dist copies of the tests
+  // used to run in parallel with the src copies and race on the shared
+  // ./cache/email directory. Keeping test files out of the build output
+  // removes the double-run at the source.
+  "exclude": ["src/**/*.test.ts"]
 }
