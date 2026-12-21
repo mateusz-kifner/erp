@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema.ts"
+    "./schema": "./src/schema.ts",
+    "./validator": "./src/validator.ts",
+    "./imap": "./src/imap/index.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -15,11 +17,29 @@
   },
   "dependencies": {
     "@bluevoid/db": "workspace:*",
+    "@bluevoid/email-message": "workspace:*",
+    "@bluevoid/file": "workspace:*",
+    "@bluevoid/trpc": "workspace:*",
     "@bluevoid/user": "workspace:*",
-    "drizzle-orm": "0.45.4"
+    "@trpc/server": "11.37.2",
+    "clamscan": "2.3.1",
+    "drizzle-orm": "0.45.4",
+    "drizzle-zod": "0.8.3",
+    "imapflow": "1.0.164",
+    "image-size": "1.1.1",
+    "js-logger": "1.6.1",
+    "lodash": "4.17.21",
+    "mailparser": "3.7.1",
+    "sharp": "0.33.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@bluevoid/config": "workspace:*",
+    "@types/clamscan": "2.0.8",
+    "@types/imapflow": "1.0.19",
+    "@types/lodash": "4.17.7",
+    "@types/mailparser": "3.4.4",
+    "@types/node": "22.20.8",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }
