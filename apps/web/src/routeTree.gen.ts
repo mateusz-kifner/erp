@@ -19,6 +19,7 @@ import { Route as ErpWarehouseRouteImport } from './routes/erp/warehouse'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiFilesFileNameRouteImport } from './routes/api/files/$fileName'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
+import { Route as ApiWebhooksPenpotRouteImport } from './routes/api/webhooks/penpot'
 import { Route as ErpBarcodeScannerRouteImport } from './routes/erp/barcode/scanner'
 import { Route as ErpCustomerIndexRouteImport } from './routes/erp/customer/index'
 import { Route as ErpCustomerIdRouteImport } from './routes/erp/customer/$id'
@@ -87,6 +88,11 @@ const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
   id: '/$',
   path: '/$',
   getParentRoute: () => ApiTrpcRoute,
+} as any)
+const ApiWebhooksPenpotRoute = ApiWebhooksPenpotRouteImport.update({
+  id: '/api/webhooks/penpot',
+  path: '/api/webhooks/penpot',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ErpBarcodeScannerRoute = ErpBarcodeScannerRouteImport.update({
   id: '/barcode/scanner',
@@ -193,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/files/$fileName': typeof ApiFilesFileNameRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/api/webhooks/penpot': typeof ApiWebhooksPenpotRoute
   '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
@@ -222,6 +229,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/files/$fileName': typeof ApiFilesFileNameRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/api/webhooks/penpot': typeof ApiWebhooksPenpotRoute
   '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
@@ -253,6 +261,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/files/$fileName': typeof ApiFilesFileNameRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/api/webhooks/penpot': typeof ApiWebhooksPenpotRoute
   '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/files/$fileName'
     | '/api/trpc/$'
+    | '/api/webhooks/penpot'
     | '/erp/barcode/scanner'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/files/$fileName'
     | '/api/trpc/$'
+    | '/api/webhooks/penpot'
     | '/erp/barcode/scanner'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
@@ -344,6 +355,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/files/$fileName'
     | '/api/trpc/$'
+    | '/api/webhooks/penpot'
     | '/erp/barcode/scanner'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
@@ -371,6 +383,7 @@ export interface RootRouteChildren {
   ApiUploadRoute: typeof ApiUploadRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiFilesFileNameRoute: typeof ApiFilesFileNameRoute
+  ApiWebhooksPenpotRoute: typeof ApiWebhooksPenpotRoute
   ApiEmailUserMailboxUidDownloadFileNameRoute: typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 
@@ -445,6 +458,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/trpc/$'
       preLoaderRoute: typeof ApiTrpcSplatRouteImport
       parentRoute: typeof ApiTrpcRoute
+    }
+    '/api/webhooks/penpot': {
+      id: '/api/webhooks/penpot'
+      path: '/api/webhooks/penpot'
+      fullPath: '/api/webhooks/penpot'
+      preLoaderRoute: typeof ApiWebhooksPenpotRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/erp/barcode/scanner': {
       id: '/erp/barcode/scanner'
@@ -641,6 +661,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiUploadRoute: ApiUploadRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiFilesFileNameRoute: ApiFilesFileNameRoute,
+  ApiWebhooksPenpotRoute: ApiWebhooksPenpotRoute,
   ApiEmailUserMailboxUidDownloadFileNameRoute:
     ApiEmailUserMailboxUidDownloadFileNameRoute,
 }
