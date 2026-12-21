@@ -1,10 +1,13 @@
 import { publicProcedure, router } from "@/server/trpc"
 import { addressRouter } from "@bluevoid/address"
 import { customerRouter } from "@bluevoid/customer"
+import { emailRouter } from "@bluevoid/email"
+import { emailMessageRouter } from "@bluevoid/email-message"
 import { expenseRouter } from "@bluevoid/expense"
 import { globalPropertyRouter } from "@bluevoid/global-property"
 import { orderRouter } from "@bluevoid/order"
 import { productRouter } from "@bluevoid/product"
+import { settingsRouter } from "@bluevoid/settings"
 import { sessionRouter } from "@bluevoid/user"
 import { spreadsheetRouter } from "@bluevoid/spreadsheet"
 
@@ -17,9 +20,13 @@ import { spreadsheetRouter } from "@bluevoid/spreadsheet"
  *
  * Mount names match the legacy root router exactly (camelCase:
  * `globalProperty`, ...). The legacy routers not yet ported (admin,
- * email, emailMessage, file, search, settings, user) mount in later
- * step 2 stages — the file/email-message packages currently carry only
- * the validator/config slices the ORDER domain needs. The legacy
+ * file, search, user) mount in later step 2 stages. Stage D mounted
+ * `email` (the IMAP router), `emailMessage` (fetched messages) and
+ * `settings` — the settings mount carries ONLY the mail-credential
+ * management procedures the legacy settings router held over email's
+ * tables; the settings pages and the rest of the settings domain land
+ * with the settings stage (recorded in features/settings/src/router.ts,
+ * incl. the skipped `randomNumber` WebSocket subscription). The legacy
  * `session` router lives in @bluevoid/user (it owns no tables of its
  * own; recorded decision, stage B). The legacy `barcode` router is NOT
  * mounted here: it is an unmounted copy-paste stub of the expense
@@ -36,10 +43,13 @@ export const appRouter = router({
   })),
   address: addressRouter,
   customer: customerRouter,
+  email: emailRouter,
+  emailMessage: emailMessageRouter,
   expense: expenseRouter,
   globalProperty: globalPropertyRouter,
   order: orderRouter,
   product: productRouter,
+  settings: settingsRouter,
   session: sessionRouter,
   spreadsheet: spreadsheetRouter,
 })

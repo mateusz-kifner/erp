@@ -20,6 +20,7 @@ import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ErpBarcodeScannerRouteImport } from './routes/erp/barcode/scanner'
 import { Route as ErpCustomerIndexRouteImport } from './routes/erp/customer/index'
 import { Route as ErpCustomerIdRouteImport } from './routes/erp/customer/$id'
+import { Route as ErpEmailIndexRouteImport } from './routes/erp/email/index'
 import { Route as ErpExpenseIndexRouteImport } from './routes/erp/expense/index'
 import { Route as ErpExpenseIdRouteImport } from './routes/erp/expense/$id'
 import { Route as ErpGlobalPropertiesIndexRouteImport } from './routes/erp/global-properties/index'
@@ -30,6 +31,10 @@ import { Route as ErpProductIndexRouteImport } from './routes/erp/product/index'
 import { Route as ErpProductIdRouteImport } from './routes/erp/product/$id'
 import { Route as ErpTaskIndexRouteImport } from './routes/erp/task/index'
 import { Route as ErpTaskIdRouteImport } from './routes/erp/task/$id'
+import { Route as ErpEmailUserIndexRouteImport } from './routes/erp/email/$user/index'
+import { Route as ErpEmailUserMailboxIndexRouteImport } from './routes/erp/email/$user/$mailbox/index'
+import { Route as ErpEmailUserMailboxUidRouteImport } from './routes/erp/email/$user/$mailbox/$uid'
+import { Route as ApiEmailUserMailboxUidDownloadFileNameRouteImport } from './routes/api/email/$user/$mailbox/$uid/download/$fileName'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -86,6 +91,11 @@ const ErpCustomerIdRoute = ErpCustomerIdRouteImport.update({
   path: '/customer/$id',
   getParentRoute: () => ErpRoute,
 } as any)
+const ErpEmailIndexRoute = ErpEmailIndexRouteImport.update({
+  id: '/email/',
+  path: '/email/',
+  getParentRoute: () => ErpRoute,
+} as any)
 const ErpExpenseIndexRoute = ErpExpenseIndexRouteImport.update({
   id: '/expense/',
   path: '/expense/',
@@ -137,6 +147,28 @@ const ErpTaskIdRoute = ErpTaskIdRouteImport.update({
   path: '/task/$id',
   getParentRoute: () => ErpRoute,
 } as any)
+const ErpEmailUserIndexRoute = ErpEmailUserIndexRouteImport.update({
+  id: '/email/$user/',
+  path: '/email/$user/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpEmailUserMailboxIndexRoute =
+  ErpEmailUserMailboxIndexRouteImport.update({
+    id: '/email/$user/$mailbox/',
+    path: '/email/$user/$mailbox/',
+    getParentRoute: () => ErpRoute,
+  } as any)
+const ErpEmailUserMailboxUidRoute = ErpEmailUserMailboxUidRouteImport.update({
+  id: '/email/$user/$mailbox/$uid',
+  path: '/email/$user/$mailbox/$uid',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ApiEmailUserMailboxUidDownloadFileNameRoute =
+  ApiEmailUserMailboxUidDownloadFileNameRouteImport.update({
+    id: '/api/email/$user/$mailbox/$uid/download/$fileName',
+    path: '/api/email/$user/$mailbox/$uid/download/$fileName',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -155,11 +187,16 @@ export interface FileRoutesByFullPath {
   '/erp/product/$id': typeof ErpProductIdRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
   '/erp/customer/': typeof ErpCustomerIndexRoute
+  '/erp/email/': typeof ErpEmailIndexRoute
   '/erp/expense/': typeof ErpExpenseIndexRoute
   '/erp/global-properties/': typeof ErpGlobalPropertiesIndexRoute
   '/erp/order/': typeof ErpOrderIndexRoute
   '/erp/product/': typeof ErpProductIndexRoute
   '/erp/task/': typeof ErpTaskIndexRoute
+  '/erp/email/$user/': typeof ErpEmailUserIndexRoute
+  '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
+  '/erp/email/$user/$mailbox/': typeof ErpEmailUserMailboxIndexRoute
+  '/api/email/$user/$mailbox/$uid/download/$fileName': typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -177,11 +214,16 @@ export interface FileRoutesByTo {
   '/erp/product/$id': typeof ErpProductIdRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
   '/erp/customer': typeof ErpCustomerIndexRoute
+  '/erp/email': typeof ErpEmailIndexRoute
   '/erp/expense': typeof ErpExpenseIndexRoute
   '/erp/global-properties': typeof ErpGlobalPropertiesIndexRoute
   '/erp/order': typeof ErpOrderIndexRoute
   '/erp/product': typeof ErpProductIndexRoute
   '/erp/task': typeof ErpTaskIndexRoute
+  '/erp/email/$user': typeof ErpEmailUserIndexRoute
+  '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
+  '/erp/email/$user/$mailbox': typeof ErpEmailUserMailboxIndexRoute
+  '/api/email/$user/$mailbox/$uid/download/$fileName': typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -201,11 +243,16 @@ export interface FileRoutesById {
   '/erp/product/$id': typeof ErpProductIdRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
   '/erp/customer/': typeof ErpCustomerIndexRoute
+  '/erp/email/': typeof ErpEmailIndexRoute
   '/erp/expense/': typeof ErpExpenseIndexRoute
   '/erp/global-properties/': typeof ErpGlobalPropertiesIndexRoute
   '/erp/order/': typeof ErpOrderIndexRoute
   '/erp/product/': typeof ErpProductIndexRoute
   '/erp/task/': typeof ErpTaskIndexRoute
+  '/erp/email/$user/': typeof ErpEmailUserIndexRoute
+  '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
+  '/erp/email/$user/$mailbox/': typeof ErpEmailUserMailboxIndexRoute
+  '/api/email/$user/$mailbox/$uid/download/$fileName': typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -226,11 +273,16 @@ export interface FileRouteTypes {
     | '/erp/product/$id'
     | '/erp/task/$id'
     | '/erp/customer/'
+    | '/erp/email/'
     | '/erp/expense/'
     | '/erp/global-properties/'
     | '/erp/order/'
     | '/erp/product/'
     | '/erp/task/'
+    | '/erp/email/$user/'
+    | '/erp/email/$user/$mailbox/$uid'
+    | '/erp/email/$user/$mailbox/'
+    | '/api/email/$user/$mailbox/$uid/download/$fileName'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -248,11 +300,16 @@ export interface FileRouteTypes {
     | '/erp/product/$id'
     | '/erp/task/$id'
     | '/erp/customer'
+    | '/erp/email'
     | '/erp/expense'
     | '/erp/global-properties'
     | '/erp/order'
     | '/erp/product'
     | '/erp/task'
+    | '/erp/email/$user'
+    | '/erp/email/$user/$mailbox/$uid'
+    | '/erp/email/$user/$mailbox'
+    | '/api/email/$user/$mailbox/$uid/download/$fileName'
   id:
     | '__root__'
     | '/'
@@ -271,11 +328,16 @@ export interface FileRouteTypes {
     | '/erp/product/$id'
     | '/erp/task/$id'
     | '/erp/customer/'
+    | '/erp/email/'
     | '/erp/expense/'
     | '/erp/global-properties/'
     | '/erp/order/'
     | '/erp/product/'
     | '/erp/task/'
+    | '/erp/email/$user/'
+    | '/erp/email/$user/$mailbox/$uid'
+    | '/erp/email/$user/$mailbox/'
+    | '/api/email/$user/$mailbox/$uid/download/$fileName'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -283,6 +345,7 @@ export interface RootRouteChildren {
   ErpRoute: typeof ErpRouteWithChildren
   ApiTrpcRoute: typeof ApiTrpcRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiEmailUserMailboxUidDownloadFileNameRoute: typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -364,6 +427,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ErpCustomerIdRouteImport
       parentRoute: typeof ErpRoute
     }
+    '/erp/email/': {
+      id: '/erp/email/'
+      path: '/email'
+      fullPath: '/erp/email/'
+      preLoaderRoute: typeof ErpEmailIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
     '/erp/expense/': {
       id: '/erp/expense/'
       path: '/expense'
@@ -434,6 +504,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ErpTaskIdRouteImport
       parentRoute: typeof ErpRoute
     }
+    '/erp/email/$user/': {
+      id: '/erp/email/$user/'
+      path: '/email/$user'
+      fullPath: '/erp/email/$user/'
+      preLoaderRoute: typeof ErpEmailUserIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/email/$user/$mailbox/': {
+      id: '/erp/email/$user/$mailbox/'
+      path: '/email/$user/$mailbox'
+      fullPath: '/erp/email/$user/$mailbox/'
+      preLoaderRoute: typeof ErpEmailUserMailboxIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/email/$user/$mailbox/$uid': {
+      id: '/erp/email/$user/$mailbox/$uid'
+      path: '/email/$user/$mailbox/$uid'
+      fullPath: '/erp/email/$user/$mailbox/$uid'
+      preLoaderRoute: typeof ErpEmailUserMailboxUidRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/api/email/$user/$mailbox/$uid/download/$fileName': {
+      id: '/api/email/$user/$mailbox/$uid/download/$fileName'
+      path: '/api/email/$user/$mailbox/$uid/download/$fileName'
+      fullPath: '/api/email/$user/$mailbox/$uid/download/$fileName'
+      preLoaderRoute: typeof ApiEmailUserMailboxUidDownloadFileNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -449,11 +547,15 @@ interface ErpRouteChildren {
   ErpProductIdRoute: typeof ErpProductIdRoute
   ErpTaskIdRoute: typeof ErpTaskIdRoute
   ErpCustomerIndexRoute: typeof ErpCustomerIndexRoute
+  ErpEmailIndexRoute: typeof ErpEmailIndexRoute
   ErpExpenseIndexRoute: typeof ErpExpenseIndexRoute
   ErpGlobalPropertiesIndexRoute: typeof ErpGlobalPropertiesIndexRoute
   ErpOrderIndexRoute: typeof ErpOrderIndexRoute
   ErpProductIndexRoute: typeof ErpProductIndexRoute
   ErpTaskIndexRoute: typeof ErpTaskIndexRoute
+  ErpEmailUserIndexRoute: typeof ErpEmailUserIndexRoute
+  ErpEmailUserMailboxUidRoute: typeof ErpEmailUserMailboxUidRoute
+  ErpEmailUserMailboxIndexRoute: typeof ErpEmailUserMailboxIndexRoute
 }
 
 const ErpRouteChildren: ErpRouteChildren = {
@@ -468,11 +570,15 @@ const ErpRouteChildren: ErpRouteChildren = {
   ErpProductIdRoute: ErpProductIdRoute,
   ErpTaskIdRoute: ErpTaskIdRoute,
   ErpCustomerIndexRoute: ErpCustomerIndexRoute,
+  ErpEmailIndexRoute: ErpEmailIndexRoute,
   ErpExpenseIndexRoute: ErpExpenseIndexRoute,
   ErpGlobalPropertiesIndexRoute: ErpGlobalPropertiesIndexRoute,
   ErpOrderIndexRoute: ErpOrderIndexRoute,
   ErpProductIndexRoute: ErpProductIndexRoute,
   ErpTaskIndexRoute: ErpTaskIndexRoute,
+  ErpEmailUserIndexRoute: ErpEmailUserIndexRoute,
+  ErpEmailUserMailboxUidRoute: ErpEmailUserMailboxUidRoute,
+  ErpEmailUserMailboxIndexRoute: ErpEmailUserMailboxIndexRoute,
 }
 
 const ErpRouteWithChildren = ErpRoute._addFileChildren(ErpRouteChildren)
@@ -493,6 +599,8 @@ const rootRouteChildren: RootRouteChildren = {
   ErpRoute: ErpRouteWithChildren,
   ApiTrpcRoute: ApiTrpcRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiEmailUserMailboxUidDownloadFileNameRoute:
+    ApiEmailUserMailboxUidDownloadFileNameRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
