@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./metadata": "./src/metadata.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -16,6 +17,17 @@
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
+    "@bluevoid/address": "workspace:*",
+    "@bluevoid/customer": "workspace:*",
+    "@bluevoid/email": "workspace:*",
+    "@bluevoid/email-message": "workspace:*",
+    "@bluevoid/expense": "workspace:*",
+    "@bluevoid/file": "workspace:*",
+    "@bluevoid/global-property": "workspace:*",
+    "@bluevoid/order": "workspace:*",
+    "@bluevoid/product": "workspace:*",
+    "@bluevoid/spreadsheet": "workspace:*",
+    "@bluevoid/user": "workspace:*",
     "drizzle-orm": "0.45.4",
     "postgres": "3.4.11"
   },

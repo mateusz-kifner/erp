@@ -55,3 +55,17 @@ packageExtensions:
   drizzle-kit@*:
     dependencies:
       drizzle-orm: "0.45.4"
+
+# drizzle-orm declares `postgres` as an OPTIONAL peer (">=3"). pnpm's
+# autoInstallPeers then resolves it per-package against the versions
+# locked in this repo: feature packages (which have no postgres dep) got
+# the LEGACY root's postgres@3.4.4, while @bluevoid/db (which pins
+# postgres@3.4.11) got 3.4.11 — splitting drizzle-orm@0.45.4 into two
+# .pnpm instances whose types are not mutually assignable (protected
+# class members). Forcing one postgres version keeps a single
+# drizzle-orm instance for the whole workspace. Side effect: the legacy
+# app's postgres resolves to 3.4.11 (patch-level, same 3.4 series) —
+# legacy files are untouched and the legacy app runs from `master` with
+# its own lockfile anyway.
+overrides:
+  postgres: "3.4.11"

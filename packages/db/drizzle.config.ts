@@ -5,9 +5,9 @@ import type { Config } from "drizzle-kit";
  *
  * Ported from the legacy root `drizzle.config.ts`. Differences:
  *
- * - Schema aggregation happens through `src/schema.ts`, which will
- *   re-export every feature package's tables (features own their own
- *   tables; this journal is the single place migrations accumulate).
+ * - Schema aggregation happens through `src/schema.ts`, which re-exports
+ *   every feature package's tables (features own their own tables; this
+ *   journal is the single place migrations accumulate).
  * - `DATABASE_URL` is no longer required at config load: `generate`
  *   never touches the database, and `migrate`/`push` fail loudly on
  *   their own when the URL is missing. (Legacy threw here, which also

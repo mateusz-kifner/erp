@@ -1,10 +1,28 @@
 // Single schema aggregation point for the whole monorepo.
 //
 // Every feature package (features/<feature>) owns its tables and exports
-// its Drizzle schema from its package index; this file re-exports the
-// union so `drizzle-kit generate` always diffs against ALL feature
-// schemas and writes into the ONE migration journal in ./migrations.
+// them through its "./schema" subpath; this file re-exports the union so
+// `drizzle-kit generate` always diffs against ALL feature schemas and
+// writes into the ONE migration journal in ./migrations, and so the app
+// gets every table and relation from a single @bluevoid/db import.
 //
-// Intentionally empty for now — the schema port lands in a later step 2
-// stage. Legacy reference: src/server/db/schemas.ts (root of the repo).
-export type {};
+// The "./schema" subpath — not the feature root — is what gets aggregated
+// here: when feature routers and UI land, the root export surface grows
+// with them, and those dependencies must not be dragged into drizzle-kit's
+// schema bundle.
+//
+// Schema-less domains (admin, barcode, search, session, settings) have
+// nothing to aggregate. The legacy barcode tables are deliberately absent:
+// they were dead code (never in the legacy schemas.ts aggregation, never
+// migrated, unused by the legacy barcode router).
+export * from "@bluevoid/address/schema";
+export * from "@bluevoid/customer/schema";
+export * from "@bluevoid/email/schema";
+export * from "@bluevoid/email-message/schema";
+export * from "@bluevoid/expense/schema";
+export * from "@bluevoid/file/schema";
+export * from "@bluevoid/global-property/schema";
+export * from "@bluevoid/order/schema";
+export * from "@bluevoid/product/schema";
+export * from "@bluevoid/spreadsheet/schema";
+export * from "@bluevoid/user/schema";

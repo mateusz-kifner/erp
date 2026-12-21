@@ -49,3 +49,7 @@ export async function closeDb(): Promise<void> {
 
 export { schema };
 export * from "./schema";
+// Shared audit columns for feature schemas; also available as the
+// "@bluevoid/db/metadata" subpath (the leaf module feature schemas import
+// directly, keeping them clear of this entry point's module cycle).
+export * from "./metadata";
