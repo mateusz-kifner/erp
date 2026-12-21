@@ -29,7 +29,7 @@ export async function getSessionFromHeaders(headers: Headers) {
       warnedUnconfigured = true
       console.warn(
         "[auth] Better Auth is not configured (missing env?) — requests will be treated as unauthenticated. Set BETTER_AUTH_SECRET, BETTER_AUTH_URL and DATABASE_URL.",
-        error,
+        error
       )
     }
     return null
@@ -37,4 +37,6 @@ export async function getSessionFromHeaders(headers: Headers) {
   return auth.api.getSession({ headers })
 }
 
-export type AuthSession = NonNullable<Awaited<ReturnType<typeof getSessionFromHeaders>>>
+export type AuthSession = NonNullable<
+  Awaited<ReturnType<typeof getSessionFromHeaders>>
+>

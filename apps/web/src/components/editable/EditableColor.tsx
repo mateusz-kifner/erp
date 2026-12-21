@@ -1,0 +1,237 @@
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react"
+
+import { useClickOutside } from "@mantine/hooks"
+
+import colorNames from "@/utils/color-names.json"
+import preventLeave from "@/utils/preventLeave"
+
+import { buttonVariants } from "@/components/ui/Button"
+import InputColor from "@/components/ui/ColorPicker/InputColor"
+import DisplayCell from "@/components/ui/DisplayCell"
+import { Label } from "@/components/ui/Label"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/Popover"
+import type EditableInput from "@/types/EditableInput"
+import { cn } from "@/utils/cn"
+import equalHSV from "@/utils/equalHSV"
+import inputFocusAtEndOfLine from "@/utils/inputFocusAtEndOfLine"
+import { IconColorSwatch } from "@tabler/icons-react"
+import tinycolor, { type ColorFormats } from "tinycolor2"
+import { useEditableContext } from "./Editable"
+
+// Scroll in color palette will not work in modal due to radix bug (25.05.2023)
+
+const colorNameKeys = Object.keys(colorNames)
+const colorNamesRGB: [number, number, number][] = colorNameKeys.map((val) => [
+  Number.parseInt(val.substring(1, 3), 16),
+  Number.parseInt(val.substring(3, 5), 16),
+  Number.parseInt(val.substring(5, 7), 16),
+])
+
+export const getColorNameFromHex = (hex: string) => {
+  let name = "Nieznany"
+  if (colorNames[hex as keyof typeof colorNames] !== undefined) {
+    name = colorNames[hex as keyof typeof colorNames]
+  } else {
+    let min = 100000.0
+    let min_index = -1
+
+    const hex_r = Number.parseInt(hex.substring(1, 3), 16)
+    const hex_g = Number.parseInt(hex.substring(3, 5), 16)
+    const hex_b = Number.parseInt(hex.substring(5, 7), 16)
+
+    colorNamesRGB.forEach(([val_r, val_g, val_b], index) => {
+      const weight = Math.sqrt(
+        (val_r - hex_r) * (val_r - hex_r) +
+          (val_g - hex_g) * (val_g - hex_g) +
+          (val_b - hex_b) * (val_b - hex_b)
+      )
+      if (min > weight) {
+        min = weight
+        min_index = index
+      }
+    })
+
+    if (min_index !== -1) {
+      name = `${
+        colorNames[colorNameKeys[min_index] as keyof typeof colorNames]
+      }*`
+    }
+  }
+  return name
+}
+
+interface EditableColorProps extends EditableInput<string> {
+  style?: CSSProperties
+}
+
+const EditableColor = (props: EditableColorProps) => {
+  const {
+    label,
+    value,
+    onSubmit,
+    disabled,
+    required,
+    // style,
+    leftSection,
+    rightSection,
+    // keyName,
+  } = useEditableContext(props)
+  const uuid = useId()
+  const [colorText, setColorText] = useState<string | null>(
+    !!value && value.length > 3 ? value : null
+  )
+
+  const ref = useClickOutside(() => setFocus(false))
+
+  const colorTextObj = tinycolor(colorText ?? "")
+  const colorTextHSV = colorTextObj.toHsv()
+  const [color, setColor] = useState({
+    ...colorTextHSV,
+    h: colorTextHSV.h / 360,
+  })
+
+  const [focus, setFocus] = useState<boolean>(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  // const colorName = useMemo(
+  //   () => (colorText !== null ? getColorNameFromHex(colorText) : ""),
+  //   [colorText]
+  // );
+
+  const setColorViaString = (val: string) => {
+    setColorText(val)
+    const valHSV = tinycolor(val).toHsv()
+    setColor((prev) => (equalHSV(valHSV, prev) ? prev : valHSV))
+  }
+
+  const setColorViaHSVObj = (val: ColorFormats.HSVA) => {
+    const valObj = tinycolor.fromRatio(val)
+    let hex = valObj.toHex8String()
+    if (hex.substring(7) === "ff") {
+      hex = hex.substring(0, 7)
+    }
+    setColorText(hex)
+    setColor((prev) => (equalHSV(val, prev) ? prev : val))
+  }
+
+  const onLoseFocus = () => {
+    if (colorText !== value) {
+      if (!colorText || colorText === null) {
+        onSubmit?.(undefined)
+        setColorText(null)
+        return
+      }
+      const colorObj = tinycolor(colorText)
+      if (colorObj.isValid()) {
+        let hex = colorObj.toHex8String()
+        if (hex.substring(7) === "ff") {
+          hex = hex.substring(0, 7)
+        }
+        onSubmit?.(hex)
+        setColorText(hex)
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (focus) {
+      inputFocusAtEndOfLine(inputRef)
+      window.addEventListener("beforeunload", preventLeave)
+    } else {
+      onLoseFocus()
+      window.removeEventListener("beforeunload", preventLeave)
+    }
+  }, [focus])
+
+  useEffect(() => {
+    return () => {
+      window.removeEventListener("beforeunload", preventLeave)
+    }
+  }, [])
+
+  useEffect(() => {
+    const valueObj = tinycolor(value)
+    const valueHSV = { ...valueObj.toHsv(), h: valueObj.toHsv().h / 360 }
+    if (equalHSV(valueHSV, color)) {
+      setColorViaHSVObj(valueHSV)
+    }
+  }, [value])
+
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: This is intended to be focused with keyboard or mouse, no onPress needed
+    <div
+      className="flex-grow"
+      onClick={() => !disabled && setFocus(true)}
+      onFocus={() => !disabled && setFocus(true)}
+      ref={ref}
+    >
+      <Label
+        label={label}
+        copyValue={colorText ?? ""}
+        htmlFor={`inputColor_${uuid}`}
+      />
+      <DisplayCell
+        className={!colorTextObj.isValid() ? "border-red-500" : ""}
+        leftSection={
+          leftSection ? (
+            leftSection
+          ) : (
+            <div
+              className="relative h-6 w-6 rounded-full before:absolute before:top-[0.0625rem] before:left-[0.0625rem] before:-z-10 before:h-[1.375rem] before:w-[1.375rem] before:rounded-full before:bg-white"
+              style={{ background: colorText ?? "" }}
+            />
+          )
+        }
+        rightSection={
+          <Popover onOpenChange={onLoseFocus} modal={true}>
+            <PopoverTrigger
+              className={cn(
+                buttonVariants({ size: "icon", variant: "ghost" }),
+                "h-8 w-8 text-stone-900 dark:text-stone-200"
+              )}
+            >
+              {rightSection ? (
+                rightSection
+              ) : (
+                // <div className="flex h-11 items-center justify-center">
+                <IconColorSwatch />
+                // </div>
+              )}
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              sideOffset={5}
+              className="w-[420px] overflow-hidden rounded border-gray-400 bg-stone-200 pb-3 shadow data-[state=open]:animate-show dark:border-sky-600 dark:bg-stone-800"
+            >
+              <InputColor value={color} onChange={setColorViaHSVObj} />
+            </PopoverContent>
+          </Popover>
+        }
+        focus={focus}
+      >
+        <input
+          type="text"
+          autoCorrect="false"
+          spellCheck="false"
+          id={`inputColor_${uuid}`}
+          name={`inputColor_${uuid}`}
+          value={colorText ?? ""}
+          onChange={(e) => setColorViaString(e.target.value)}
+          className={
+            "w-full resize-none bg-transparent py-1 text-sm break-words whitespace-pre-line outline-none focus-visible:border-transparent focus-visible:outline-none data-disabled:text-gray-500 dark:data-disabled:text-gray-500"
+          }
+          readOnly={disabled}
+          required={required}
+          autoComplete="off"
+          ref={inputRef}
+        />
+      </DisplayCell>
+    </div>
+  )
+}
+
+export default EditableColor

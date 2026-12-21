@@ -4,6 +4,12 @@
 // plus the tRPC router, service, validator and the addressToString
 // display helper the order/customer UI renders through. The full address
 // UI lands in a later step 2 stage.
+//
+// SERVER-ONLY BARREL WARNING: this entry re-exports the router/service,
+// which reach `getDb()` (the postgres driver). Client code must import
+// the leak-free subpaths instead ("@bluevoid/address/schema" for tables,
+// "@bluevoid/address/utils" for addressToString) — importing "." from a
+// browser module bundles postgres into the client (Buffer is not defined).
 export * from "./schema";
 export * from "./validator";
 export * from "./utils";

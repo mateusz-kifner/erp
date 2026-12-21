@@ -55,6 +55,27 @@ packageExtensions:
   drizzle-kit@*:
     dependencies:
       drizzle-orm: "0.45.4"
+  # The legacy Next.js app at the repo root hoists @types/react@18.3.3 into
+  # the root node_modules. pnpm gives the ported client libraries below no
+  # @types/react of their own (they declare react as a PEER, not @types),
+  # so TypeScript resolving their .d.ts walks up from .pnpm and finds the
+  # legacy 18.3.3 — while apps/web itself uses 19.3.4. React 19 widened
+  # ReactNode (bigint/Promise), so the two unions are not mutually
+  # assignable and every JSX prop crossing one of these libraries errors.
+  # Declaring @types/react as a direct dependency links the app's version
+  # into each package's virtual store dir, which TS finds first.
+  cmdk@*:
+    dependencies:
+      "@types/react": "19.3.4"
+  "@react-spring/web@*":
+    dependencies:
+      "@types/react": "19.3.4"
+  react-spreadsheet@*:
+    dependencies:
+      "@types/react": "19.3.4"
+  react-error-boundary@*:
+    dependencies:
+      "@types/react": "19.3.4"
 
 # drizzle-orm declares `postgres` as an OPTIONAL peer (">=3"). pnpm's
 # autoInstallPeers then resolves it per-package against the versions
@@ -78,3 +99,40 @@ packageExtensions:
 overrides:
   postgres: "3.4.11"
   kysely: "0.29.10"
+  # The legacy app pins every @tiptap package at 2.5.9, but
+  # @tiptap/starter-kit@2.5.9 (and @tiptap/react) declare their extension
+  # deps as ^2.5.9 — pnpm floats those to the latest 2.x (2.27.x), which
+  # imports newer @tiptap/core APIs (`canInsertNode` and friends) that
+  # core 2.5.9 does not export. The legacy app's webpack bundler tolerated
+  # the broken named imports; the Vite/rolldown build fails on them, so
+  # the whole graph is pinned at the legacy version.
+  "@tiptap/core": "2.5.9"
+  "@tiptap/extension-blockquote": "2.5.9"
+  "@tiptap/extension-bold": "2.5.9"
+  "@tiptap/extension-bubble-menu": "2.5.9"
+  "@tiptap/extension-bullet-list": "2.5.9"
+  "@tiptap/extension-code": "2.5.9"
+  "@tiptap/extension-code-block": "2.5.9"
+  "@tiptap/extension-document": "2.5.9"
+  "@tiptap/extension-dropcursor": "2.5.9"
+  "@tiptap/extension-floating-menu": "2.5.9"
+  "@tiptap/extension-gapcursor": "2.5.9"
+  "@tiptap/extension-hard-break": "2.5.9"
+  "@tiptap/extension-heading": "2.5.9"
+  "@tiptap/extension-highlight": "2.5.9"
+  "@tiptap/extension-history": "2.5.9"
+  "@tiptap/extension-horizontal-rule": "2.5.9"
+  "@tiptap/extension-italic": "2.5.9"
+  "@tiptap/extension-link": "2.5.9"
+  "@tiptap/extension-list-item": "2.5.9"
+  "@tiptap/extension-ordered-list": "2.5.9"
+  "@tiptap/extension-paragraph": "2.5.9"
+  "@tiptap/extension-strike": "2.5.9"
+  "@tiptap/extension-subscript": "2.5.9"
+  "@tiptap/extension-superscript": "2.5.9"
+  "@tiptap/extension-text": "2.5.9"
+  "@tiptap/extension-text-align": "2.5.9"
+  "@tiptap/extension-underline": "2.5.9"
+  "@tiptap/pm": "2.5.9"
+  "@tiptap/react": "2.5.9"
+  "@tiptap/starter-kit": "2.5.9"

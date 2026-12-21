@@ -14,6 +14,16 @@ import type { AppRouter } from "@/server/router"
  */
 export const trpc = createTRPCReact<AppRouter>()
 
+/**
+ * The root router's namespace union (`address`, `order`, ...).
+ *
+ * Stands in for the `RouterNames` type the legacy page components import
+ * from `@/utils/trpc` — note the legacy file never actually exported it,
+ * so those imports were dead type references there; here they resolve to
+ * the mounted router names, which is what `entryName` indexes.
+ */
+export type RouterNames = keyof AppRouter["_def"]["procedures"]
+
 export function TrpcProvider({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
     () =>

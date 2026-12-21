@@ -1,7 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { LOCALES, useLocale, useTranslation } from "@bluevoid/i18n"
 
-import { Button } from "@/components/ui/button"
+// The ported ERP pages bring their own legacy shadcn Button
+// (components/ui/Button.tsx, default export); the starter's lowercase
+// button.tsx was removed to keep the two from differing only by file-name
+// casing in the same program (TS1149). The legacy component covers every
+// variant/size this page uses.
+import Button from "@/components/ui/Button"
 import { trpc } from "@/lib/trpc"
 
 export const Route = createFileRoute("/")({ component: App })

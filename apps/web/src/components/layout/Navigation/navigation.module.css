@@ -1,0 +1,26 @@
+/* Tailwind v4: `@apply` inside a CSS module cannot see the app's
+   utilities unless the main stylesheet is referenced (the legacy
+   `tailwindcss-animate` `fade-in` utility lives there now, via
+   tw-animate-css). */
+@reference "../../../styles.css";
+
+@keyframes delay-overflow {
+  to { overflow: visible }
+}
+
+/* Animation is needed to ensure that overflow is applied, alternatively it can be done with 2 different div */
+.navigation-container:hover, .navigation-container:focus-within {
+  animation: 0ms delay-overflow 150ms;
+  animation-fill-mode: forwards;
+
+}
+
+.navigation-container:hover .label,.navigation-container:focus-within .label {
+  @apply fade-in animate-in
+}
+
+.navigation-container:hover .icon,.navigation-container:focus-within .icon {
+  background: var(--bg-gradient);
+}
+
+
