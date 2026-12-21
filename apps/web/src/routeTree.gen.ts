@@ -8,59 +8,104 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as rootRouteImport } from "./routes/__root"
+import { Route as IndexRouteImport } from "./routes/index"
+import { Route as ApiTrpcRouteImport } from "./routes/api/trpc"
+import { Route as ApiTrpcSplatRouteImport } from "./routes/api/trpc.$"
 
 const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+  id: "/",
+  path: "/",
   getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrpcRoute = ApiTrpcRouteImport.update({
+  id: "/api/trpc",
+  path: "/api/trpc",
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
+  id: "/$",
+  path: "/$",
+  getParentRoute: () => ApiTrpcRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  "/": typeof IndexRoute
+  "/api/trpc": typeof ApiTrpcRouteWithChildren
+  "/api/trpc/$": typeof ApiTrpcSplatRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  "/": typeof IndexRoute
+  "/api/trpc": typeof ApiTrpcRouteWithChildren
+  "/api/trpc/$": typeof ApiTrpcSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  "/": typeof IndexRoute
+  "/api/trpc": typeof ApiTrpcRouteWithChildren
+  "/api/trpc/$": typeof ApiTrpcSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: "/" | "/api/trpc" | "/api/trpc/$"
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: "/" | "/api/trpc" | "/api/trpc/$"
+  id: "__root__" | "/" | "/api/trpc" | "/api/trpc/$"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiTrpcRoute: typeof ApiTrpcRouteWithChildren
 }
 
-declare module '@tanstack/react-router' {
+declare module "@tanstack/react-router" {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
+    "/": {
+      id: "/"
+      path: "/"
+      fullPath: "/"
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    "/api/trpc": {
+      id: "/api/trpc"
+      path: "/api/trpc"
+      fullPath: "/api/trpc"
+      preLoaderRoute: typeof ApiTrpcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    "/api/trpc/$": {
+      id: "/api/trpc/$"
+      path: "/$"
+      fullPath: "/api/trpc/$"
+      preLoaderRoute: typeof ApiTrpcSplatRouteImport
+      parentRoute: typeof ApiTrpcRoute
     }
   }
 }
 
+interface ApiTrpcRouteChildren {
+  ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
+}
+
+const ApiTrpcRouteChildren: ApiTrpcRouteChildren = {
+  ApiTrpcSplatRoute: ApiTrpcSplatRoute,
+}
+
+const ApiTrpcRouteWithChildren =
+  ApiTrpcRoute._addFileChildren(ApiTrpcRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiTrpcRoute: ApiTrpcRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
 
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
+import type { getRouter } from "./router.tsx"
+import type { createStart } from "@tanstack/react-start"
+declare module "@tanstack/react-start" {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>

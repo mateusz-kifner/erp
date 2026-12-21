@@ -10,10 +10,19 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "lint": "biome lint src"
+    "lint": "biome lint src drizzle.config.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4",
+    "postgres": "3.4.11"
   },
   "devDependencies": {
     "@bluevoid/config": "workspace:*",
+    "@types/node": "22.20.8",
+    "drizzle-kit": "0.31.11",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }

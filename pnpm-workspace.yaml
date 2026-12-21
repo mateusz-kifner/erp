@@ -29,5 +29,20 @@ permissions:
     skills: false
   "@tanstack/react-start":
     skills: false
+  "@trpc/client":
+    skills: false
+  "@trpc/server":
+    skills: false
   skills:
     skills: false
+
+# drizzle-kit dynamically imports "drizzle-orm/version" from its own
+# realpath inside .pnpm. Without this, Node's upward lookup finds the
+# LEGACY root drizzle-orm@0.32.2 hoisted into the repo-root node_modules
+# and the kit aborts ("requires newer version of drizzle-orm").
+# Declaring drizzle-orm as a dependency of drizzle-kit links the same
+# 0.45.4 copy @bluevoid/db uses (pnpm dedupes identical versions).
+packageExtensions:
+  drizzle-kit@*:
+    dependencies:
+      drizzle-orm: "0.45.4"
