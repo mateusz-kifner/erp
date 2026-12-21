@@ -8,6 +8,13 @@
       "when": 1797827689359,
       "tag": "0000_lying_unicorn",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797829229512,
+      "tag": "0001_new_supreme_intelligence",
+      "breakpoints": true
     }
   ]
 }

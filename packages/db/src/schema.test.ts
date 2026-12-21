@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import * as schema from "./schema";
 
-// Every table of the legacy schema as ported in step 2. The legacy
-// aggregation never included the dead barcode tables (barcodes,
-// barcodes_to_order), so neither does this one.
+// Every table of the monorepo schema: the legacy tables ported in step
+// 2, with the user feature's auth tables reconciled to Better Auth's
+// Drizzle-adapter shapes in the auth stage (verificationToken became
+// verification). The legacy aggregation never included the dead barcode
+// tables (barcodes, barcodes_to_order), so neither does this one.
 const EXPECTED_TABLES = [
   "account",
   "addresses",
@@ -26,7 +28,7 @@ const EXPECTED_TABLES = [
   "session",
   "spreadsheets",
   "user",
-  "verificationToken",
+  "verification",
 ];
 
 describe("schema aggregation", () => {
