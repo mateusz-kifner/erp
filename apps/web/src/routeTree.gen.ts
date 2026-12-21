@@ -21,6 +21,8 @@ import { Route as ErpCustomerIndexRouteImport } from './routes/erp/customer/inde
 import { Route as ErpCustomerIdRouteImport } from './routes/erp/customer/$id'
 import { Route as ErpExpenseIndexRouteImport } from './routes/erp/expense/index'
 import { Route as ErpExpenseIdRouteImport } from './routes/erp/expense/$id'
+import { Route as ErpGlobalPropertiesIndexRouteImport } from './routes/erp/global-properties/index'
+import { Route as ErpGlobalPropertiesIdRouteImport } from './routes/erp/global-properties/$id'
 import { Route as ErpOrderIndexRouteImport } from './routes/erp/order/index'
 import { Route as ErpOrderIdRouteImport } from './routes/erp/order/$id'
 import { Route as ErpProductIndexRouteImport } from './routes/erp/product/index'
@@ -88,6 +90,17 @@ const ErpExpenseIdRoute = ErpExpenseIdRouteImport.update({
   path: '/expense/$id',
   getParentRoute: () => ErpRoute,
 } as any)
+const ErpGlobalPropertiesIndexRoute =
+  ErpGlobalPropertiesIndexRouteImport.update({
+    id: '/global-properties/',
+    path: '/global-properties/',
+    getParentRoute: () => ErpRoute,
+  } as any)
+const ErpGlobalPropertiesIdRoute = ErpGlobalPropertiesIdRouteImport.update({
+  id: '/global-properties/$id',
+  path: '/global-properties/$id',
+  getParentRoute: () => ErpRoute,
+} as any)
 const ErpOrderIndexRoute = ErpOrderIndexRouteImport.update({
   id: '/order/',
   path: '/order/',
@@ -130,11 +143,13 @@ export interface FileRoutesByFullPath {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
+  '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
   '/erp/order/$id': typeof ErpOrderIdRoute
   '/erp/product/$id': typeof ErpProductIdRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
   '/erp/customer/': typeof ErpCustomerIndexRoute
   '/erp/expense/': typeof ErpExpenseIndexRoute
+  '/erp/global-properties/': typeof ErpGlobalPropertiesIndexRoute
   '/erp/order/': typeof ErpOrderIndexRoute
   '/erp/product/': typeof ErpProductIndexRoute
   '/erp/task/': typeof ErpTaskIndexRoute
@@ -149,11 +164,13 @@ export interface FileRoutesByTo {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
+  '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
   '/erp/order/$id': typeof ErpOrderIdRoute
   '/erp/product/$id': typeof ErpProductIdRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
   '/erp/customer': typeof ErpCustomerIndexRoute
   '/erp/expense': typeof ErpExpenseIndexRoute
+  '/erp/global-properties': typeof ErpGlobalPropertiesIndexRoute
   '/erp/order': typeof ErpOrderIndexRoute
   '/erp/product': typeof ErpProductIndexRoute
   '/erp/task': typeof ErpTaskIndexRoute
@@ -170,11 +187,13 @@ export interface FileRoutesById {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
+  '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
   '/erp/order/$id': typeof ErpOrderIdRoute
   '/erp/product/$id': typeof ErpProductIdRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
   '/erp/customer/': typeof ErpCustomerIndexRoute
   '/erp/expense/': typeof ErpExpenseIndexRoute
+  '/erp/global-properties/': typeof ErpGlobalPropertiesIndexRoute
   '/erp/order/': typeof ErpOrderIndexRoute
   '/erp/product/': typeof ErpProductIndexRoute
   '/erp/task/': typeof ErpTaskIndexRoute
@@ -192,11 +211,13 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
+    | '/erp/global-properties/$id'
     | '/erp/order/$id'
     | '/erp/product/$id'
     | '/erp/task/$id'
     | '/erp/customer/'
     | '/erp/expense/'
+    | '/erp/global-properties/'
     | '/erp/order/'
     | '/erp/product/'
     | '/erp/task/'
@@ -211,11 +232,13 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
+    | '/erp/global-properties/$id'
     | '/erp/order/$id'
     | '/erp/product/$id'
     | '/erp/task/$id'
     | '/erp/customer'
     | '/erp/expense'
+    | '/erp/global-properties'
     | '/erp/order'
     | '/erp/product'
     | '/erp/task'
@@ -231,11 +254,13 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
+    | '/erp/global-properties/$id'
     | '/erp/order/$id'
     | '/erp/product/$id'
     | '/erp/task/$id'
     | '/erp/customer/'
     | '/erp/expense/'
+    | '/erp/global-properties/'
     | '/erp/order/'
     | '/erp/product/'
     | '/erp/task/'
@@ -334,6 +359,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ErpExpenseIdRouteImport
       parentRoute: typeof ErpRoute
     }
+    '/erp/global-properties/': {
+      id: '/erp/global-properties/'
+      path: '/global-properties'
+      fullPath: '/erp/global-properties/'
+      preLoaderRoute: typeof ErpGlobalPropertiesIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/global-properties/$id': {
+      id: '/erp/global-properties/$id'
+      path: '/global-properties/$id'
+      fullPath: '/erp/global-properties/$id'
+      preLoaderRoute: typeof ErpGlobalPropertiesIdRouteImport
+      parentRoute: typeof ErpRoute
+    }
     '/erp/order/': {
       id: '/erp/order/'
       path: '/order'
@@ -385,11 +424,13 @@ interface ErpRouteChildren {
   ErpIndexRoute: typeof ErpIndexRoute
   ErpCustomerIdRoute: typeof ErpCustomerIdRoute
   ErpExpenseIdRoute: typeof ErpExpenseIdRoute
+  ErpGlobalPropertiesIdRoute: typeof ErpGlobalPropertiesIdRoute
   ErpOrderIdRoute: typeof ErpOrderIdRoute
   ErpProductIdRoute: typeof ErpProductIdRoute
   ErpTaskIdRoute: typeof ErpTaskIdRoute
   ErpCustomerIndexRoute: typeof ErpCustomerIndexRoute
   ErpExpenseIndexRoute: typeof ErpExpenseIndexRoute
+  ErpGlobalPropertiesIndexRoute: typeof ErpGlobalPropertiesIndexRoute
   ErpOrderIndexRoute: typeof ErpOrderIndexRoute
   ErpProductIndexRoute: typeof ErpProductIndexRoute
   ErpTaskIndexRoute: typeof ErpTaskIndexRoute
@@ -401,11 +442,13 @@ const ErpRouteChildren: ErpRouteChildren = {
   ErpIndexRoute: ErpIndexRoute,
   ErpCustomerIdRoute: ErpCustomerIdRoute,
   ErpExpenseIdRoute: ErpExpenseIdRoute,
+  ErpGlobalPropertiesIdRoute: ErpGlobalPropertiesIdRoute,
   ErpOrderIdRoute: ErpOrderIdRoute,
   ErpProductIdRoute: ErpProductIdRoute,
   ErpTaskIdRoute: ErpTaskIdRoute,
   ErpCustomerIndexRoute: ErpCustomerIndexRoute,
   ErpExpenseIndexRoute: ErpExpenseIndexRoute,
+  ErpGlobalPropertiesIndexRoute: ErpGlobalPropertiesIndexRoute,
   ErpOrderIndexRoute: ErpOrderIndexRoute,
   ErpProductIndexRoute: ErpProductIndexRoute,
   ErpTaskIndexRoute: ErpTaskIndexRoute,

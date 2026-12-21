@@ -30,6 +30,13 @@ const rolePower: Record<string, number> = {
 
 export type RoleGateResult = { ok: true } | { ok: false; redirectTo: string }
 
+// NOTE (stage C): the gates are written as explicit top-level
+// `createServerFn().handler()` calls — NOT a shared factory. TanStack
+// Start's import-protection plugin statically recognizes the
+// `createServerFn(...).handler(...)` shape and keeps the handler body
+// (the `@tanstack/react-start/server` imports) out of the client bundle;
+// wrapping it in a helper function defeats that analysis and fails the
+// build with "[import-protection] Import denied in client environment".
 export const requireEmployee = createServerFn({ method: "GET" }).handler(
   async (): Promise<RoleGateResult> => {
     const session = await getSessionFromHeaders(getRequestHeaders())
@@ -46,5 +53,24 @@ export const requireEmployee = createServerFn({ method: "GET" }).handler(
       return { ok: false, redirectTo: "/" }
     }
     return { ok: true }
-  }
+  },
 )
+
+// Legacy `createRedirectByRole("manager")` — the global-properties pages'
+// gate (stage C addition; the ported pages needed a manager threshold).
+export const requireManager = createServerFn({ method: "GET" }).handler(
+  async (): Promise<RoleGateResult> => {
+    const session = await getSessionFromHeaders(getRequestHeaders())
+    if (!session?.user) {
+      return { ok: false, redirectTo: "/auth/signin-redirect" }
+    }
+    const role = session.user.role
+    const power =
+      rolePower[role ?? "unauthorized"] ?? rolePower.unauthorized ?? 1
+    if (power < (rolePower.manager ?? 10)) {
+      return { ok: false, redirectTo: "/" }
+    }
+    return { ok: true }
+  },
+)
+
