@@ -8,11 +8,17 @@ import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 import { idRequiredZodSchema } from "@bluevoid/trpc";
 
+// NOTE (drizzle-zod 0.8, recorded): overrides apply AS-IS, so the nullable
+// `header_lines` column would become REQUIRED in insert — drizzle-zod 0.5
+// (legacy) wrapped overridden columns `.nullable().optional()` in the insert
+// loop and `.nullable()` in the select loop. The wrappers below restore the
+// legacy effective schema (the order validator embeds this schema for
+// by-value email relations).
 export const selectEmailMessageZodSchema = createSelectSchema(email_messages, {
-  headerLines: z.array(z.string()),
+  headerLines: z.array(z.string()).nullable(),
 });
 export const insertEmailMessageZodSchema = createInsertSchema(email_messages, {
-  headerLines: z.array(z.string()),
+  headerLines: z.array(z.string()).nullable().optional(),
 }).omit({
   createdAt: true,
   createdById: true,

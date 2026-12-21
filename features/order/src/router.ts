@@ -12,7 +12,11 @@ import {
   insertOrderZodSchema,
   updateOrderZodSchema,
 } from "./validator";
-import { employeeProcedure, router } from "@bluevoid/trpc";
+import {
+  employeeProcedure,
+  router,
+  createProcedureSimpleSearch,
+} from "@bluevoid/trpc";
 import {
   and,
   asc,
@@ -30,7 +34,13 @@ import { getDb } from "@bluevoid/db";
 import orderService from "./service";
 import { orders_to_users } from "./schema";
 
-// TODO: implement simpleSearch (legacy TODO, kept)
+// The legacy `// TODO: implement simpleSearch` is RESOLVED here (recorded
+// deviation): the ported order page renders its list through ApiList,
+// which calls `<entryName>.simpleSearch` unconditionally — without this
+// procedure the legacy order list crashes at runtime (the legacy router
+// left the TODO, so the legacy page was broken the same way). The generic
+// factory is the same one the product router uses; `orders` has the
+// `name`/`notes` columns the order list's filterKeys search on.
 
 export const orderRouter = router({
   getFullById: employeeProcedure
@@ -238,4 +248,6 @@ export const orderRouter = router({
         totalItems: totalItems?.[0]?.count ?? 0,
       };
     }),
+
+  simpleSearch: createProcedureSimpleSearch(orders),
 });
