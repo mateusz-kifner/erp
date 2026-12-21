@@ -16,10 +16,16 @@ import { Route as ErpIndexRouteImport } from './routes/erp/index'
 import { Route as ErpWarehouseRouteImport } from './routes/erp/warehouse'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
+import { Route as ErpCustomerIndexRouteImport } from './routes/erp/customer/index'
+import { Route as ErpCustomerIdRouteImport } from './routes/erp/customer/$id'
+import { Route as ErpExpenseIndexRouteImport } from './routes/erp/expense/index'
+import { Route as ErpExpenseIdRouteImport } from './routes/erp/expense/$id'
 import { Route as ErpOrderIndexRouteImport } from './routes/erp/order/index'
 import { Route as ErpOrderIdRouteImport } from './routes/erp/order/$id'
 import { Route as ErpProductIndexRouteImport } from './routes/erp/product/index'
 import { Route as ErpProductIdRouteImport } from './routes/erp/product/$id'
+import { Route as ErpTaskIndexRouteImport } from './routes/erp/task/index'
+import { Route as ErpTaskIdRouteImport } from './routes/erp/task/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -56,6 +62,26 @@ const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => ApiTrpcRoute,
 } as any)
+const ErpCustomerIndexRoute = ErpCustomerIndexRouteImport.update({
+  id: '/customer/',
+  path: '/customer/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpCustomerIdRoute = ErpCustomerIdRouteImport.update({
+  id: '/customer/$id',
+  path: '/customer/$id',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpExpenseIndexRoute = ErpExpenseIndexRouteImport.update({
+  id: '/expense/',
+  path: '/expense/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpExpenseIdRoute = ErpExpenseIdRouteImport.update({
+  id: '/expense/$id',
+  path: '/expense/$id',
+  getParentRoute: () => ErpRoute,
+} as any)
 const ErpOrderIndexRoute = ErpOrderIndexRouteImport.update({
   id: '/order/',
   path: '/order/',
@@ -76,6 +102,16 @@ const ErpProductIdRoute = ErpProductIdRouteImport.update({
   path: '/product/$id',
   getParentRoute: () => ErpRoute,
 } as any)
+const ErpTaskIndexRoute = ErpTaskIndexRouteImport.update({
+  id: '/task/',
+  path: '/task/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpTaskIdRoute = ErpTaskIdRouteImport.update({
+  id: '/task/$id',
+  path: '/task/$id',
+  getParentRoute: () => ErpRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -85,10 +121,16 @@ export interface FileRoutesByFullPath {
   '/erp/': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/erp/customer/$id': typeof ErpCustomerIdRoute
+  '/erp/expense/$id': typeof ErpExpenseIdRoute
   '/erp/order/$id': typeof ErpOrderIdRoute
   '/erp/product/$id': typeof ErpProductIdRoute
+  '/erp/task/$id': typeof ErpTaskIdRoute
+  '/erp/customer/': typeof ErpCustomerIndexRoute
+  '/erp/expense/': typeof ErpExpenseIndexRoute
   '/erp/order/': typeof ErpOrderIndexRoute
   '/erp/product/': typeof ErpProductIndexRoute
+  '/erp/task/': typeof ErpTaskIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -97,10 +139,16 @@ export interface FileRoutesByTo {
   '/erp': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/erp/customer/$id': typeof ErpCustomerIdRoute
+  '/erp/expense/$id': typeof ErpExpenseIdRoute
   '/erp/order/$id': typeof ErpOrderIdRoute
   '/erp/product/$id': typeof ErpProductIdRoute
+  '/erp/task/$id': typeof ErpTaskIdRoute
+  '/erp/customer': typeof ErpCustomerIndexRoute
+  '/erp/expense': typeof ErpExpenseIndexRoute
   '/erp/order': typeof ErpOrderIndexRoute
   '/erp/product': typeof ErpProductIndexRoute
+  '/erp/task': typeof ErpTaskIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -111,10 +159,16 @@ export interface FileRoutesById {
   '/erp/': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/erp/customer/$id': typeof ErpCustomerIdRoute
+  '/erp/expense/$id': typeof ErpExpenseIdRoute
   '/erp/order/$id': typeof ErpOrderIdRoute
   '/erp/product/$id': typeof ErpProductIdRoute
+  '/erp/task/$id': typeof ErpTaskIdRoute
+  '/erp/customer/': typeof ErpCustomerIndexRoute
+  '/erp/expense/': typeof ErpExpenseIndexRoute
   '/erp/order/': typeof ErpOrderIndexRoute
   '/erp/product/': typeof ErpProductIndexRoute
+  '/erp/task/': typeof ErpTaskIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -126,10 +180,16 @@ export interface FileRouteTypes {
     | '/erp/'
     | '/api/auth/$'
     | '/api/trpc/$'
+    | '/erp/customer/$id'
+    | '/erp/expense/$id'
     | '/erp/order/$id'
     | '/erp/product/$id'
+    | '/erp/task/$id'
+    | '/erp/customer/'
+    | '/erp/expense/'
     | '/erp/order/'
     | '/erp/product/'
+    | '/erp/task/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -138,10 +198,16 @@ export interface FileRouteTypes {
     | '/erp'
     | '/api/auth/$'
     | '/api/trpc/$'
+    | '/erp/customer/$id'
+    | '/erp/expense/$id'
     | '/erp/order/$id'
     | '/erp/product/$id'
+    | '/erp/task/$id'
+    | '/erp/customer'
+    | '/erp/expense'
     | '/erp/order'
     | '/erp/product'
+    | '/erp/task'
   id:
     | '__root__'
     | '/'
@@ -151,10 +217,16 @@ export interface FileRouteTypes {
     | '/erp/'
     | '/api/auth/$'
     | '/api/trpc/$'
+    | '/erp/customer/$id'
+    | '/erp/expense/$id'
     | '/erp/order/$id'
     | '/erp/product/$id'
+    | '/erp/task/$id'
+    | '/erp/customer/'
+    | '/erp/expense/'
     | '/erp/order/'
     | '/erp/product/'
+    | '/erp/task/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -215,6 +287,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTrpcSplatRouteImport
       parentRoute: typeof ApiTrpcRoute
     }
+    '/erp/customer/': {
+      id: '/erp/customer/'
+      path: '/customer'
+      fullPath: '/erp/customer/'
+      preLoaderRoute: typeof ErpCustomerIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/customer/$id': {
+      id: '/erp/customer/$id'
+      path: '/customer/$id'
+      fullPath: '/erp/customer/$id'
+      preLoaderRoute: typeof ErpCustomerIdRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/expense/': {
+      id: '/erp/expense/'
+      path: '/expense'
+      fullPath: '/erp/expense/'
+      preLoaderRoute: typeof ErpExpenseIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/expense/$id': {
+      id: '/erp/expense/$id'
+      path: '/expense/$id'
+      fullPath: '/erp/expense/$id'
+      preLoaderRoute: typeof ErpExpenseIdRouteImport
+      parentRoute: typeof ErpRoute
+    }
     '/erp/order/': {
       id: '/erp/order/'
       path: '/order'
@@ -243,25 +343,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ErpProductIdRouteImport
       parentRoute: typeof ErpRoute
     }
+    '/erp/task/': {
+      id: '/erp/task/'
+      path: '/task'
+      fullPath: '/erp/task/'
+      preLoaderRoute: typeof ErpTaskIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/task/$id': {
+      id: '/erp/task/$id'
+      path: '/task/$id'
+      fullPath: '/erp/task/$id'
+      preLoaderRoute: typeof ErpTaskIdRouteImport
+      parentRoute: typeof ErpRoute
+    }
   }
 }
 
 interface ErpRouteChildren {
   ErpWarehouseRoute: typeof ErpWarehouseRoute
   ErpIndexRoute: typeof ErpIndexRoute
+  ErpCustomerIdRoute: typeof ErpCustomerIdRoute
+  ErpExpenseIdRoute: typeof ErpExpenseIdRoute
   ErpOrderIdRoute: typeof ErpOrderIdRoute
   ErpProductIdRoute: typeof ErpProductIdRoute
+  ErpTaskIdRoute: typeof ErpTaskIdRoute
+  ErpCustomerIndexRoute: typeof ErpCustomerIndexRoute
+  ErpExpenseIndexRoute: typeof ErpExpenseIndexRoute
   ErpOrderIndexRoute: typeof ErpOrderIndexRoute
   ErpProductIndexRoute: typeof ErpProductIndexRoute
+  ErpTaskIndexRoute: typeof ErpTaskIndexRoute
 }
 
 const ErpRouteChildren: ErpRouteChildren = {
   ErpWarehouseRoute: ErpWarehouseRoute,
   ErpIndexRoute: ErpIndexRoute,
+  ErpCustomerIdRoute: ErpCustomerIdRoute,
+  ErpExpenseIdRoute: ErpExpenseIdRoute,
   ErpOrderIdRoute: ErpOrderIdRoute,
   ErpProductIdRoute: ErpProductIdRoute,
+  ErpTaskIdRoute: ErpTaskIdRoute,
+  ErpCustomerIndexRoute: ErpCustomerIndexRoute,
+  ErpExpenseIndexRoute: ErpExpenseIndexRoute,
   ErpOrderIndexRoute: ErpOrderIndexRoute,
   ErpProductIndexRoute: ErpProductIndexRoute,
+  ErpTaskIndexRoute: ErpTaskIndexRoute,
 }
 
 const ErpRouteWithChildren = ErpRoute._addFileChildren(ErpRouteChildren)

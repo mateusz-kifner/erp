@@ -8,11 +8,11 @@ import { requireEmployee } from "@/server/rbac"
  * interstitial ("employee" gSSP → beforeLoad requireEmployee) that
  * client-side pushes to `/erp/task`.
  *
- * Port decision (recorded): the legacy redirect target `/erp/task` belongs
- * to the task domain and is NOT ported yet, so it 404s for now — same
- * known limitation as the other unported navigation entries. The redirect
- * page is ported faithfully anyway (instead of leaving `/erp` as an empty
- * layout shell) because the navigation links to `/erp`.
+ * Port decision (recorded, stage A): the redirect page is ported
+ * faithfully (instead of leaving `/erp` as an empty layout shell) because
+ * the navigation links to `/erp`. At stage A the target `/erp/task` was
+ * unported and 404ed; the stage-B task port made it a real route, so the
+ * push now lands on the task page (typed `to` instead of `href`).
  */
 export const Route = createFileRoute("/erp/")({
   beforeLoad: async () => {
@@ -27,11 +27,10 @@ function ErpIndexPage() {
 
   // Legacy: `void router.push("/erp/task")` in a depless useEffect (fires
   // on every render); the single navigate effect below is the faithful
-  // TanStack equivalent. `href` (not `to`) because /erp/task is not ported
-  // and therefore not in the typed route tree — an unknown href renders the
-  // notFound route, same 404 the legacy push produced.
+  // TanStack equivalent. Typed `to` — /erp/task is a registered route
+  // since the stage-B task port.
   useEffect(() => {
-    void navigate({ href: "/erp/task" })
+    void navigate({ to: "/erp/task" })
   }, [navigate])
 
   return (
