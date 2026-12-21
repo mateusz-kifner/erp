@@ -1,6 +1,7 @@
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
 import { TanStackDevtools } from "@tanstack/react-devtools"
+import { TranslationsProvider, useLocale } from "@bluevoid/i18n"
 
 import { TrpcProvider } from "@/lib/trpc"
 
@@ -33,12 +34,24 @@ export const Route = createRootRoute({
       <p>The requested page could not be found.</p>
     </main>
   ),
-  shellComponent: RootDocument,
+  shellComponent: AppShell,
 })
 
-function RootDocument({ children }: { children: React.ReactNode }) {
+// The i18n provider wraps the whole shell so every route (and the <html lang>
+// attribute below) sees the active locale — the TanStack Start counterpart of
+// the legacy app-wide `router.locale` / `useTranslation` setup.
+function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <TranslationsProvider>
+      <RootDocument>{children}</RootDocument>
+    </TranslationsProvider>
+  )
+}
+
+function RootDocument({ children }: { children: React.ReactNode }) {
+  const { locale } = useLocale()
+  return (
+    <html lang={locale}>
       <head>
         <HeadContent />
       </head>

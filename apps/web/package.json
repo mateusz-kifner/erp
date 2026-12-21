@@ -16,6 +16,7 @@
     "@base-ui/react": "1.10.0",
     "@better-auth/drizzle-adapter": "1.7.31",
     "@bluevoid/db": "workspace:*",
+    "@bluevoid/i18n": "workspace:*",
     "@fontsource-variable/geist": "5.3.1",
     "@tabler/icons-react": "3.60.0",
     "@tailwindcss/vite": "4.3.5",
