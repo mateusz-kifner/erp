@@ -52,5 +52,14 @@ cache/*
 cache/email/*
 !cache/email
 !cache/email/.gitkeep
+
+# The patterns above are anchored to the repo root (legacy Next.js CWD).
+# The new web server runs from apps/web and feature tests from features/*,
+# so the email/IMAP runtime dirs (./cache/email, ./uploads relative to
+# CWD) also appear there — ignore them at any depth.
+**/uploads/*
+!**/uploads/.gitkeep
+**/cache/email/*
+!**/cache/email/.gitkeep
 tsconfig.tsbuildinfo
 targets.list
