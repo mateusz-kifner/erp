@@ -15,17 +15,23 @@ export const selectGlobalPropertiesZodSchema = createSelectSchema(
     data: z.string().array().nullable(),
   },
 );
+// NOTE (drizzle-zod 0.8, recorded): overrides apply AS-IS, so the nullable
+// `data` column (DB default `ARRAY[]`) would become REQUIRED in insert/
+// update — drizzle-zod 0.5 (legacy) wrapped overridden columns
+// `.nullable().optional()` in the insert loop. The wrappers below restore
+// the legacy effective schema (the settings UI creates/updates rows with
+// partial payloads).
 export const insertGlobalPropertiesZodSchema = createInsertSchema(
   global_properties,
   {
-    data: z.array(z.string()),
+    data: z.array(z.string()).nullable().optional(),
   },
 );
 
 export const updateGlobalPropertiesZodSchema = createInsertSchema(
   global_properties,
   {
-    data: z.array(z.string()),
+    data: z.array(z.string()).nullable().optional(),
     name: z.string().optional(),
     category: z.string().optional(),
   },
