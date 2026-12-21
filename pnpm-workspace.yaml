@@ -3,6 +3,15 @@ packages:
   - "packages/*"
   - "features/*"
 
+# Feature schemas reference each other's tables both ways (FKs and
+# relations mirror the legacy schema, e.g. orders ↔ spreadsheets,
+# files ↔ email_messages, users ↔ email_credentials), so the workspace
+# dependency graph is deliberately cyclic. The recursive task runner
+# (pnpm -r typecheck/lint/build/test) refuses cyclic task graphs without
+# this; the tasks are per-package and order-independent (packages are
+# consumed as source via their exports, never as build artifacts).
+ignoreWorkspaceCycles: true
+
 # pnpm 11+ requires an explicit build-script decision for every dependency
 # with install/postinstall scripts (`allowBuilds` replaced
 # onlyBuiltDependencies/ignoredBuiltDependencies, which are now ignored).
