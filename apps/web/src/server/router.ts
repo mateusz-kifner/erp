@@ -4,6 +4,7 @@ import { customerRouter } from "@bluevoid/customer"
 import { emailRouter } from "@bluevoid/email"
 import { emailMessageRouter } from "@bluevoid/email-message"
 import { expenseRouter } from "@bluevoid/expense"
+import { fileRouter } from "@bluevoid/file"
 import { globalPropertyRouter } from "@bluevoid/global-property"
 import { orderRouter } from "@bluevoid/order"
 import { productRouter } from "@bluevoid/product"
@@ -20,16 +21,18 @@ import { spreadsheetRouter } from "@bluevoid/spreadsheet"
  *
  * Mount names match the legacy root router exactly (camelCase:
  * `globalProperty`, ...). The legacy routers not yet ported (admin,
- * file, search, user) mount in later step 2 stages. Stage D mounted
+ * search, user) mount in later step 2 stages. Stage D mounted
  * `email` (the IMAP router), `emailMessage` (fetched messages) and
  * `settings` — the settings mount carries ONLY the mail-credential
  * management procedures the legacy settings router held over email's
  * tables; the settings pages and the rest of the settings domain land
  * with the settings stage (recorded in features/settings/src/router.ts,
- * incl. the skipped `randomNumber` WebSocket subscription). The legacy
- * `session` router lives in @bluevoid/user (it owns no tables of its
- * own; recorded decision, stage B). The legacy `barcode` router is NOT
- * mounted here: it is an unmounted copy-paste stub of the expense
+ * incl. the skipped `randomNumber` WebSocket subscription). Stage E
+ * mounted `file` (the legacy file router over the files table; the
+ * upload/download HTTP routes live in apps/web/src/routes/api/). The
+ * legacy `session` router lives in @bluevoid/user (it owns no tables of
+ * its own; recorded decision, stage B). The legacy `barcode` router is
+ * NOT mounted here: it is an unmounted copy-paste stub of the expense
  * router (same procedures over the same `expenses` table, same
  * getById-deletes bug) — recorded in the stage B report.
  *
@@ -46,6 +49,7 @@ export const appRouter = router({
   email: emailRouter,
   emailMessage: emailMessageRouter,
   expense: expenseRouter,
+  file: fileRouter,
   globalProperty: globalPropertyRouter,
   order: orderRouter,
   product: productRouter,

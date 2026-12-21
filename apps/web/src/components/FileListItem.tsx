@@ -108,8 +108,9 @@ const FileListItem = (props: FileListItemProps) => {
 
         {!disableDownload && (
           // Plain anchor, not a router Link: this is the file-download API
-          // endpoint (the file domain's upload/download router lands in a
-          // later step 2 stage — until then this 404s, like an <a> would).
+          // endpoint (/api/files/$fileName — the file domain's TanStack
+          // Start server route, ported in stage E from the legacy Next
+          // API route src/pages/api/files/[fileName].ts).
           <a
             href={`/api/files/${value?.filename}${
               value?.token && value.token.length > 0

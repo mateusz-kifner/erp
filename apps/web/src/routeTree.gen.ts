@@ -12,10 +12,12 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ErpRouteImport } from './routes/erp'
 import { Route as ApiTrpcRouteImport } from './routes/api/trpc'
+import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as ErpIndexRouteImport } from './routes/erp/index'
 import { Route as ErpCalendarRouteImport } from './routes/erp/calendar'
 import { Route as ErpWarehouseRouteImport } from './routes/erp/warehouse'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiFilesFileNameRouteImport } from './routes/api/files/$fileName'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ErpBarcodeScannerRouteImport } from './routes/erp/barcode/scanner'
 import { Route as ErpCustomerIndexRouteImport } from './routes/erp/customer/index'
@@ -51,6 +53,11 @@ const ApiTrpcRoute = ApiTrpcRouteImport.update({
   path: '/api/trpc',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUploadRoute = ApiUploadRouteImport.update({
+  id: '/api/upload',
+  path: '/api/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ErpIndexRoute = ErpIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -69,6 +76,11 @@ const ErpWarehouseRoute = ErpWarehouseRouteImport.update({
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFilesFileNameRoute = ApiFilesFileNameRouteImport.update({
+  id: '/api/files/$fileName',
+  path: '/api/files/$fileName',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
@@ -174,10 +186,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/erp': typeof ErpRouteWithChildren
   '/api/trpc': typeof ApiTrpcRouteWithChildren
+  '/api/upload': typeof ApiUploadRoute
   '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/erp/': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/files/$fileName': typeof ApiFilesFileNameRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
@@ -201,10 +215,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/trpc': typeof ApiTrpcRouteWithChildren
+  '/api/upload': typeof ApiUploadRoute
   '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/erp': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/files/$fileName': typeof ApiFilesFileNameRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
@@ -230,10 +246,12 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/erp': typeof ErpRouteWithChildren
   '/api/trpc': typeof ApiTrpcRouteWithChildren
+  '/api/upload': typeof ApiUploadRoute
   '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/erp/': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/files/$fileName': typeof ApiFilesFileNameRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
@@ -260,10 +278,12 @@ export interface FileRouteTypes {
     | '/'
     | '/erp'
     | '/api/trpc'
+    | '/api/upload'
     | '/erp/calendar'
     | '/erp/warehouse'
     | '/erp/'
     | '/api/auth/$'
+    | '/api/files/$fileName'
     | '/api/trpc/$'
     | '/erp/barcode/scanner'
     | '/erp/customer/$id'
@@ -287,10 +307,12 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/api/trpc'
+    | '/api/upload'
     | '/erp/calendar'
     | '/erp/warehouse'
     | '/erp'
     | '/api/auth/$'
+    | '/api/files/$fileName'
     | '/api/trpc/$'
     | '/erp/barcode/scanner'
     | '/erp/customer/$id'
@@ -315,10 +337,12 @@ export interface FileRouteTypes {
     | '/'
     | '/erp'
     | '/api/trpc'
+    | '/api/upload'
     | '/erp/calendar'
     | '/erp/warehouse'
     | '/erp/'
     | '/api/auth/$'
+    | '/api/files/$fileName'
     | '/api/trpc/$'
     | '/erp/barcode/scanner'
     | '/erp/customer/$id'
@@ -344,7 +368,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ErpRoute: typeof ErpRouteWithChildren
   ApiTrpcRoute: typeof ApiTrpcRouteWithChildren
+  ApiUploadRoute: typeof ApiUploadRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiFilesFileNameRoute: typeof ApiFilesFileNameRoute
   ApiEmailUserMailboxUidDownloadFileNameRoute: typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 
@@ -369,6 +395,13 @@ declare module '@tanstack/react-router' {
       path: '/api/trpc'
       fullPath: '/api/trpc'
       preLoaderRoute: typeof ApiTrpcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/upload': {
+      id: '/api/upload'
+      path: '/api/upload'
+      fullPath: '/api/upload'
+      preLoaderRoute: typeof ApiUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/erp/': {
@@ -397,6 +430,13 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/files/$fileName': {
+      id: '/api/files/$fileName'
+      path: '/api/files/$fileName'
+      fullPath: '/api/files/$fileName'
+      preLoaderRoute: typeof ApiFilesFileNameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/trpc/$': {
@@ -598,19 +638,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ErpRoute: ErpRouteWithChildren,
   ApiTrpcRoute: ApiTrpcRouteWithChildren,
+  ApiUploadRoute: ApiUploadRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiFilesFileNameRoute: ApiFilesFileNameRoute,
   ApiEmailUserMailboxUidDownloadFileNameRoute:
     ApiEmailUserMailboxUidDownloadFileNameRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}
