@@ -45,7 +45,7 @@ erp/
 - [x] Drizzle: carry over schema; feature-owned tables; single migration journal in `packages/db`
 - [ ] Port all ~37 pages from `src/pages` (barcode, calendar, customer, email, expense, global-properties, order, product, settings, task, user, warehouse + auth)
 - [ ] Port server logic: ~15 tRPC routers, IMAP email (imapflow/mailparser), uploads (formidable/sharp/clamscan), webhooks
-- [ ] i18n (en/pl) carry over
+- [x] i18n (en/pl) carry over
 - [ ] **No WebSocket** — live notifications absent until step 4
 - [ ] End state: every old feature reachable and functional in the new app
 
