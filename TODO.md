@@ -1,44 +1,60 @@
 # TODO — BlueVoid ERP Modernization
 
-Modernization roadmap for this legacy project. Three sequential steps.
+Big-bang migration: the old Next.js 14 app is **never upgraded** — it stays on `master` as a reference until feature parity is reached. The new pnpm monorepo lives in this repo on `new_2026`.
 
 > **Workflow rule:** always commit and push changes to the `new_2026` branch.
 
-## Step 1 — Update all libraries & migrate to newest versions
+> **To be done later:** deployment / CI / CD are out of scope for all four steps.
 
-> ⚠️ The current build is **not stable** — the upgrade will likely surface errors.
-> **Fix every error encountered** along the way; the project must end this step building and running cleanly.
+## Target layout
 
-- [ ] Upgrade tooling: pnpm (8 → latest), Node (>= 20 → current LTS), TypeScript 5.5 → latest
-- [ ] Next.js 14 → 15 (fix breaking changes; router migration happens in Step 2)
-- [ ] React 18 → 19 + matching `@types/react`
-- [ ] tRPC `11.0.0-rc.477` → stable tRPC v11
-- [ ] Auth: next-auth v4 → Auth.js (next-auth v5) with Drizzle adapter
-- [ ] Drizzle ORM + drizzle-kit → latest (review schema/migration API changes)
-- [ ] Tailwind CSS 3 → 4 (CSS-based config, drop `tailwindcss-animate`, update PostCSS)
-- [ ] TanStack Query / React Table / Form → latest
-- [ ] Biome 1.8 → latest
-- [ ] Bump all remaining dependencies (`@radix-ui/*`, tiptap, sonner, vaul, zod, etc.) to latest
-- [ ] Fix all resulting build/type/lint/test errors until `build`, `typecheck`, `lint`, `test` pass
+```
+erp/
+├── apps/
+│   └── web/              # main app: shell + auth (TanStack Start)
+├── features/             # domain plugin packages, one dir per feature
+│   └── <feature>/        # each owns its tables, tRPC router and UI, exported via index.ts
+└── packages/
+    ├── ui/               # shared UI components (shadcn-based), reused by future sub-apps
+    ├── test-pages/       # dev-only package: one test page per component
+    ├── db/               # thin Drizzle client + ONE migration journal aggregating feature schemas
+    └── config/           # shared tsconfig / tooling config
+```
 
-## Step 2 — Migrate to TanStack Start
+- Features are workspace packages (schema + router + UI via `index.ts`); each feature owns its own tables (prefixes optional/deferred).
+- Better Auth is **core** (app-level), not a feature.
+- Rendering rule: public/auth pages SSR where helpful; authenticated ERP screens client-rendered (judged per page).
 
-> Not T3 Stack. TanStack Start is a new router-based project — **most pages will need to be rewritten**.
+## Step 1 — Scaffold the monorepo
 
-- [ ] Scaffold a new project with the official TanStack CLI: `npx @tanstack/cli create` (TanStack Start)
-- [ ] Rewrite most pages into the new TanStack Start router structure
-- [ ] **Keep the features architecture** and the **server architecture** — files may be mixed, moved, or changed; what matters is that a features-based architecture exists and is logically and soundly made
-- [ ] More sweeping changes to the **UI** are allowed (component functionality rules from Step 3 still apply)
-- [ ] Port server logic (tRPC routers, Drizzle schema, auth) into the new architecture
-- [ ] Re-apply Step 1 work on top of the new scaffold
-- [ ] Final end-to-end verification: dev, build, tests, production deploy
+- [ ] pnpm workspace monorepo (pure pnpm, no turbo), Node 22 LTS + latest pnpm
+- [ ] `apps/web` scaffolded via shadcn commands: `npx skills add shadcn/ui` then `npx shadcn@latest init --preset bJfEYdKS --template start` (TanStack Start)
+- [ ] Create `packages/ui`, `packages/test-pages`, `packages/config`, `packages/db`
+- [ ] Root scripts for dev / build / test / lint / typecheck that work from the repo root
+- [ ] End state: empty shell runs in dev, builds clean, old app untouched on `master`
 
-## Step 3 — Rebuild shadcn/ui components
+## Step 2 — Port all features
 
-- [ ] Create a **new temp project** and install shadcn CLI, then install **all base UI components** from the shadcn library as a reference base
-- [ ] Reference for the modern shadcn/theming setup: [`charger-configurator`](/home/tyfon/Programming/OLD/React/charger-configurator) (new-york style, Tailwind 4 CSS variables, lucide icons)
-- [ ] **Do NOT blindly overwrite** existing components — most differ from the shadcn base
-- [ ] Overwrite a component with its shadcn version **only if functionality is preserved**
-- [ ] The only acceptance criterion is **functionality** — the look may change after migration
-- [ ] Add **tests for the components**
-- [ ] Ensure a **test page exists for every single component**; newer shadcn components have no corresponding test page yet — add those as well
+- [ ] Better Auth: Discord OAuth + email magic link + role gating (port from `src/server/auth`)
+- [ ] tRPC v11 stable (latest), wire into apps/web
+- [ ] Drizzle: carry over schema; feature-owned tables; single migration journal in `packages/db`
+- [ ] Port all ~37 pages from `src/pages` (barcode, calendar, customer, email, expense, global-properties, order, product, settings, task, user, warehouse + auth)
+- [ ] Port server logic: ~15 tRPC routers, IMAP email (imapflow/mailparser), uploads (formidable/sharp/clamscan), webhooks
+- [ ] i18n (en/pl) carry over
+- [ ] **No WebSocket** — live notifications absent until step 4
+- [ ] End state: every old feature reachable and functional in the new app
+
+## Step 3 — Rebuild the UI
+
+- [ ] Build out `packages/ui` from the shadcn base (reference: `charger-configurator` — new-york style, Tailwind 4 CSS variables, lucide icons)
+- [ ] Do NOT blindly overwrite existing components — most differ from the shadcn base; overwrite only if functionality is preserved
+- [ ] The only acceptance criterion is **functionality** — the look may change
+- [ ] `packages/test-pages`: one page per component (charger-configurator `/test` pattern), including newer shadcn components and custom ones (ColorPicker, MultiSelect, DisplayCell, Pagination…); imported dev-only
+- [ ] Component tests (vitest + jsdom already configured); today zero component tests exist
+- [ ] Heavy client deps carried over as needed: react-spreadsheet, tiptap, quagga2, react-webcam, svg.js
+
+## Step 4 — Live chat (stub today, design at kickoff)
+
+- [ ] All WS design deferred to this step's kickoff: scope, transport, topology, handshake — nothing is assumed before then
+- [ ] Replace old `prodServer.ts` (Node http + ws WebSocketServer + tRPC `applyWSSHandler` on PORT+1)
+- [ ] Ship live text chat as the first WS feature
