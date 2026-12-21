@@ -142,7 +142,7 @@ const App: AppType<{ session: Session | null }> = ({
           <TooltipProvider>
             <Layout>
               <Head>
-                <title>ShirtERP</title>
+                <title>BlueVoid ERP</title>
               </Head>
               <ErrorBoundary fallback={<h1>Application crashed</h1>}>
                 <Component {...pageProps} />

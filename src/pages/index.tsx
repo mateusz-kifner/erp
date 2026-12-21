@@ -12,7 +12,7 @@ const Main = () => {
   return (
     <div className="mx-auto flex max-w-lg flex-col justify-center gap-8 pt-20 font-bold">
       <img
-        src="https://shirterp.eu/logo.png"
+        src="/logo.png"
         alt={env.NEXT_PUBLIC_ORGANIZATION_NAME}
       />
 

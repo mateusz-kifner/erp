@@ -52,7 +52,7 @@ function html(params: {
     style="background: #141213; max-width: 600px; margin: auto; padding:42px 0; border-radius: 10px;">
     <tr>
       <td align="center" style="padding: 10px 0px">
-        <img src="https://shirterp.eu/logo.png" alt="ShirtERP"
+        <img src="${new URL(url).origin}/logo.png" alt="BlueVoid ERP"
         >
       </td>
     </tr>

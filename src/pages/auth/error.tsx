@@ -30,8 +30,8 @@ function AuthErrorPage() {
     <div className="flex h-screen w-full flex-col items-center justify-center">
       <div className="flex max-w-lg flex-col gap-4 rounded border border-stone-600 border-solid bg-stone-800 p-8">
         <img
-          src="https://shirterp.eu/logo.png"
-          alt="ShirtERP"
+          src="/logo.png"
+          alt="BlueVoid ERP"
           className="object-scale-down"
         />
         <h3 className="text-center">{env.NEXT_PUBLIC_ORGANIZATION_NAME}</h3>

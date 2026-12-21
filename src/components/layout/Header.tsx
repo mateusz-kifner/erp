@@ -41,7 +41,7 @@ const Header = () => {
             <Link href="/erp/task" className="cursor-default">
               <img
                 src="/assets/logo_micro.png"
-                alt="Shirt Dip ERP"
+                alt="BlueVoid ERP"
                 className="h-10"
               />
             </Link>

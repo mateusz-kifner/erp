@@ -1,7 +1,7 @@
 {
-  "name": "shirt-erp",
+  "name": "bluevoid-erp",
   "version": "1.2.1",
-  "description": "ShirtERP system frontend",
+  "description": "BlueVoid ERP system frontend",
   "scripts": {
     "dev:wss": "cross-env SKIP_ENV_VALIDATION=1 tsx watch --clear-screen=false --tsconfig='tsconfig.server.json' src/server/wssDevServer.ts",
     "dev:next": "next dev",

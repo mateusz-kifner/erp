@@ -37,7 +37,7 @@ export const env = createEnv({
       (v) => v === "true" || v === "1",
       z.boolean().default(false),
     ),
-    NEXT_PUBLIC_ORGANIZATION_NAME: z.string().default("ShirtERP"),
+    NEXT_PUBLIC_ORGANIZATION_NAME: z.string().default("BlueVoid ERP"),
   },
 
   /**

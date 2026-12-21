@@ -24,7 +24,7 @@ import { useFlag } from "@/hooks/useFlag";
 import { IsInsideNavigationContextProvider } from "./isInsideNavigationContext";
 
 const IconLogo: TablerIconType = forwardRef((props, ref) => (
-  <img src="/assets/logo_micro.png" alt="Shirt Dip ERP" className="h-10" />
+  <img src="/assets/logo_micro.png" alt="BlueVoid ERP" className="h-10" />
 ));
 
 const getNameFromTranslation = (

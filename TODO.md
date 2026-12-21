@@ -1,4 +1,4 @@
-# TODO — ShirtERP Modernization
+# TODO — BlueVoid ERP Modernization
 
 Modernization roadmap for this legacy project. Three sequential steps.
 

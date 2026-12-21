@@ -1,4 +1,4 @@
-![ShirtERP](/.github/logo.png)
+![BlueVoid ERP](/.github/logo.png)
 
 # ERP
 
@@ -32,4 +32,4 @@ W przypadku chęci kupna systemu proszę o kontakt przez mail: kifner.mateusz(α
 #### License Proprietary
 For business deals please contact me via mail: kifner.mateusz(αt)gmail.com
 
-ShirtERP is Copyright (c) Mateusz Kifner kifner.mateusz(αt)gmail.com
+BlueVoid ERP is Copyright (c) Mateusz Kifner kifner.mateusz(αt)gmail.com
