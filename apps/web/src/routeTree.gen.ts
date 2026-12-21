@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ErpRouteImport } from './routes/erp'
 import { Route as ApiTrpcRouteImport } from './routes/api/trpc'
 import { Route as ErpIndexRouteImport } from './routes/erp/index'
+import { Route as ErpCalendarRouteImport } from './routes/erp/calendar'
 import { Route as ErpWarehouseRouteImport } from './routes/erp/warehouse'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
@@ -45,6 +46,11 @@ const ApiTrpcRoute = ApiTrpcRouteImport.update({
 const ErpIndexRoute = ErpIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpCalendarRoute = ErpCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
   getParentRoute: () => ErpRoute,
 } as any)
 const ErpWarehouseRoute = ErpWarehouseRouteImport.update({
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/erp': typeof ErpRouteWithChildren
   '/api/trpc': typeof ApiTrpcRouteWithChildren
+  '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/erp/': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/trpc': typeof ApiTrpcRouteWithChildren
+  '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/erp': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/erp': typeof ErpRouteWithChildren
   '/api/trpc': typeof ApiTrpcRouteWithChildren
+  '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/erp/': typeof ErpIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
     | '/'
     | '/erp'
     | '/api/trpc'
+    | '/erp/calendar'
     | '/erp/warehouse'
     | '/erp/'
     | '/api/auth/$'
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/api/trpc'
+    | '/erp/calendar'
     | '/erp/warehouse'
     | '/erp'
     | '/api/auth/$'
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/'
     | '/erp'
     | '/api/trpc'
+    | '/erp/calendar'
     | '/erp/warehouse'
     | '/erp/'
     | '/api/auth/$'
@@ -264,6 +276,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/erp/'
       preLoaderRoute: typeof ErpIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/calendar': {
+      id: '/erp/calendar'
+      path: '/calendar'
+      fullPath: '/erp/calendar'
+      preLoaderRoute: typeof ErpCalendarRouteImport
       parentRoute: typeof ErpRoute
     }
     '/erp/warehouse': {
@@ -361,6 +380,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface ErpRouteChildren {
+  ErpCalendarRoute: typeof ErpCalendarRoute
   ErpWarehouseRoute: typeof ErpWarehouseRoute
   ErpIndexRoute: typeof ErpIndexRoute
   ErpCustomerIdRoute: typeof ErpCustomerIdRoute
@@ -376,6 +396,7 @@ interface ErpRouteChildren {
 }
 
 const ErpRouteChildren: ErpRouteChildren = {
+  ErpCalendarRoute: ErpCalendarRoute,
   ErpWarehouseRoute: ErpWarehouseRoute,
   ErpIndexRoute: ErpIndexRoute,
   ErpCustomerIdRoute: ErpCustomerIdRoute,

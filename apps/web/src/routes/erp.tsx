@@ -1,5 +1,7 @@
 import { useEffect } from "react"
 import { createFileRoute, Outlet, useSearch } from "@tanstack/react-router"
+import { useLocale } from "@bluevoid/i18n"
+import dayjs from "dayjs"
 import { ErrorBoundary } from "react-error-boundary"
 import { Toaster } from "sonner"
 
@@ -44,6 +46,17 @@ function ErpLayout() {
   // pattern as useMultiTabsState).
   const search: Record<string, unknown> = useSearch({ strict: false })
   const noUi = search["no-ui"] === "1"
+
+  // Legacy `_app` ran `dayjs.locale(router.locale)` on every render (stage C
+  // addition): the active locale drives dayjs locale data (weekday names /
+  // first-day-of-week in the calendar) and the locale cookie is the new
+  // app's counterpart of Next's `router.locale`. Runs in an effect (not
+  // during render) — the calendar reads localeData in its own effects after
+  // mount, so the ordering is equivalent.
+  const { locale } = useLocale()
+  useEffect(() => {
+    dayjs.locale(locale)
+  }, [locale])
 
   useEffect(() => {
     // zoom_level flag → html font-size (legacy _app effect)
