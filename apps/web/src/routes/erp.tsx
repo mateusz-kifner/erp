@@ -1,0 +1,88 @@
+import { useEffect } from "react"
+import { createFileRoute, Outlet, useSearch } from "@tanstack/react-router"
+import { ErrorBoundary } from "react-error-boundary"
+import { Toaster } from "sonner"
+
+import LayoutERP from "@/components/layout/LayoutERP"
+import { TooltipProvider } from "@/components/ui/Tooltip"
+import { UserContextProvider } from "@/context/userContext"
+
+// Side-effect import: the dayjs plugin setup the legacy `src/pages/_app.tsx`
+// did once for the whole app (every dayjs consumer is an /erp page).
+import "@/lib/dayjs"
+
+/**
+ * The `/erp` shell — the ported counterpart of the legacy `pages/_app.tsx`
+ * provider stack (SessionProvider/ExperimentalContextProvider dropped:
+ * next-auth and the experimental context are not ported) plus its
+ * LayoutERP/LayoutAuth switch:
+ *
+ * - legacy `_app` rendered `LayoutERP` for `/erp*` paths and `LayoutAuth`
+ *   (bare `<main>`) everywhere else AND whenever `?no-ui=1` — the flag the
+ *   Workspace tab middle-click popup uses for its focused window. The bare
+ *   main is inlined below (a port of the legacy LayoutAuth component).
+ * - The legacy `<Head><title>BlueVoid ERP</title>` became this route's head.
+ * - The legacy top-level `<ErrorBoundary fallback="Application crashed">`
+ *   wraps the outlet.
+ * - The legacy `_app` effects (zoom_level flag → html font-size, stored
+ *   theme → html light/dark class) run here; the `preload` class removal
+ *   was dropped (no ported CSS depends on it).
+ */
+export const Route = createFileRoute("/erp")({
+  head: () => ({
+    meta: [
+      {
+        title: "BlueVoid ERP",
+      },
+    ],
+  }),
+  component: ErpLayout,
+})
+
+function ErpLayout() {
+  // `no-ui` is not part of any route's search schema — read it raw (same
+  // pattern as useMultiTabsState).
+  const search: Record<string, unknown> = useSearch({ strict: false })
+  const noUi = search["no-ui"] === "1"
+
+  useEffect(() => {
+    // zoom_level flag → html font-size (legacy _app effect)
+    try {
+      const userFlags: unknown = JSON.parse(localStorage.getItem("flags") ?? "")
+      const rootFlags = (userFlags as { root?: { zoom_level?: unknown } }).root
+      if (typeof rootFlags?.zoom_level === "string") {
+        const html = document.getElementsByTagName("html")[0]
+        if (html) {
+          const zoomLevel = Number.parseInt(rootFlags.zoom_level) || 0
+          html.style.fontSize = `${16 + zoomLevel * 2}px`
+        }
+      }
+    } catch (err) {
+      console.log("[erp layout]: could not load flags", err)
+    }
+    // initialize theme (legacy _app + LayoutAuth effects)
+    const theme = localStorage.getItem("user-theme")
+    const htmlElement = document.querySelector("html")
+    htmlElement?.classList.add(theme === "0" ? "light" : "dark")
+  }, [])
+
+  const content = (
+    <ErrorBoundary fallback={<h1>Application crashed</h1>}>
+      <Outlet />
+    </ErrorBoundary>
+  )
+
+  return (
+    <UserContextProvider>
+      <TooltipProvider>
+        {noUi ? (
+          // Legacy LayoutAuth: bare main, no navigation chrome.
+          <main className="min-h-screen transition-all">{content}</main>
+        ) : (
+          <LayoutERP>{content}</LayoutERP>
+        )}
+        <Toaster />
+      </TooltipProvider>
+    </UserContextProvider>
+  )
+}

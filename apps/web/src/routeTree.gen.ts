@@ -8,98 +8,263 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from "./routes/__root"
-import { Route as IndexRouteImport } from "./routes/index"
-import { Route as ApiTrpcRouteImport } from "./routes/api/trpc"
-import { Route as ApiAuthSplatRouteImport } from "./routes/api/auth/$"
-import { Route as ApiTrpcSplatRouteImport } from "./routes/api/trpc.$"
+import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as ErpRouteImport } from './routes/erp'
+import { Route as ApiTrpcRouteImport } from './routes/api/trpc'
+import { Route as ErpIndexRouteImport } from './routes/erp/index'
+import { Route as ErpWarehouseRouteImport } from './routes/erp/warehouse'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
+import { Route as ErpOrderIndexRouteImport } from './routes/erp/order/index'
+import { Route as ErpOrderIdRouteImport } from './routes/erp/order/$id'
+import { Route as ErpProductIndexRouteImport } from './routes/erp/product/index'
+import { Route as ErpProductIdRouteImport } from './routes/erp/product/$id'
 
 const IndexRoute = IndexRouteImport.update({
-  id: "/",
-  path: "/",
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ErpRoute = ErpRouteImport.update({
+  id: '/erp',
+  path: '/erp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTrpcRoute = ApiTrpcRouteImport.update({
-  id: "/api/trpc",
-  path: "/api/trpc",
+  id: '/api/trpc',
+  path: '/api/trpc',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ErpIndexRoute = ErpIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpWarehouseRoute = ErpWarehouseRouteImport.update({
+  id: '/warehouse',
+  path: '/warehouse',
+  getParentRoute: () => ErpRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: "/api/auth/$",
-  path: "/api/auth/$",
+  id: '/api/auth/$',
+  path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
-  id: "/$",
-  path: "/$",
+  id: '/$',
+  path: '/$',
   getParentRoute: () => ApiTrpcRoute,
+} as any)
+const ErpOrderIndexRoute = ErpOrderIndexRouteImport.update({
+  id: '/order/',
+  path: '/order/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpOrderIdRoute = ErpOrderIdRouteImport.update({
+  id: '/order/$id',
+  path: '/order/$id',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpProductIndexRoute = ErpProductIndexRouteImport.update({
+  id: '/product/',
+  path: '/product/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpProductIdRoute = ErpProductIdRouteImport.update({
+  id: '/product/$id',
+  path: '/product/$id',
+  getParentRoute: () => ErpRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  "/": typeof IndexRoute
-  "/api/trpc": typeof ApiTrpcRouteWithChildren
-  "/api/auth/$": typeof ApiAuthSplatRoute
-  "/api/trpc/$": typeof ApiTrpcSplatRoute
+  '/': typeof IndexRoute
+  '/erp': typeof ErpRouteWithChildren
+  '/api/trpc': typeof ApiTrpcRouteWithChildren
+  '/erp/warehouse': typeof ErpWarehouseRoute
+  '/erp/': typeof ErpIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/erp/order/$id': typeof ErpOrderIdRoute
+  '/erp/product/$id': typeof ErpProductIdRoute
+  '/erp/order/': typeof ErpOrderIndexRoute
+  '/erp/product/': typeof ErpProductIndexRoute
 }
 export interface FileRoutesByTo {
-  "/": typeof IndexRoute
-  "/api/trpc": typeof ApiTrpcRouteWithChildren
-  "/api/auth/$": typeof ApiAuthSplatRoute
-  "/api/trpc/$": typeof ApiTrpcSplatRoute
+  '/': typeof IndexRoute
+  '/api/trpc': typeof ApiTrpcRouteWithChildren
+  '/erp/warehouse': typeof ErpWarehouseRoute
+  '/erp': typeof ErpIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/erp/order/$id': typeof ErpOrderIdRoute
+  '/erp/product/$id': typeof ErpProductIdRoute
+  '/erp/order': typeof ErpOrderIndexRoute
+  '/erp/product': typeof ErpProductIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  "/": typeof IndexRoute
-  "/api/trpc": typeof ApiTrpcRouteWithChildren
-  "/api/auth/$": typeof ApiAuthSplatRoute
-  "/api/trpc/$": typeof ApiTrpcSplatRoute
+  '/': typeof IndexRoute
+  '/erp': typeof ErpRouteWithChildren
+  '/api/trpc': typeof ApiTrpcRouteWithChildren
+  '/erp/warehouse': typeof ErpWarehouseRoute
+  '/erp/': typeof ErpIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/trpc/$': typeof ApiTrpcSplatRoute
+  '/erp/order/$id': typeof ErpOrderIdRoute
+  '/erp/product/$id': typeof ErpProductIdRoute
+  '/erp/order/': typeof ErpOrderIndexRoute
+  '/erp/product/': typeof ErpProductIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: "/" | "/api/trpc" | "/api/auth/$" | "/api/trpc/$"
+  fullPaths:
+    | '/'
+    | '/erp'
+    | '/api/trpc'
+    | '/erp/warehouse'
+    | '/erp/'
+    | '/api/auth/$'
+    | '/api/trpc/$'
+    | '/erp/order/$id'
+    | '/erp/product/$id'
+    | '/erp/order/'
+    | '/erp/product/'
   fileRoutesByTo: FileRoutesByTo
-  to: "/" | "/api/trpc" | "/api/auth/$" | "/api/trpc/$"
-  id: "__root__" | "/" | "/api/trpc" | "/api/auth/$" | "/api/trpc/$"
+  to:
+    | '/'
+    | '/api/trpc'
+    | '/erp/warehouse'
+    | '/erp'
+    | '/api/auth/$'
+    | '/api/trpc/$'
+    | '/erp/order/$id'
+    | '/erp/product/$id'
+    | '/erp/order'
+    | '/erp/product'
+  id:
+    | '__root__'
+    | '/'
+    | '/erp'
+    | '/api/trpc'
+    | '/erp/warehouse'
+    | '/erp/'
+    | '/api/auth/$'
+    | '/api/trpc/$'
+    | '/erp/order/$id'
+    | '/erp/product/$id'
+    | '/erp/order/'
+    | '/erp/product/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ErpRoute: typeof ErpRouteWithChildren
   ApiTrpcRoute: typeof ApiTrpcRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
-declare module "@tanstack/react-router" {
+declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    "/": {
-      id: "/"
-      path: "/"
-      fullPath: "/"
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    "/api/trpc": {
-      id: "/api/trpc"
-      path: "/api/trpc"
-      fullPath: "/api/trpc"
+    '/erp': {
+      id: '/erp'
+      path: '/erp'
+      fullPath: '/erp'
+      preLoaderRoute: typeof ErpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/trpc': {
+      id: '/api/trpc'
+      path: '/api/trpc'
+      fullPath: '/api/trpc'
       preLoaderRoute: typeof ApiTrpcRouteImport
       parentRoute: typeof rootRouteImport
     }
-    "/api/auth/$": {
-      id: "/api/auth/$"
-      path: "/api/auth/$"
-      fullPath: "/api/auth/$"
+    '/erp/': {
+      id: '/erp/'
+      path: '/'
+      fullPath: '/erp/'
+      preLoaderRoute: typeof ErpIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/warehouse': {
+      id: '/erp/warehouse'
+      path: '/warehouse'
+      fullPath: '/erp/warehouse'
+      preLoaderRoute: typeof ErpWarehouseRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    "/api/trpc/$": {
-      id: "/api/trpc/$"
-      path: "/$"
-      fullPath: "/api/trpc/$"
+    '/api/trpc/$': {
+      id: '/api/trpc/$'
+      path: '/$'
+      fullPath: '/api/trpc/$'
       preLoaderRoute: typeof ApiTrpcSplatRouteImport
       parentRoute: typeof ApiTrpcRoute
     }
+    '/erp/order/': {
+      id: '/erp/order/'
+      path: '/order'
+      fullPath: '/erp/order/'
+      preLoaderRoute: typeof ErpOrderIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/order/$id': {
+      id: '/erp/order/$id'
+      path: '/order/$id'
+      fullPath: '/erp/order/$id'
+      preLoaderRoute: typeof ErpOrderIdRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/product/': {
+      id: '/erp/product/'
+      path: '/product'
+      fullPath: '/erp/product/'
+      preLoaderRoute: typeof ErpProductIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/product/$id': {
+      id: '/erp/product/$id'
+      path: '/product/$id'
+      fullPath: '/erp/product/$id'
+      preLoaderRoute: typeof ErpProductIdRouteImport
+      parentRoute: typeof ErpRoute
+    }
   }
 }
+
+interface ErpRouteChildren {
+  ErpWarehouseRoute: typeof ErpWarehouseRoute
+  ErpIndexRoute: typeof ErpIndexRoute
+  ErpOrderIdRoute: typeof ErpOrderIdRoute
+  ErpProductIdRoute: typeof ErpProductIdRoute
+  ErpOrderIndexRoute: typeof ErpOrderIndexRoute
+  ErpProductIndexRoute: typeof ErpProductIndexRoute
+}
+
+const ErpRouteChildren: ErpRouteChildren = {
+  ErpWarehouseRoute: ErpWarehouseRoute,
+  ErpIndexRoute: ErpIndexRoute,
+  ErpOrderIdRoute: ErpOrderIdRoute,
+  ErpProductIdRoute: ErpProductIdRoute,
+  ErpOrderIndexRoute: ErpOrderIndexRoute,
+  ErpProductIndexRoute: ErpProductIndexRoute,
+}
+
+const ErpRouteWithChildren = ErpRoute._addFileChildren(ErpRouteChildren)
 
 interface ApiTrpcRouteChildren {
   ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
@@ -114,6 +279,7 @@ const ApiTrpcRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ErpRoute: ErpRouteWithChildren,
   ApiTrpcRoute: ApiTrpcRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
@@ -121,9 +287,9 @@ export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
 
-import type { getRouter } from "./router.tsx"
-import type { createStart } from "@tanstack/react-start"
-declare module "@tanstack/react-start" {
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>
