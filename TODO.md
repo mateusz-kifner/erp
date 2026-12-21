@@ -4,7 +4,12 @@ Big-bang migration: the old Next.js 14 app is **never upgraded** — it stays on
 
 > **Workflow rule:** always commit and push changes to the `new_2026` branch.
 
-> **To be done later:** deployment / CI / CD are out of scope for all four steps.
+> **To be done later:** deployment / CI / CD are out of scope for all five steps.
+
+## Prep (done)
+
+- [x] Rebrand to BlueVoid ERP: package name, manifest, page titles, alts; logo + favicon stolen from blog-tanstack; PWA icons regenerated as `bluevoid-*.png` (`766da73e`)
+- [x] Placeholder logo assets stolen from charger-configurator for later dummy content (`2b27498f`) — staged in `public/assets/`, wired up where needed in steps 2–3
 
 ## Target layout
 
@@ -64,5 +69,5 @@ erp/
 > Skipped in steps 1–4: the new app ships without PWA. The legacy "PWA" is orphaned static files (`public/manifest.webmanifest` + icons, linked from no page), so there is nothing to port — step 5 builds it properly from scratch.
 
 - [ ] Decide scope at kickoff: manifest + icons (installability), service worker / offline strategy, push notifications
-- [ ] Link the manifest from the app and generate icons from the BlueVoid logo (seeds already in repo: `public/bluevoid-*.png`, placeholders in `public/assets/`)
+- [ ] Link the manifest from the app and generate icons from the BlueVoid logo (already in repo: `public/logo.png`, `public/bluevoid-*.png`)
 - [ ] Decide whether `public/notification.ogg` belongs here or to step 4 (it is the old live-notification sound)
