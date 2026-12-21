@@ -161,5 +161,14 @@
   "sizes": "Rozmiary",
   "isTemplate": "Jest szablonem",
   "isArchived": "Jest archiwizowany",
-  "visibility": "Widoczność"
+  "visibility": "Widoczność",
+  "no_emails_configured": "Nie skonfigurowano emaili",
+  "loading": "Ładowanie...",
+  "send_email": "Wyslij maila",
+  "send": "Wyślij",
+  "from": "Od",
+  "title": "Tytuł",
+  "email_contains_viruses": "Email zawiera wirusy",
+  "processing_email": "Przetwarzanie email-a",
+  "updating_order": "Aktualizacja zamówienia"
 }

@@ -161,5 +161,14 @@
   "sizes": "Sizes",
   "isTemplate": "Is template",
   "isArchived": "Is archived",
-  "visibility": "Visibility"
+  "visibility": "Visibility",
+  "no_emails_configured": "No emails configured",
+  "loading": "Loading...",
+  "send_email": "Send email",
+  "send": "Send",
+  "from": "From",
+  "title": "Title",
+  "email_contains_viruses": "Email contains viruses",
+  "processing_email": "Processing email",
+  "updating_order": "Updating order"
 }
