@@ -40,7 +40,7 @@ erp/
 
 ## Step 2 — Port all features
 
-- [ ] Better Auth: Discord OAuth + email magic link + role gating (port from `src/server/auth`)
+- [x] Better Auth: Discord OAuth + email magic link + role gating (port from `src/server/auth`)
 - [x] tRPC v11 stable (latest), wire into apps/web
 - [x] Drizzle: carry over schema; feature-owned tables; single migration journal in `packages/db`
 - [ ] Port all ~37 pages from `src/pages` (barcode, calendar, customer, email, expense, global-properties, order, product, settings, task, user, warehouse + auth)
