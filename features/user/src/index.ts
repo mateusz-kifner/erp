@@ -4,6 +4,8 @@
 // Owns the user-domain tables: ported from the legacy app's Drizzle
 // schema, with the NextAuth-shaped auth tables reconciled to Better
 // Auth's Drizzle-adapter shapes in the auth stage (see schema.ts for
-// the recorded deviations). The tRPC router and user-management UI land
-// in later step 2 stages.
+// the recorded deviations). This stage adds the validator slice the
+// ORDER domain needs (employee objects on orders); the tRPC router and
+// user-management UI land in later step 2 stages.
 export * from "./schema";
+export * from "./validator";

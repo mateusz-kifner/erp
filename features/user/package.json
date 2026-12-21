@@ -17,7 +17,10 @@
     "@bluevoid/db": "workspace:*",
     "@bluevoid/email": "workspace:*",
     "@bluevoid/order": "workspace:*",
-    "drizzle-orm": "0.45.4"
+    "@bluevoid/trpc": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "drizzle-zod": "0.8.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@bluevoid/config": "workspace:*",
