@@ -13,3 +13,10 @@ export * from "./validator";
 // here — it owns no tables of its own and reads this feature's `user`
 // table (recorded home decision, stage B); it mounts under `session`.
 export { sessionRouter } from "./router";
+// The legacy user-management router (src/server/api/user/router.ts)
+// lands here in stage F (settings/user/auth group) — it owns no tables
+// of its own either (reads the `user` table) and mounts under `user`.
+// It lives in `user-router.ts` because `router.ts` already carries the
+// session router (recorded decision). This is the role-promotion tool
+// the Better Auth stage deferred first-admin promotion to.
+export { userRouter } from "./user-router";
