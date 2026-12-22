@@ -10,9 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ErpRouteImport } from './routes/erp'
 import { Route as ApiTrpcRouteImport } from './routes/api/trpc'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
+import { Route as AuthErrorRouteImport } from './routes/auth/error'
+import { Route as AuthSigninRouteImport } from './routes/auth/signin'
+import { Route as AuthSigninRedirectRouteImport } from './routes/auth/signin-redirect'
+import { Route as AuthVerifyRequestRouteImport } from './routes/auth/verify-request'
 import { Route as ErpIndexRouteImport } from './routes/erp/index'
 import { Route as ErpCalendarRouteImport } from './routes/erp/calendar'
 import { Route as ErpWarehouseRouteImport } from './routes/erp/warehouse'
@@ -32,8 +37,16 @@ import { Route as ErpOrderIndexRouteImport } from './routes/erp/order/index'
 import { Route as ErpOrderIdRouteImport } from './routes/erp/order/$id'
 import { Route as ErpProductIndexRouteImport } from './routes/erp/product/index'
 import { Route as ErpProductIdRouteImport } from './routes/erp/product/$id'
+import { Route as ErpSettingsIndexRouteImport } from './routes/erp/settings/index'
+import { Route as ErpSettingsColorsRouteImport } from './routes/erp/settings/colors'
+import { Route as ErpSettingsEditableRouteImport } from './routes/erp/settings/editable'
+import { Route as ErpSettingsEmailCredentialsRouteImport } from './routes/erp/settings/email-credentials'
+import { Route as ErpSettingsShadcnRouteImport } from './routes/erp/settings/shadcn'
+import { Route as ErpSettingsTestsRouteImport } from './routes/erp/settings/tests'
 import { Route as ErpTaskIndexRouteImport } from './routes/erp/task/index'
 import { Route as ErpTaskIdRouteImport } from './routes/erp/task/$id'
+import { Route as ErpUserIndexRouteImport } from './routes/erp/user/index'
+import { Route as ErpUserIdRouteImport } from './routes/erp/user/$id'
 import { Route as ErpEmailUserIndexRouteImport } from './routes/erp/email/$user/index'
 import { Route as ErpEmailUserMailboxIndexRouteImport } from './routes/erp/email/$user/$mailbox/index'
 import { Route as ErpEmailUserMailboxUidRouteImport } from './routes/erp/email/$user/$mailbox/$uid'
@@ -42,6 +55,11 @@ import { Route as ApiEmailUserMailboxUidDownloadFileNameRouteImport } from './ro
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ErpRoute = ErpRouteImport.update({
@@ -58,6 +76,26 @@ const ApiUploadRoute = ApiUploadRouteImport.update({
   id: '/api/upload',
   path: '/api/upload',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthErrorRoute = AuthErrorRouteImport.update({
+  id: '/error',
+  path: '/error',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthSigninRoute = AuthSigninRouteImport.update({
+  id: '/signin',
+  path: '/signin',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthSigninRedirectRoute = AuthSigninRedirectRouteImport.update({
+  id: '/signin-redirect',
+  path: '/signin-redirect',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthVerifyRequestRoute = AuthVerifyRequestRouteImport.update({
+  id: '/verify-request',
+  path: '/verify-request',
+  getParentRoute: () => AuthRoute,
 } as any)
 const ErpIndexRoute = ErpIndexRouteImport.update({
   id: '/',
@@ -155,6 +193,37 @@ const ErpProductIdRoute = ErpProductIdRouteImport.update({
   path: '/product/$id',
   getParentRoute: () => ErpRoute,
 } as any)
+const ErpSettingsIndexRoute = ErpSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpSettingsColorsRoute = ErpSettingsColorsRouteImport.update({
+  id: '/settings/colors',
+  path: '/settings/colors',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpSettingsEditableRoute = ErpSettingsEditableRouteImport.update({
+  id: '/settings/editable',
+  path: '/settings/editable',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpSettingsEmailCredentialsRoute =
+  ErpSettingsEmailCredentialsRouteImport.update({
+    id: '/settings/email-credentials',
+    path: '/settings/email-credentials',
+    getParentRoute: () => ErpRoute,
+  } as any)
+const ErpSettingsShadcnRoute = ErpSettingsShadcnRouteImport.update({
+  id: '/settings/shadcn',
+  path: '/settings/shadcn',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpSettingsTestsRoute = ErpSettingsTestsRouteImport.update({
+  id: '/settings/tests',
+  path: '/settings/tests',
+  getParentRoute: () => ErpRoute,
+} as any)
 const ErpTaskIndexRoute = ErpTaskIndexRouteImport.update({
   id: '/task/',
   path: '/task/',
@@ -163,6 +232,16 @@ const ErpTaskIndexRoute = ErpTaskIndexRouteImport.update({
 const ErpTaskIdRoute = ErpTaskIdRouteImport.update({
   id: '/task/$id',
   path: '/task/$id',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpUserIndexRoute = ErpUserIndexRouteImport.update({
+  id: '/user/',
+  path: '/user/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpUserIdRoute = ErpUserIdRouteImport.update({
+  id: '/user/$id',
+  path: '/user/$id',
   getParentRoute: () => ErpRoute,
 } as any)
 const ErpEmailUserIndexRoute = ErpEmailUserIndexRouteImport.update({
@@ -190,9 +269,14 @@ const ApiEmailUserMailboxUidDownloadFileNameRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRouteWithChildren
   '/erp': typeof ErpRouteWithChildren
   '/api/trpc': typeof ApiTrpcRouteWithChildren
   '/api/upload': typeof ApiUploadRoute
+  '/auth/error': typeof AuthErrorRoute
+  '/auth/signin': typeof AuthSigninRoute
+  '/auth/signin-redirect': typeof AuthSigninRedirectRoute
+  '/auth/verify-request': typeof AuthVerifyRequestRoute
   '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/erp/': typeof ErpIndexRoute
@@ -206,14 +290,22 @@ export interface FileRoutesByFullPath {
   '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
   '/erp/order/$id': typeof ErpOrderIdRoute
   '/erp/product/$id': typeof ErpProductIdRoute
+  '/erp/settings/colors': typeof ErpSettingsColorsRoute
+  '/erp/settings/editable': typeof ErpSettingsEditableRoute
+  '/erp/settings/email-credentials': typeof ErpSettingsEmailCredentialsRoute
+  '/erp/settings/shadcn': typeof ErpSettingsShadcnRoute
+  '/erp/settings/tests': typeof ErpSettingsTestsRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
+  '/erp/user/$id': typeof ErpUserIdRoute
   '/erp/customer/': typeof ErpCustomerIndexRoute
   '/erp/email/': typeof ErpEmailIndexRoute
   '/erp/expense/': typeof ErpExpenseIndexRoute
   '/erp/global-properties/': typeof ErpGlobalPropertiesIndexRoute
   '/erp/order/': typeof ErpOrderIndexRoute
   '/erp/product/': typeof ErpProductIndexRoute
+  '/erp/settings/': typeof ErpSettingsIndexRoute
   '/erp/task/': typeof ErpTaskIndexRoute
+  '/erp/user/': typeof ErpUserIndexRoute
   '/erp/email/$user/': typeof ErpEmailUserIndexRoute
   '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
   '/erp/email/$user/$mailbox/': typeof ErpEmailUserMailboxIndexRoute
@@ -221,8 +313,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRouteWithChildren
   '/api/trpc': typeof ApiTrpcRouteWithChildren
   '/api/upload': typeof ApiUploadRoute
+  '/auth/error': typeof AuthErrorRoute
+  '/auth/signin': typeof AuthSigninRoute
+  '/auth/signin-redirect': typeof AuthSigninRedirectRoute
+  '/auth/verify-request': typeof AuthVerifyRequestRoute
   '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/erp': typeof ErpIndexRoute
@@ -236,14 +333,22 @@ export interface FileRoutesByTo {
   '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
   '/erp/order/$id': typeof ErpOrderIdRoute
   '/erp/product/$id': typeof ErpProductIdRoute
+  '/erp/settings/colors': typeof ErpSettingsColorsRoute
+  '/erp/settings/editable': typeof ErpSettingsEditableRoute
+  '/erp/settings/email-credentials': typeof ErpSettingsEmailCredentialsRoute
+  '/erp/settings/shadcn': typeof ErpSettingsShadcnRoute
+  '/erp/settings/tests': typeof ErpSettingsTestsRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
+  '/erp/user/$id': typeof ErpUserIdRoute
   '/erp/customer': typeof ErpCustomerIndexRoute
   '/erp/email': typeof ErpEmailIndexRoute
   '/erp/expense': typeof ErpExpenseIndexRoute
   '/erp/global-properties': typeof ErpGlobalPropertiesIndexRoute
   '/erp/order': typeof ErpOrderIndexRoute
   '/erp/product': typeof ErpProductIndexRoute
+  '/erp/settings': typeof ErpSettingsIndexRoute
   '/erp/task': typeof ErpTaskIndexRoute
+  '/erp/user': typeof ErpUserIndexRoute
   '/erp/email/$user': typeof ErpEmailUserIndexRoute
   '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
   '/erp/email/$user/$mailbox': typeof ErpEmailUserMailboxIndexRoute
@@ -252,9 +357,14 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/auth': typeof AuthRouteWithChildren
   '/erp': typeof ErpRouteWithChildren
   '/api/trpc': typeof ApiTrpcRouteWithChildren
   '/api/upload': typeof ApiUploadRoute
+  '/auth/error': typeof AuthErrorRoute
+  '/auth/signin': typeof AuthSigninRoute
+  '/auth/signin-redirect': typeof AuthSigninRedirectRoute
+  '/auth/verify-request': typeof AuthVerifyRequestRoute
   '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/erp/': typeof ErpIndexRoute
@@ -268,14 +378,22 @@ export interface FileRoutesById {
   '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
   '/erp/order/$id': typeof ErpOrderIdRoute
   '/erp/product/$id': typeof ErpProductIdRoute
+  '/erp/settings/colors': typeof ErpSettingsColorsRoute
+  '/erp/settings/editable': typeof ErpSettingsEditableRoute
+  '/erp/settings/email-credentials': typeof ErpSettingsEmailCredentialsRoute
+  '/erp/settings/shadcn': typeof ErpSettingsShadcnRoute
+  '/erp/settings/tests': typeof ErpSettingsTestsRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
+  '/erp/user/$id': typeof ErpUserIdRoute
   '/erp/customer/': typeof ErpCustomerIndexRoute
   '/erp/email/': typeof ErpEmailIndexRoute
   '/erp/expense/': typeof ErpExpenseIndexRoute
   '/erp/global-properties/': typeof ErpGlobalPropertiesIndexRoute
   '/erp/order/': typeof ErpOrderIndexRoute
   '/erp/product/': typeof ErpProductIndexRoute
+  '/erp/settings/': typeof ErpSettingsIndexRoute
   '/erp/task/': typeof ErpTaskIndexRoute
+  '/erp/user/': typeof ErpUserIndexRoute
   '/erp/email/$user/': typeof ErpEmailUserIndexRoute
   '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
   '/erp/email/$user/$mailbox/': typeof ErpEmailUserMailboxIndexRoute
@@ -285,9 +403,14 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
     | '/erp'
     | '/api/trpc'
     | '/api/upload'
+    | '/auth/error'
+    | '/auth/signin'
+    | '/auth/signin-redirect'
+    | '/auth/verify-request'
     | '/erp/calendar'
     | '/erp/warehouse'
     | '/erp/'
@@ -301,14 +424,22 @@ export interface FileRouteTypes {
     | '/erp/global-properties/$id'
     | '/erp/order/$id'
     | '/erp/product/$id'
+    | '/erp/settings/colors'
+    | '/erp/settings/editable'
+    | '/erp/settings/email-credentials'
+    | '/erp/settings/shadcn'
+    | '/erp/settings/tests'
     | '/erp/task/$id'
+    | '/erp/user/$id'
     | '/erp/customer/'
     | '/erp/email/'
     | '/erp/expense/'
     | '/erp/global-properties/'
     | '/erp/order/'
     | '/erp/product/'
+    | '/erp/settings/'
     | '/erp/task/'
+    | '/erp/user/'
     | '/erp/email/$user/'
     | '/erp/email/$user/$mailbox/$uid'
     | '/erp/email/$user/$mailbox/'
@@ -316,8 +447,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth'
     | '/api/trpc'
     | '/api/upload'
+    | '/auth/error'
+    | '/auth/signin'
+    | '/auth/signin-redirect'
+    | '/auth/verify-request'
     | '/erp/calendar'
     | '/erp/warehouse'
     | '/erp'
@@ -331,14 +467,22 @@ export interface FileRouteTypes {
     | '/erp/global-properties/$id'
     | '/erp/order/$id'
     | '/erp/product/$id'
+    | '/erp/settings/colors'
+    | '/erp/settings/editable'
+    | '/erp/settings/email-credentials'
+    | '/erp/settings/shadcn'
+    | '/erp/settings/tests'
     | '/erp/task/$id'
+    | '/erp/user/$id'
     | '/erp/customer'
     | '/erp/email'
     | '/erp/expense'
     | '/erp/global-properties'
     | '/erp/order'
     | '/erp/product'
+    | '/erp/settings'
     | '/erp/task'
+    | '/erp/user'
     | '/erp/email/$user'
     | '/erp/email/$user/$mailbox/$uid'
     | '/erp/email/$user/$mailbox'
@@ -346,9 +490,14 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/auth'
     | '/erp'
     | '/api/trpc'
     | '/api/upload'
+    | '/auth/error'
+    | '/auth/signin'
+    | '/auth/signin-redirect'
+    | '/auth/verify-request'
     | '/erp/calendar'
     | '/erp/warehouse'
     | '/erp/'
@@ -362,14 +511,22 @@ export interface FileRouteTypes {
     | '/erp/global-properties/$id'
     | '/erp/order/$id'
     | '/erp/product/$id'
+    | '/erp/settings/colors'
+    | '/erp/settings/editable'
+    | '/erp/settings/email-credentials'
+    | '/erp/settings/shadcn'
+    | '/erp/settings/tests'
     | '/erp/task/$id'
+    | '/erp/user/$id'
     | '/erp/customer/'
     | '/erp/email/'
     | '/erp/expense/'
     | '/erp/global-properties/'
     | '/erp/order/'
     | '/erp/product/'
+    | '/erp/settings/'
     | '/erp/task/'
+    | '/erp/user/'
     | '/erp/email/$user/'
     | '/erp/email/$user/$mailbox/$uid'
     | '/erp/email/$user/$mailbox/'
@@ -378,6 +535,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthRoute: typeof AuthRouteWithChildren
   ErpRoute: typeof ErpRouteWithChildren
   ApiTrpcRoute: typeof ApiTrpcRouteWithChildren
   ApiUploadRoute: typeof ApiUploadRoute
@@ -394,6 +552,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/erp': {
@@ -416,6 +581,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/upload'
       preLoaderRoute: typeof ApiUploadRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/auth/error': {
+      id: '/auth/error'
+      path: '/error'
+      fullPath: '/auth/error'
+      preLoaderRoute: typeof AuthErrorRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/auth/signin': {
+      id: '/auth/signin'
+      path: '/signin'
+      fullPath: '/auth/signin'
+      preLoaderRoute: typeof AuthSigninRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/auth/signin-redirect': {
+      id: '/auth/signin-redirect'
+      path: '/signin-redirect'
+      fullPath: '/auth/signin-redirect'
+      preLoaderRoute: typeof AuthSigninRedirectRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/auth/verify-request': {
+      id: '/auth/verify-request'
+      path: '/verify-request'
+      fullPath: '/auth/verify-request'
+      preLoaderRoute: typeof AuthVerifyRequestRouteImport
+      parentRoute: typeof AuthRoute
     }
     '/erp/': {
       id: '/erp/'
@@ -550,6 +743,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ErpProductIdRouteImport
       parentRoute: typeof ErpRoute
     }
+    '/erp/settings/': {
+      id: '/erp/settings/'
+      path: '/settings'
+      fullPath: '/erp/settings/'
+      preLoaderRoute: typeof ErpSettingsIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/settings/colors': {
+      id: '/erp/settings/colors'
+      path: '/settings/colors'
+      fullPath: '/erp/settings/colors'
+      preLoaderRoute: typeof ErpSettingsColorsRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/settings/editable': {
+      id: '/erp/settings/editable'
+      path: '/settings/editable'
+      fullPath: '/erp/settings/editable'
+      preLoaderRoute: typeof ErpSettingsEditableRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/settings/email-credentials': {
+      id: '/erp/settings/email-credentials'
+      path: '/settings/email-credentials'
+      fullPath: '/erp/settings/email-credentials'
+      preLoaderRoute: typeof ErpSettingsEmailCredentialsRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/settings/shadcn': {
+      id: '/erp/settings/shadcn'
+      path: '/settings/shadcn'
+      fullPath: '/erp/settings/shadcn'
+      preLoaderRoute: typeof ErpSettingsShadcnRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/settings/tests': {
+      id: '/erp/settings/tests'
+      path: '/settings/tests'
+      fullPath: '/erp/settings/tests'
+      preLoaderRoute: typeof ErpSettingsTestsRouteImport
+      parentRoute: typeof ErpRoute
+    }
     '/erp/task/': {
       id: '/erp/task/'
       path: '/task'
@@ -562,6 +797,20 @@ declare module '@tanstack/react-router' {
       path: '/task/$id'
       fullPath: '/erp/task/$id'
       preLoaderRoute: typeof ErpTaskIdRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/user/': {
+      id: '/erp/user/'
+      path: '/user'
+      fullPath: '/erp/user/'
+      preLoaderRoute: typeof ErpUserIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/user/$id': {
+      id: '/erp/user/$id'
+      path: '/user/$id'
+      fullPath: '/erp/user/$id'
+      preLoaderRoute: typeof ErpUserIdRouteImport
       parentRoute: typeof ErpRoute
     }
     '/erp/email/$user/': {
@@ -595,6 +844,22 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthRouteChildren {
+  AuthErrorRoute: typeof AuthErrorRoute
+  AuthSigninRoute: typeof AuthSigninRoute
+  AuthSigninRedirectRoute: typeof AuthSigninRedirectRoute
+  AuthVerifyRequestRoute: typeof AuthVerifyRequestRoute
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthErrorRoute: AuthErrorRoute,
+  AuthSigninRoute: AuthSigninRoute,
+  AuthSigninRedirectRoute: AuthSigninRedirectRoute,
+  AuthVerifyRequestRoute: AuthVerifyRequestRoute,
+}
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+
 interface ErpRouteChildren {
   ErpCalendarRoute: typeof ErpCalendarRoute
   ErpWarehouseRoute: typeof ErpWarehouseRoute
@@ -605,14 +870,22 @@ interface ErpRouteChildren {
   ErpGlobalPropertiesIdRoute: typeof ErpGlobalPropertiesIdRoute
   ErpOrderIdRoute: typeof ErpOrderIdRoute
   ErpProductIdRoute: typeof ErpProductIdRoute
+  ErpSettingsColorsRoute: typeof ErpSettingsColorsRoute
+  ErpSettingsEditableRoute: typeof ErpSettingsEditableRoute
+  ErpSettingsEmailCredentialsRoute: typeof ErpSettingsEmailCredentialsRoute
+  ErpSettingsShadcnRoute: typeof ErpSettingsShadcnRoute
+  ErpSettingsTestsRoute: typeof ErpSettingsTestsRoute
   ErpTaskIdRoute: typeof ErpTaskIdRoute
+  ErpUserIdRoute: typeof ErpUserIdRoute
   ErpCustomerIndexRoute: typeof ErpCustomerIndexRoute
   ErpEmailIndexRoute: typeof ErpEmailIndexRoute
   ErpExpenseIndexRoute: typeof ErpExpenseIndexRoute
   ErpGlobalPropertiesIndexRoute: typeof ErpGlobalPropertiesIndexRoute
   ErpOrderIndexRoute: typeof ErpOrderIndexRoute
   ErpProductIndexRoute: typeof ErpProductIndexRoute
+  ErpSettingsIndexRoute: typeof ErpSettingsIndexRoute
   ErpTaskIndexRoute: typeof ErpTaskIndexRoute
+  ErpUserIndexRoute: typeof ErpUserIndexRoute
   ErpEmailUserIndexRoute: typeof ErpEmailUserIndexRoute
   ErpEmailUserMailboxUidRoute: typeof ErpEmailUserMailboxUidRoute
   ErpEmailUserMailboxIndexRoute: typeof ErpEmailUserMailboxIndexRoute
@@ -628,14 +901,22 @@ const ErpRouteChildren: ErpRouteChildren = {
   ErpGlobalPropertiesIdRoute: ErpGlobalPropertiesIdRoute,
   ErpOrderIdRoute: ErpOrderIdRoute,
   ErpProductIdRoute: ErpProductIdRoute,
+  ErpSettingsColorsRoute: ErpSettingsColorsRoute,
+  ErpSettingsEditableRoute: ErpSettingsEditableRoute,
+  ErpSettingsEmailCredentialsRoute: ErpSettingsEmailCredentialsRoute,
+  ErpSettingsShadcnRoute: ErpSettingsShadcnRoute,
+  ErpSettingsTestsRoute: ErpSettingsTestsRoute,
   ErpTaskIdRoute: ErpTaskIdRoute,
+  ErpUserIdRoute: ErpUserIdRoute,
   ErpCustomerIndexRoute: ErpCustomerIndexRoute,
   ErpEmailIndexRoute: ErpEmailIndexRoute,
   ErpExpenseIndexRoute: ErpExpenseIndexRoute,
   ErpGlobalPropertiesIndexRoute: ErpGlobalPropertiesIndexRoute,
   ErpOrderIndexRoute: ErpOrderIndexRoute,
   ErpProductIndexRoute: ErpProductIndexRoute,
+  ErpSettingsIndexRoute: ErpSettingsIndexRoute,
   ErpTaskIndexRoute: ErpTaskIndexRoute,
+  ErpUserIndexRoute: ErpUserIndexRoute,
   ErpEmailUserIndexRoute: ErpEmailUserIndexRoute,
   ErpEmailUserMailboxUidRoute: ErpEmailUserMailboxUidRoute,
   ErpEmailUserMailboxIndexRoute: ErpEmailUserMailboxIndexRoute,
@@ -656,6 +937,7 @@ const ApiTrpcRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthRoute: AuthRouteWithChildren,
   ErpRoute: ErpRouteWithChildren,
   ApiTrpcRoute: ApiTrpcRouteWithChildren,
   ApiUploadRoute: ApiUploadRoute,
