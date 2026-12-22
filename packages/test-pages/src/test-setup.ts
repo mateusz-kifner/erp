@@ -22,7 +22,7 @@ if (
   typeof window.HTMLElement !== "undefined" &&
   typeof window.HTMLElement.prototype.scrollIntoView !== "function"
 ) {
-  window.HTMLElement.prototype.scrollIntoView = function () {}
+  window.HTMLElement.prototype.scrollIntoView = () => {}
 }
 
 // embla (Carousel) observes slides; jsdom ships no IntersectionObserver.
