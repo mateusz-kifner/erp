@@ -170,5 +170,7 @@
   "title": "Title",
   "email_contains_viruses": "Email contains viruses",
   "processing_email": "Processing email",
-  "updating_order": "Updating order"
+  "updating_order": "Updating order",
+  "check_your_email": "Check your email",
+  "sign_in_link_sent": "A sign in link has been sent to your email address."
 }

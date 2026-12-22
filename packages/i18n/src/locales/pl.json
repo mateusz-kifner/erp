@@ -170,5 +170,7 @@
   "title": "Tytuł",
   "email_contains_viruses": "Email zawiera wirusy",
   "processing_email": "Przetwarzanie email-a",
-  "updating_order": "Aktualizacja zamówienia"
+  "updating_order": "Aktualizacja zamówienia",
+  "check_your_email": "Sprawdź swoją pocztę.",
+  "sign_in_link_sent": "Link do logowania został wysłany na twój adres e-mail."
 }
