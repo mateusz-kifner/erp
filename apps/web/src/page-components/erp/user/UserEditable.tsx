@@ -1,0 +1,181 @@
+// Ported from the legacy app (src/page-components/erp/user/UserEditable.tsx).
+//
+// Port decisions (recorded):
+//
+// - `useSession` (next-auth/react) -> `authClient.useSession()`
+//   (better-auth/react) — same `{ data: session | null }` shape with
+//   `session.user.role` (the Better Auth additional field), so the
+//   manager-cannot-touch-admin guard reads identically.
+// - `useRouter` -> `useNavigate` (TanStack Router); `useTranslation`
+//   default import -> the named @bluevoid/i18n export; `trpc` comes
+//   from @/lib/trpc (the legacy `@/utils/trpc` barrel).
+// - BUG FIX (stage F judgment, recorded): the legacy delete menu item
+//   read `{t.delete} {t.customer.singular}` — a copy-paste from the
+//   customer page that said "Delete customer" on the USER page. Fixed to
+//   `t.user.singular` ("Delete employee"); the rest is faithful,
+//   including the hardcoded Polish labels (legacy never i18n'd them)
+//   and the `id as string` cast (user ids are varchar(255)).
+// - The router-side role guards (manager cannot touch admin rows nor
+//   assign admin) live in features/user/src/user-router.ts — this UI is
+//   the role-promotion tool the auth stage deferred first-manager
+//   promotion to (the FIRST manager still needs SQL).
+import { useState } from "react"
+import { useNavigate } from "@tanstack/react-router"
+import { useTranslation } from "@bluevoid/i18n"
+import { IconDotsVertical, IconTrashX } from "@tabler/icons-react"
+
+import Editable, { type Key } from "@/components/editable/Editable"
+import EditableDateTime from "@/components/editable/EditableDateTime"
+import EditableDebugInfo from "@/components/editable/EditableDebugInfo"
+import EditableEnum from "@/components/editable/EditableEnum"
+import EditableShortText from "@/components/editable/EditableShortText"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+} from "@/components/ui/AlertDialog"
+import Button from "@/components/ui/Button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/DropdownMenu"
+import RefetchButton from "@/components/ui/RefetchButton"
+import { useLoaded } from "@/hooks/useLoaded"
+import { authClient } from "@/lib/auth-client"
+import { trpc } from "@/lib/trpc"
+
+interface UserEditableProps {
+  id: string | null
+}
+
+function UserEditable(props: UserEditableProps) {
+  const { id } = props
+  const isLoaded = useLoaded()
+  const navigate = useNavigate()
+  const t = useTranslation()
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+
+  const { data: session } = authClient.useSession()
+
+  const { data, refetch } = trpc.user.getById.useQuery(id as string, {
+    enabled: id !== null,
+  })
+
+  const { mutateAsync: update } = trpc.user.update.useMutation({
+    onSuccess: () => {
+      refetch().catch((err) => console.log(err))
+    },
+  })
+
+  const { mutateAsync: deleteById } = trpc.user.deleteById.useMutation()
+
+  const apiUpdate = (key: Key, val: any) => {
+    if (!isLoaded) return
+    if (!data) return
+
+    update({ id: data.id, [key]: val }).catch(console.log)
+  }
+
+  const apiDelete = () => {
+    if (!data) return
+    deleteById(data.id)
+      .then(() => {
+        void navigate({ href: "/erp/user" })
+      })
+      .catch(console.log)
+  }
+
+  if (!data)
+    return (
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute top-1/2 left-1/2">
+        Brak danych
+      </div>
+    )
+
+  return (
+    <>
+      <Editable
+        data={data}
+        onSubmit={apiUpdate}
+        disabled={
+          session !== null &&
+          data.role === "admin" &&
+          session.user.role === "manager"
+        }
+      >
+        <EditableDebugInfo label="ID: " keyName="id" />
+        <div className="flex items-center gap-2">
+          <RefetchButton onClick={() => void refetch()} />
+          <EditableShortText
+            keyName="name"
+            required
+            style={{ fontSize: "1.4em" }}
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon" variant="ghost" className="rounded-full">
+                <IconDotsVertical />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-22 max-w-md">
+              <DropdownMenuItem
+                onClick={() => setDeleteModalOpen(true)}
+                className="flex gap-2 focus:bg-destructive focus:text-destructive-foreground"
+              >
+                {t.delete} {t.user.singular} <IconTrashX size={18} />
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        <EditableShortText label="Email" keyName="email" />
+        <EditableDateTime
+          label="Email zweryfikowano"
+          keyName="emailVerified"
+          disabled
+        />
+
+        <EditableEnum
+          label="Rola"
+          keyName="role"
+          enum_data={["normal", "employee", "manager", "admin"]}
+        />
+
+        <EditableDateTime
+          keyName="createdAt"
+          label="Utworzono"
+          disabled
+          collapse
+        />
+        <EditableDateTime
+          keyName="updatedAt"
+          label="Edytowano"
+          disabled
+          collapse
+        />
+      </Editable>
+      <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogDescription>
+              {t.operation_not_reversible}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={apiDelete}>
+              {t.delete}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  )
+}
+
+export default UserEditable
