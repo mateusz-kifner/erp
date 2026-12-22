@@ -76,6 +76,19 @@ packageExtensions:
   react-error-boundary@*:
     dependencies:
       "@types/react": "19.3.4"
+  # Same hoist split, hit by @bluevoid/ui (step 3): vaul 1.x derives
+  # PortalProps from @radix-ui/react-dialog's Portal (which pnpm links with
+  # @types/react@19.3.4) while vaul's own `import React` falls through to the
+  # legacy 18.3.3 — 18's ComponentPropsWithoutRef over a 19-world component
+  # collapses to {} and every Drawer prop errors. input-otp ships bundled d.ts
+  # with the same upward-walk-to-18.3.3 problem. Injecting @types/react links
+  # 19.3.4 into both virtual-store dirs so their types resolve consistently.
+  vaul@*:
+    dependencies:
+      "@types/react": "19.3.4"
+  input-otp@*:
+    dependencies:
+      "@types/react": "19.3.4"
 
 # drizzle-orm declares `postgres` as an OPTIONAL peer (">=3"). pnpm's
 # autoInstallPeers then resolves it per-package against the versions

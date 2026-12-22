@@ -1,0 +1,59 @@
+// @bluevoid/ui lint/format config — a port of charger-configurator's
+// biome.jsonc (the reference repo's toolchain: biome 2.2.2), plus the
+// root repo's warn-downgrades for rules the ported legacy code trips.
+// The root biome.json (1.8.3) cannot parse the biome-2.x suppression
+// comments inside the ported reference code, so this package pins its
+// own biome (see devDependencies) and config.
+{
+  "$schema": "https://biomejs.dev/schemas/2.2.2/schema.json",
+  "files": { "ignoreUnknown": false },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true,
+      "correctness": {
+        // Root-repo convention (biome.json): ported legacy code trips these,
+        // they surface as warnings instead of failing the lint.
+        // - noConstantCondition: the color-picker thumbs keep the legacy
+        //   `false ? TRACK_THICKNESS + 4 : THUMB_SIZE` ternaries verbatim.
+        // - useExhaustiveDependencies: the color-picker's value-sync effects
+        //   intentionally omit some deps (legacy behaviour).
+        // - noNestedComponentDefinitions: calendar.tsx defines the
+        //   react-day-picker `components` render props (Root/Chevron/
+        //   WeekNumber) inside the component — the canonical shadcn
+        //   registry pattern, kept verbatim.
+        "noConstantCondition": "warn",
+        "useExhaustiveDependencies": "warn",
+        "noNestedComponentDefinitions": "warn"
+      },
+      "nursery": {
+        "useSortedClasses": {
+          "level": "warn",
+          "fix": "safe",
+          "options": {
+            "functions": ["clsx", "cva", "cn"]
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      // Tailwind 4's at-rules (@custom-variant, @theme, @apply) are unknown
+      // to biome's CSS parser; theme.css is ported Tailwind, not plain CSS.
+      "includes": ["**/*.css"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noUnknownAtRules": "off"
+          }
+        }
+      }
+    }
+  ]
+}
