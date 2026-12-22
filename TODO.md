@@ -51,9 +51,9 @@ erp/
 
 ## Step 3 — Rebuild the UI
 
-- [ ] Build out `packages/ui` from the shadcn base (reference: `charger-configurator` — new-york style, Tailwind 4 CSS variables, lucide icons)
-- [ ] Do NOT blindly overwrite existing components — most differ from the shadcn base; overwrite only if functionality is preserved
-- [ ] The only acceptance criterion is **functionality** — the look may change
+- [x] Build out `packages/ui` from the shadcn base (reference: `charger-configurator` — new-york style, Tailwind 4 CSS variables, lucide icons)
+- [x] Do NOT blindly overwrite existing components — most differ from the shadcn base; overwrite only if functionality is preserved
+- [x] The only acceptance criterion is **functionality** — the look may change
 - [ ] `packages/test-pages`: one page per component (charger-configurator `/test` pattern), including newer shadcn components and custom ones (ColorPicker, MultiSelect, DisplayCell, Pagination…); imported dev-only
 - [ ] Component tests (vitest + jsdom already configured); today zero component tests exist
 - [ ] Heavy client deps carried over as needed: react-spreadsheet, tiptap, quagga2, react-webcam, svg.js
