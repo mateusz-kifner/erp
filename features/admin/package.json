@@ -12,7 +12,10 @@
     "test": "vitest run --passWithNoTests",
     "lint": "biome lint src"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@bluevoid/db": "workspace:*",
+    "@bluevoid/trpc": "workspace:*"
+  },
   "devDependencies": {
     "@bluevoid/config": "workspace:*",
     "typescript": "5.9.3",
