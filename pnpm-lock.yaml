@@ -886,6 +886,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@bluevoid/test-pages':
+        specifier: workspace:*
+        version: link:../../packages/test-pages
       '@tanstack/devtools-vite':
         specifier: 0.8.8
         version: 0.8.8(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@1.21.6)(tsx@4.16.5)(yaml@2.9.1))

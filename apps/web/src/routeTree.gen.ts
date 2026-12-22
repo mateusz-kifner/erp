@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ErpRouteImport } from './routes/erp'
+import { Route as TestRouteRouteImport } from './routes/test/route'
 import { Route as ApiTrpcRouteImport } from './routes/api/trpc'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as AuthErrorRouteImport } from './routes/auth/error'
@@ -21,6 +22,8 @@ import { Route as AuthVerifyRequestRouteImport } from './routes/auth/verify-requ
 import { Route as ErpIndexRouteImport } from './routes/erp/index'
 import { Route as ErpCalendarRouteImport } from './routes/erp/calendar'
 import { Route as ErpWarehouseRouteImport } from './routes/erp/warehouse'
+import { Route as TestIndexRouteImport } from './routes/test/index'
+import { Route as TestComponentRouteImport } from './routes/test/$component'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiFilesFileNameRouteImport } from './routes/api/files/$fileName'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
@@ -67,6 +70,11 @@ const ErpRoute = ErpRouteImport.update({
   path: '/erp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TestRouteRoute = TestRouteRouteImport.update({
+  id: '/test',
+  path: '/test',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTrpcRoute = ApiTrpcRouteImport.update({
   id: '/api/trpc',
   path: '/api/trpc',
@@ -111,6 +119,16 @@ const ErpWarehouseRoute = ErpWarehouseRouteImport.update({
   id: '/warehouse',
   path: '/warehouse',
   getParentRoute: () => ErpRoute,
+} as any)
+const TestIndexRoute = TestIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => TestRouteRoute,
+} as any)
+const TestComponentRoute = TestComponentRouteImport.update({
+  id: '/$component',
+  path: '/$component',
+  getParentRoute: () => TestRouteRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -269,6 +287,7 @@ const ApiEmailUserMailboxUidDownloadFileNameRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/test': typeof TestRouteRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/erp': typeof ErpRouteWithChildren
   '/api/trpc': typeof ApiTrpcRouteWithChildren
@@ -279,7 +298,9 @@ export interface FileRoutesByFullPath {
   '/auth/verify-request': typeof AuthVerifyRequestRoute
   '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
+  '/test/$component': typeof TestComponentRoute
   '/erp/': typeof ErpIndexRoute
+  '/test/': typeof TestIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/files/$fileName': typeof ApiFilesFileNameRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
@@ -322,7 +343,9 @@ export interface FileRoutesByTo {
   '/auth/verify-request': typeof AuthVerifyRequestRoute
   '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
+  '/test/$component': typeof TestComponentRoute
   '/erp': typeof ErpIndexRoute
+  '/test': typeof TestIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/files/$fileName': typeof ApiFilesFileNameRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
@@ -357,6 +380,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/test': typeof TestRouteRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/erp': typeof ErpRouteWithChildren
   '/api/trpc': typeof ApiTrpcRouteWithChildren
@@ -367,7 +391,9 @@ export interface FileRoutesById {
   '/auth/verify-request': typeof AuthVerifyRequestRoute
   '/erp/calendar': typeof ErpCalendarRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
+  '/test/$component': typeof TestComponentRoute
   '/erp/': typeof ErpIndexRoute
+  '/test/': typeof TestIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/files/$fileName': typeof ApiFilesFileNameRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
@@ -403,6 +429,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/test'
     | '/auth'
     | '/erp'
     | '/api/trpc'
@@ -413,7 +440,9 @@ export interface FileRouteTypes {
     | '/auth/verify-request'
     | '/erp/calendar'
     | '/erp/warehouse'
+    | '/test/$component'
     | '/erp/'
+    | '/test/'
     | '/api/auth/$'
     | '/api/files/$fileName'
     | '/api/trpc/$'
@@ -456,7 +485,9 @@ export interface FileRouteTypes {
     | '/auth/verify-request'
     | '/erp/calendar'
     | '/erp/warehouse'
+    | '/test/$component'
     | '/erp'
+    | '/test'
     | '/api/auth/$'
     | '/api/files/$fileName'
     | '/api/trpc/$'
@@ -490,6 +521,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/test'
     | '/auth'
     | '/erp'
     | '/api/trpc'
@@ -500,7 +532,9 @@ export interface FileRouteTypes {
     | '/auth/verify-request'
     | '/erp/calendar'
     | '/erp/warehouse'
+    | '/test/$component'
     | '/erp/'
+    | '/test/'
     | '/api/auth/$'
     | '/api/files/$fileName'
     | '/api/trpc/$'
@@ -535,6 +569,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  TestRouteRoute: typeof TestRouteRouteWithChildren
   AuthRoute: typeof AuthRouteWithChildren
   ErpRoute: typeof ErpRouteWithChildren
   ApiTrpcRoute: typeof ApiTrpcRouteWithChildren
@@ -566,6 +601,13 @@ declare module '@tanstack/react-router' {
       path: '/erp'
       fullPath: '/erp'
       preLoaderRoute: typeof ErpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/test': {
+      id: '/test'
+      path: '/test'
+      fullPath: '/test'
+      preLoaderRoute: typeof TestRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/trpc': {
@@ -630,6 +672,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/erp/warehouse'
       preLoaderRoute: typeof ErpWarehouseRouteImport
       parentRoute: typeof ErpRoute
+    }
+    '/test/': {
+      id: '/test/'
+      path: '/'
+      fullPath: '/test/'
+      preLoaderRoute: typeof TestIndexRouteImport
+      parentRoute: typeof TestRouteRoute
+    }
+    '/test/$component': {
+      id: '/test/$component'
+      path: '/$component'
+      fullPath: '/test/$component'
+      preLoaderRoute: typeof TestComponentRouteImport
+      parentRoute: typeof TestRouteRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -844,6 +900,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface TestRouteRouteChildren {
+  TestComponentRoute: typeof TestComponentRoute
+  TestIndexRoute: typeof TestIndexRoute
+}
+
+const TestRouteRouteChildren: TestRouteRouteChildren = {
+  TestComponentRoute: TestComponentRoute,
+  TestIndexRoute: TestIndexRoute,
+}
+
+const TestRouteRouteWithChildren = TestRouteRoute._addFileChildren(
+  TestRouteRouteChildren,
+)
+
 interface AuthRouteChildren {
   AuthErrorRoute: typeof AuthErrorRoute
   AuthSigninRoute: typeof AuthSigninRoute
@@ -937,6 +1007,7 @@ const ApiTrpcRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  TestRouteRoute: TestRouteRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
   ErpRoute: ErpRouteWithChildren,
   ApiTrpcRoute: ApiTrpcRouteWithChildren,

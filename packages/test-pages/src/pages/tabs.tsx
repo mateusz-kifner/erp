@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@bluevoid/ui"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@bluevoid/ui"
 
 import { TestSection } from "../layout"
 
