@@ -1,23 +1,23 @@
 import type { PropsWithChildren } from "react"
 
+import Header from "@/components/layout/Header"
 import Navigation from "@/components/layout/Navigation/Navigation"
 import { useIsMobile } from "@/hooks/useIsMobile"
 import { cn } from "@/utils/cn"
 
 /**
- * The ERP shell — ported from the legacy `src/components/layout/LayoutERP.tsx`
- * MINUS the `<Header />`: the legacy header's Search and Notifications panels
- * depend on the not-yet-ported search/session routers and on next-auth, so
- * they land with those domains in a later step 2 stage.
+ * The ERP shell — ported from the legacy `src/components/layout/LayoutERP.tsx`.
  *
- * The legacy Header also hosted the workspace tab strip's portal target
- * (`#HeaderTabs`) in its top row. Until the Header lands, the slim strip
- * below carries ONLY that portal target: MultiTabsSSR returns null without
- * `#HeaderTabs`, so workspace tabs (the order detail's Właściwości/
- * Kontakt/Produkcja/E-maile views etc.) would never render or switch —
- * found during runtime verification. The strip sits inside `<main>` (below
- * the fixed navigation's padding) rather than reproducing the legacy fixed
- * full-width header bar, which would render as an empty chrome band.
+ * This is now the FAITHFUL legacy structure: `<Navigation />` + the fixed
+ * `<Header />` bar + `<main className="pt-14 …">`. Stage A had stubbed the
+ * Header out (its Search/Notifications panels awaited the search/session
+ * routers) and carried a slim in-main `#HeaderTabs` strip instead. The
+ * Header chrome has now landed (step-2 Header-chrome stage: ./Header hosts
+ * the global search, the notifications bell, the settings gear and the
+ * `#HeaderTabs` portal target with the legacy computed width), so the
+ * stopgap strip is removed and the legacy fixed-bar layout is restored —
+ * MultiTabsSSR portals the workspace tab strip into the Header's
+ * `#HeaderTabs` exactly like legacy.
  */
 function LayoutERP({ children }: PropsWithChildren) {
   const isMobile = useIsMobile()
@@ -25,17 +25,14 @@ function LayoutERP({ children }: PropsWithChildren) {
   return (
     <div>
       <Navigation />
+      <Header />
 
       <main
         className={cn(
-          "min-h-screen transition-all",
+          "min-h-screen pt-14 transition-all",
           !isMobile && "pl-[5.5rem]"
         )}
       >
-        <div
-          id="HeaderTabs"
-          className={cn(isMobile ? "h-fit w-full p-2" : "ml-4 h-14")}
-        />
         {children}
       </main>
     </div>

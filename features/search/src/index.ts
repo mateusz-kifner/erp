@@ -7,8 +7,9 @@
 // @bluevoid/db client, so it aggregates nothing into the migration
 // journal.
 //
-// The router's only consumer is the Header's global-search panel, which
-// is not yet ported (Stage-A-deferred Header chrome); the procedure is
-// mounted and gated (employeeProcedure) and becomes reachable when the
-// Header lands. See step2-verification-report.md.
+// The router's UI consumer is the Header's global-search panel
+// (apps/web/src/components/layout/Search.tsx → `trpc.search.all`), which
+// landed with the step-2 Header-chrome stage after this router was mounted
+// (stage-A-deferred Header chrome); the procedure is gated
+// (employeeProcedure) and read-only. See step2-verification-report.md.
 export { searchRouter } from "./router";

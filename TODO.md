@@ -47,7 +47,7 @@ erp/
 - [x] Port server logic: ~15 tRPC routers, IMAP email (imapflow/mailparser), uploads (formidable/sharp/clamscan), webhooks
 - [x] i18n (en/pl) carry over
 - [x] **No WebSocket** — live notifications absent until step 4
-- [ ] End state: every old feature reachable and functional in the new app — blocked only by the unported Header chrome (global-search + notifications panels, `src/components/layout/Header.tsx` et al.); the `search` router is ported and mounted, awaiting the Header. Full audit: `/home/tyfon/ERP_ARTIFACTS/step2-verification-report.md`
+- [x] End state: every old feature reachable and functional in the new app — Header chrome (global search + notifications panels) ported; legacy notifications were poll-based (`session.me`), never WS-fed, so the no-WS rule blocked nothing (live chat + WS design + the dropped `settings.randomNumber` subscription remain Step 4 scope). Full audit: `/home/tyfon/ERP_ARTIFACTS/step2-verification-report.md` (§7.1 CLOSED)
 
 ## Step 3 — Rebuild the UI
 

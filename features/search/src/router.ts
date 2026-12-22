@@ -9,14 +9,12 @@
 // building, the tuple return — is unchanged. The vestigial `sort` input
 // (never read by the query, exactly like legacy) is kept.
 //
-// NOTE: until now this router had NO consumer in the new app. Its only
-// legacy caller is the Header's global-search panel
-// (src/components/layout/Search.tsx → `trpc.search.all`), which is part
-// of the not-yet-ported Header chrome (Stage A deferred the search /
-// notifications panels to a later step-2 stage that never landed). Mounting
-// it here completes the legacy-mounted router set (15/15); it is gated
-// (employeeProcedure) and read-only, and becomes reachable from the UI when
-// the Header lands. See step2-verification-report.md.
+// NOTE: this router had no consumer when it was mounted here (completing
+// the legacy-mounted router set, 15/15). Its UI caller — the Header's
+// global-search panel (src/components/layout/Search.tsx → `trpc.search.all`)
+// — landed with the step-2 Header-chrome stage (apps/web), so the procedure
+// is now reachable from the UI. It is gated (employeeProcedure) and
+// read-only. See step2-verification-report.md.
 import { z } from "zod";
 
 import { ilike, or } from "drizzle-orm";
