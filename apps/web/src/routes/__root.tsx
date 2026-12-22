@@ -3,6 +3,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
 import { TanStackDevtools } from "@tanstack/react-devtools"
 import { TranslationsProvider, useLocale } from "@bluevoid/i18n"
 
+import ErrorPage from "@/components/ErrorPage"
 import { TrpcProvider } from "@/lib/trpc"
 
 import appCss from "../styles.css?url"
@@ -28,11 +29,22 @@ export const Route = createRootRoute({
       },
     ],
   }),
-  notFoundComponent: () => (
-    <main className="container mx-auto p-4 pt-16">
-      <h1>404</h1>
-      <p>The requested page could not be found.</p>
-    </main>
+  // Stage F: the app-level error surfaces — the ported counterparts of
+  // the legacy `pages/404.tsx`, `pages/500.tsx` and `pages/_error.tsx`.
+  // Both render the ported ErrorPage component (components/ErrorPage.tsx):
+  // - notFoundComponent  <- legacy 404.tsx (`<ErrorPage statusCode={404} />`)
+  // - errorComponent     <- legacy _error.tsx via 500.tsx / the Next
+  //   `getInitialProps` statusCode extraction. A thrown error WITHOUT a
+  //   statusCode is a server error, so the default here is 500 (the
+  //   legacy client-crash branch — falsy statusCode — still renders
+  //   inside the component, but the router always hands an Error here).
+  // Router 1.171 has NO `defaultErrorComponent`: the root route's
+  // errorComponent IS the fallback for every route.
+  notFoundComponent: () => <ErrorPage statusCode={404} />,
+  errorComponent: ({ error }) => (
+    <ErrorPage
+      statusCode={(error as { statusCode?: number }).statusCode ?? 500}
+    />
   ),
   shellComponent: AppShell,
 })
