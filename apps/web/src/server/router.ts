@@ -9,6 +9,7 @@ import { fileRouter } from "@bluevoid/file"
 import { globalPropertyRouter } from "@bluevoid/global-property"
 import { orderRouter } from "@bluevoid/order"
 import { productRouter } from "@bluevoid/product"
+import { searchRouter } from "@bluevoid/search"
 import { settingsRouter } from "@bluevoid/settings"
 import { sessionRouter, userRouter } from "@bluevoid/user"
 import { spreadsheetRouter } from "@bluevoid/spreadsheet"
@@ -21,8 +22,8 @@ import { spreadsheetRouter } from "@bluevoid/spreadsheet"
  * they get mounted, mirroring the legacy `src/server/api/root.ts`.
  *
  * Mount names match the legacy root router exactly (camelCase:
- * `globalProperty`, ...). The legacy routers not yet ported (search)
- * mount in a later step 2 stage. Stage D mounted
+ * `globalProperty`, ...). All 15 legacy-mounted routers are now mounted; the verification pass added the last one, `search`
+ * (deferred by Stage A together with the not-yet-ported Header chrome). Stage D mounted
  * `email` (the IMAP router), `emailMessage` (fetched messages) and
  * `settings` — the settings mount carries ONLY the mail-credential
  * management procedures the legacy settings router held over email's
@@ -60,6 +61,7 @@ export const appRouter = router({
   globalProperty: globalPropertyRouter,
   order: orderRouter,
   product: productRouter,
+  search: searchRouter,
   settings: settingsRouter,
   session: sessionRouter,
   spreadsheet: spreadsheetRouter,

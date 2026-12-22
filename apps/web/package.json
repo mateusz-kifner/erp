@@ -27,6 +27,7 @@
     "@bluevoid/i18n": "workspace:*",
     "@bluevoid/order": "workspace:*",
     "@bluevoid/product": "workspace:*",
+    "@bluevoid/search": "workspace:*",
     "@bluevoid/settings": "workspace:*",
     "@bluevoid/spreadsheet": "workspace:*",
     "@bluevoid/trpc": "workspace:*",

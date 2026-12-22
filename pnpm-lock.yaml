@@ -636,6 +636,9 @@ importers:
       '@bluevoid/product':
         specifier: workspace:*
         version: link:../../features/product
+      '@bluevoid/search':
+        specifier: workspace:*
+        version: link:../../features/search
       '@bluevoid/settings':
         specifier: workspace:*
         version: link:../../features/settings
@@ -1330,6 +1333,19 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(jsdom@24.1.1(supports-color@5.5.0))(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@1.21.6)(tsx@4.16.5)(yaml@2.9.1))
 
   features/search:
+    dependencies:
+      '@bluevoid/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@bluevoid/trpc':
+        specifier: workspace:*
+        version: link:../../packages/trpc
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.9.1)(@types/pg@8.11.6)(kysely@0.29.10)(pg@8.12.0)(postgres@3.4.11)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@bluevoid/config':
         specifier: workspace:*
