@@ -1,5 +1,10 @@
 import { Suspense } from "react"
-import { ClientOnly, Outlet, createFileRoute } from "@tanstack/react-router"
+import {
+  ClientOnly,
+  Outlet,
+  createFileRoute,
+  notFound,
+} from "@tanstack/react-router"
 
 import ErrorPage from "@/components/ErrorPage"
 
@@ -11,9 +16,17 @@ import ErrorPage from "@/components/ErrorPage"
 // Vite replaces import.meta.env.DEV with `false` in production builds, so
 // those lazy() calls and dynamic imports are dead code — Rollup eliminates
 // them (and the whole @bluevoid/test-pages module graph) from the client
-// AND server bundles. This layout additionally 404s in production, so
-// /test and /test/* are unreachable there even as routes.
+// AND server bundles (proof: the built route chunks contain only the 404
+// fallback below). This layout additionally throws notFound() in production,
+// so /test and /test/* answer with a real HTTP 404 there.
 export const Route = createFileRoute("/test")({
+  loader: () => {
+    if (!import.meta.env.DEV) {
+      // Production: a loader-thrown notFound() is the documented way to
+      // turn a matched route into a real HTTP 404 in TanStack Start SSR.
+      throw notFound()
+    }
+  },
   component: TestLayout,
 })
 
