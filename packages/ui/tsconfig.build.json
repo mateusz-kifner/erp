@@ -4,5 +4,9 @@
     "noEmit": false,
     "outDir": "dist",
     "declaration": true
-  }
+  },
+  // Keep test files and the jsdom setup out of the build output: they are
+  // not part of the shipped surface, and dist/smoke.test.js made vitest
+  // pick up every test twice (see vitest.config.ts).
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test-setup.ts"]
 }
