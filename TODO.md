@@ -43,11 +43,11 @@ erp/
 - [x] Better Auth: Discord OAuth + email magic link + role gating (port from `src/server/auth`)
 - [x] tRPC v11 stable (latest), wire into apps/web
 - [x] Drizzle: carry over schema; feature-owned tables; single migration journal in `packages/db`
-- [ ] Port all ~37 pages from `src/pages` (barcode, calendar, customer, email, expense, global-properties, order, product, settings, task, user, warehouse + auth)
-- [ ] Port server logic: ~15 tRPC routers, IMAP email (imapflow/mailparser), uploads (formidable/sharp/clamscan), webhooks
+- [x] Port all ~37 pages from `src/pages` (barcode, calendar, customer, email, expense, global-properties, order, product, settings, task, user, warehouse + auth)
+- [x] Port server logic: ~15 tRPC routers, IMAP email (imapflow/mailparser), uploads (formidable/sharp/clamscan), webhooks
 - [x] i18n (en/pl) carry over
-- [ ] **No WebSocket** — live notifications absent until step 4
-- [ ] End state: every old feature reachable and functional in the new app
+- [x] **No WebSocket** — live notifications absent until step 4
+- [ ] End state: every old feature reachable and functional in the new app — blocked only by the unported Header chrome (global-search + notifications panels, `src/components/layout/Header.tsx` et al.); the `search` router is ported and mounted, awaiting the Header. Full audit: `/home/tyfon/ERP_ARTIFACTS/step2-verification-report.md`
 
 ## Step 3 — Rebuild the UI
 
