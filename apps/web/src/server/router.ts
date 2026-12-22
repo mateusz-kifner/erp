@@ -1,5 +1,6 @@
 import { publicProcedure, router } from "@/server/trpc"
 import { addressRouter } from "@bluevoid/address"
+import { adminRouter } from "@bluevoid/admin"
 import { customerRouter } from "@bluevoid/customer"
 import { emailRouter } from "@bluevoid/email"
 import { emailMessageRouter } from "@bluevoid/email-message"
@@ -9,7 +10,7 @@ import { globalPropertyRouter } from "@bluevoid/global-property"
 import { orderRouter } from "@bluevoid/order"
 import { productRouter } from "@bluevoid/product"
 import { settingsRouter } from "@bluevoid/settings"
-import { sessionRouter } from "@bluevoid/user"
+import { sessionRouter, userRouter } from "@bluevoid/user"
 import { spreadsheetRouter } from "@bluevoid/spreadsheet"
 
 /**
@@ -20,8 +21,8 @@ import { spreadsheetRouter } from "@bluevoid/spreadsheet"
  * they get mounted, mirroring the legacy `src/server/api/root.ts`.
  *
  * Mount names match the legacy root router exactly (camelCase:
- * `globalProperty`, ...). The legacy routers not yet ported (admin,
- * search, user) mount in later step 2 stages. Stage D mounted
+ * `globalProperty`, ...). The legacy routers not yet ported (search)
+ * mount in a later step 2 stage. Stage D mounted
  * `email` (the IMAP router), `emailMessage` (fetched messages) and
  * `settings` — the settings mount carries ONLY the mail-credential
  * management procedures the legacy settings router held over email's
@@ -31,7 +32,12 @@ import { spreadsheetRouter } from "@bluevoid/spreadsheet"
  * mounted `file` (the legacy file router over the files table; the
  * upload/download HTTP routes live in apps/web/src/routes/api/). The
  * legacy `session` router lives in @bluevoid/user (it owns no tables of
- * its own; recorded decision, stage B). The legacy `barcode` router is
+ * its own; recorded decision, stage B). Stage F mounted `user` (the
+ * user-management router — also the role-promotion tool the auth stage
+ * deferred first-admin promotion to; lives in @bluevoid/user beside the
+ * session router) and `admin` (the legacy admin router's
+ * purgeAuthTokens, which the sign-in page's DEMO branch calls). The
+ * legacy `barcode` router is
  * NOT mounted here: it is an unmounted copy-paste stub of the expense
  * router (same procedures over the same `expenses` table, same
  * getById-deletes bug) — recorded in the stage B report.
@@ -45,6 +51,7 @@ export const appRouter = router({
     now: new Date().toISOString(),
   })),
   address: addressRouter,
+  admin: adminRouter,
   customer: customerRouter,
   email: emailRouter,
   emailMessage: emailMessageRouter,
@@ -56,6 +63,7 @@ export const appRouter = router({
   settings: settingsRouter,
   session: sessionRouter,
   spreadsheet: spreadsheetRouter,
+  user: userRouter,
 })
 
 export type AppRouter = typeof appRouter

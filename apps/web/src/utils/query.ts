@@ -5,8 +5,9 @@
  * raw search record (TanStack Router `validateSearch` input /
  * `useSearch({ strict: false })`), so the functions take that record
  * directly. Semantics (arrays, comma-splitting, parseInt, defaults) are
- * unchanged. Only `getQueryAsIntOrNull` is carried over — the ported pages
- * used just that one; the rest come back with the pages that need them.
+ * unchanged. `getQueryAsIntOrNull` and `getQueryAsStringOrNull` are
+ * carried over — the ported pages used just those two; the rest come
+ * back with the pages that need them.
  */
 
 /**
@@ -36,4 +37,27 @@ const getQueryAsIntOrNull = (
   return null
 }
 
-export { getQueryAsIntOrNull }
+/**
+ * Function that returns query parameter with given key as string, if
+ * there are many elements with given key first is returned.
+ * if key doesn't exists or the value is empty null is returned
+ * (legacy `src/utils/query.ts` semantics, verbatim modulo the raw
+ * record vs NextRouter change documented above).
+ */
+const getQueryAsStringOrNull = (
+  query: Record<string, unknown>,
+  key: string
+): string | null => {
+  const value = query[key]
+  if (Array.isArray(value)) {
+    return value[0] !== undefined && String(value[0]).length > 0
+      ? String(value[0])
+      : null
+  }
+  if (typeof value === "string" || typeof value === "number") {
+    return String(value).length > 0 ? String(value) : null
+  }
+  return null
+}
+
+export { getQueryAsIntOrNull, getQueryAsStringOrNull }

@@ -1,0 +1,88 @@
+import { createServerFn } from "@tanstack/react-start"
+import { getRequestHeaders } from "@tanstack/react-start/server"
+
+import { env } from "@/server/env"
+import { getSessionFromHeaders } from "@/server/session"
+
+/**
+ * Server-side configuration the auth pages need, exposed to the client
+ * through a server function (stage F).
+ *
+ * Why a serverFn and not a direct `env` import: the legacy pages read
+ * the t3-env module inside `getServerSideProps` / the component body;
+ * the new app's auth pages are isomorphic and `src/server/env.ts` is a
+ * server-only module (import-protection keeps it out of the client
+ * bundle). This is also the replacement for the legacy
+ * `getProviders()` listProviders round-trip: Better Auth has no HTTP
+ * endpoint listing configured providers, so the signin page renders
+ * from these booleans instead (recorded decision, stage F).
+ *
+ * Same top-level `createServerFn().handler()` shape as src/server/rbac.ts
+ * (the import-protection analysis requirement recorded there).
+ */
+export type ClientConfig = {
+  demo: boolean
+  organizationName: string
+  discordEnabled: boolean
+  emailEnabled: boolean
+}
+
+export const getClientConfig = createServerFn({ method: "GET" }).handler(
+  async (): Promise<ClientConfig> => ({
+    demo: env.DEMO,
+    organizationName: env.ORGANIZATION_NAME,
+    // Same wiring checks as src/server/auth.ts uses to mount the
+    // providers — the page must not offer a button the server
+    // would reject.
+    discordEnabled: Boolean(
+      env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET,
+    ),
+    emailEnabled: Boolean(
+      env.EMAIL_SERVER_HOST &&
+        env.EMAIL_SERVER_PORT &&
+        env.EMAIL_SERVER_USER &&
+        env.EMAIL_SERVER_PASSWORD &&
+        env.EMAIL_FROM,
+    ),
+  }),
+)
+
+/**
+ * The signin page's `beforeLoad` gate — the ported counterpart of the
+ * legacy `getServerSideProps` session check ("if the user is already
+ * logged in, redirect to /"). The redirect destination is always `/`
+ * (legacy's signin handler did not carry a callbackURL; recorded as a
+ * faithful quirk).
+ *
+ * Same import-protection shape as src/server/rbac.ts (NOTE there).
+ */
+export type SignedOutGateResult = { ok: true } | { ok: false; redirectTo: string }
+
+export const requireSignedOut = createServerFn({ method: "GET" }).handler(
+  async (): Promise<SignedOutGateResult> => {
+    const session = await getSessionFromHeaders(getRequestHeaders())
+    if (session?.user) {
+      return { ok: false, redirectTo: "/" }
+    }
+    return { ok: true }
+  },
+)
+
+/**
+ * The request Host header, for the verify-request page's host display
+ * (legacy `getServerSideProps` read `context.req.headers.host` — the
+ * raw `host` header, so this reads it directly rather than via the
+ * built-in `getRequestHost()` helper, which would substitute
+ * "localhost" when the header is absent).
+ *
+ * `getRequestHeaders()` is typed non-null (a server-function handler
+ * always runs with request context), so the optional chain the lint
+ * rule would otherwise require is unnecessary; `Headers.get` returns
+ * `string | null`, kept verbatim as the contract.
+ */
+export const getHost = createServerFn({ method: "GET" }).handler(
+  async (): Promise<string | null> => {
+    const headers = getRequestHeaders()
+    return headers.get("host") ?? null
+  },
+)
