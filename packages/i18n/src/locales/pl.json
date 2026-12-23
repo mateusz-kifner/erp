@@ -172,5 +172,27 @@
   "processing_email": "Przetwarzanie email-a",
   "updating_order": "Aktualizacja zamówienia",
   "check_your_email": "Sprawdź swoją pocztę.",
-  "sign_in_link_sent": "Link do logowania został wysłany na twój adres e-mail."
+  "sign_in_link_sent": "Link do logowania został wysłany na twój adres e-mail.",
+  "chat": {
+    "title": "Czaty",
+    "new_conversation": "Nowa rozmowa",
+    "new_dm": "Wiadomość prywatna",
+    "new_group": "Grupa",
+    "group_title": "Tytuł grupy",
+    "pick_members": "Wybierz uczestników",
+    "message_placeholder": "Napisz wiadomość…",
+    "send": "Wyślij",
+    "online": "online",
+    "offline": "offline",
+    "no_conversations": "Brak rozmów",
+    "select_conversation": "Wybierz rozmowę",
+    "load_more": "Wczytaj starsze wiadomości",
+    "today": "Dziś",
+    "error_send": "Nie udało się wysłać",
+    "reconnecting": "Ponowne łączenie…",
+    "search_people": "Szukaj osób…",
+    "no_people": "Nie znaleziono osób",
+    "create": "Utwórz",
+    "unavailable": "Rozmowa niedostępna"
+  }
 }

@@ -172,5 +172,27 @@
   "processing_email": "Processing email",
   "updating_order": "Updating order",
   "check_your_email": "Check your email",
-  "sign_in_link_sent": "A sign in link has been sent to your email address."
+  "sign_in_link_sent": "A sign in link has been sent to your email address.",
+  "chat": {
+    "title": "Chats",
+    "new_conversation": "New conversation",
+    "new_dm": "Direct message",
+    "new_group": "Group",
+    "group_title": "Group title",
+    "pick_members": "Pick members",
+    "message_placeholder": "Write a message…",
+    "send": "Send",
+    "online": "online",
+    "offline": "offline",
+    "no_conversations": "No conversations yet",
+    "select_conversation": "Select a conversation",
+    "load_more": "Load older messages",
+    "today": "Today",
+    "error_send": "Failed to send",
+    "reconnecting": "Reconnecting…",
+    "search_people": "Search people…",
+    "no_people": "No people found",
+    "create": "Create",
+    "unavailable": "Conversation unavailable"
+  }
 }
