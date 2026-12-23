@@ -20,7 +20,12 @@
 //   `itemsPerPage` rows of each table — opening the dialog shows the 4
 //   newest customers and 4 orders until a query is typed.
 import Button from "@/components/ui/Button"
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/Dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/Dialog"
 import { Input } from "@/components/ui/Input"
 import { useTranslation } from "@bluevoid/i18n"
 import { trpc } from "@/lib/trpc"
@@ -65,6 +70,10 @@ function Search() {
         </Button>
       </DialogTrigger>
       <DialogContent disableClose className="top-24 translate-y-0 p-2">
+        {/* Step-3 verification pass: Radix warns (and screen readers get an
+            unnamed dialog) without a title. sr-only so the panel's look is
+            unchanged; the label is the i18n `search` key. */}
+        <DialogTitle className="sr-only">{t.search}</DialogTitle>
         <Input
           className="h-12"
           value={query}
