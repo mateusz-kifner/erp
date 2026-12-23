@@ -80,3 +80,15 @@ if (
   proto.setPointerCapture = (): void => {};
   proto.releasePointerCapture = (): void => {};
 }
+
+// input-otp positions its fake caret with document.elementFromPoint (via
+// setTimeout); jsdom ships no elementFromPoint, and the resulting unhandled
+// exception would fail the run. jsdom has no layout engine, so a null
+// answer (nothing at that point) is the honest stub.
+if (
+  typeof document !== "undefined" &&
+  typeof document.elementFromPoint !== "function"
+) {
+  (document as Document & { elementFromPoint?: unknown }).elementFromPoint =
+    (): Element | null => null;
+}
