@@ -17,14 +17,15 @@ function indicator(): HTMLElement {
 }
 
 describe("Progress", () => {
-  it("exposes min/max but NOT the value (ported quirk — reported)", () => {
-    // The wrapper destructures `value` out for the indicator transform and
-    // never forwards it to the primitive — so aria-valuenow is missing and
-    // screen readers cannot announce the progress. Verbatim-identical to
-    // the legacy apps/web Progress.tsx (stage-1 rule: port stays as-is).
+  it("forwards value to the primitive root so aria-valuenow mirrors it", () => {
+    // Fixed in the step-3 verification pass: the wrapper used to destructure
+    // `value` for the indicator transform and never forward it, so the
+    // progressbar carried no aria-valuenow (verbatim legacy + upstream-shadcn
+    // defect). The primitive renders aria-valuenow for numeric values and
+    // omits it for undefined, so the indeterminate contract is preserved.
     render(<Progress value={40} max={80} />);
     const bar = screen.getByRole("progressbar");
-    expect(bar.getAttribute("aria-valuenow")).toBeNull();
+    expect(bar.getAttribute("aria-valuenow")).toBe("40");
     expect(bar.getAttribute("aria-valuemax")).toBe("80");
     // min defaults to 0
     expect(bar.getAttribute("aria-valuemin")).toBe("0");
