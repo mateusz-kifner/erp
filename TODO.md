@@ -60,7 +60,7 @@ erp/
 
 ## Step 4 — Live chat (stub today, design at kickoff)
 
-- [ ] All WS design deferred to this step's kickoff: scope, transport, topology, handshake — nothing is assumed before then
+- [x] All WS design deferred to this step's kickoff: scope, transport, topology, handshake — nothing is assumed before then — design: `docs/step4-ws-design.md` (decision: SSE subscriptions over the existing `/api/trpc` endpoint, same-process; no dedicated WS server — the legacy `prodServer.ts`/`wssDevServer.ts` PORT+1 pattern is retired, not ported; staging A→B→C in §8 of the doc)
 - [ ] Replace old `prodServer.ts` (Node http + ws WebSocketServer + tRPC `applyWSSHandler` on PORT+1)
 - [ ] Ship live text chat as the first WS feature
 
