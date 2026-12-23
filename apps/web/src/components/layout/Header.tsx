@@ -6,7 +6,9 @@
 // bell (./Notifications) and the settings gear (/erp/settings). There was
 // NO user menu / sign-out in the legacy Header — sign-out lives on the
 // settings page (ported in stage F). The legacy `{/* <Messages /> */}`
-// comment (an empty popover stub, never active) is kept as a comment.
+// comment (an empty popover stub, never active) was the placeholder for
+// the messaging affordance — step 4 stage C replaced it with a Link to
+// the live chat (/erp/chat), styled like the settings gear next to it.
 //
 // Port decisions (recorded):
 // - `next/link` becomes TanStack Router's `Link` (`href` → `to`) — the
@@ -24,6 +26,7 @@ import {
   IconChevronsDown,
   IconChevronsUp,
   IconMenu2,
+  IconMessageCircle2,
   IconSettings,
 } from "@tabler/icons-react"
 import { Link } from "@tanstack/react-router"
@@ -75,7 +78,16 @@ const Header = () => {
         )}
         <div className="flex justify-end gap-3" ref={ref}>
           <Search />
-          {/* <Messages /> */}
+          <Link
+            to={"/erp/chat"}
+            className={cn(
+              buttonVariants({ size: "icon", variant: "outline" }),
+              "rounded-full border-stone-800 bg-stone-800 hover:bg-stone-700 hover:text-stone-50"
+            )}
+            aria-label="Czaty"
+          >
+            <IconMessageCircle2 className="stroke-gray-200" />
+          </Link>
           <Notifications />
 
           <Link

@@ -6,6 +6,7 @@ import {
   IconChecklist,
   IconCrown,
   IconMail,
+  IconMessageCircle2,
   IconSettings,
   IconShirt,
   IconShoppingCart,
@@ -65,6 +66,13 @@ const navigationData: { [key: string]: NavigationData } = {
     href: "/erp/task",
     entryName: "task",
     gradient: { from: "#099268", to: "#66A80F", deg: 105 },
+  },
+  chat: {
+    label: "Czaty",
+    Icon: IconMessageCircle2,
+    href: "/erp/chat",
+    entryName: "chat",
+    gradient: { from: "#1098AD", to: "#099268", deg: 105 },
   },
   "order-archive": {
     label: "Archiwum",
