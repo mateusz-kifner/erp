@@ -29,6 +29,8 @@ import { Route as ApiFilesFileNameRouteImport } from './routes/api/files/$fileNa
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ApiWebhooksPenpotRouteImport } from './routes/api/webhooks/penpot'
 import { Route as ErpBarcodeScannerRouteImport } from './routes/erp/barcode/scanner'
+import { Route as ErpChatIndexRouteImport } from './routes/erp/chat/index'
+import { Route as ErpChatConversationIdRouteImport } from './routes/erp/chat/$conversationId'
 import { Route as ErpCustomerIndexRouteImport } from './routes/erp/customer/index'
 import { Route as ErpCustomerIdRouteImport } from './routes/erp/customer/$id'
 import { Route as ErpEmailIndexRouteImport } from './routes/erp/email/index'
@@ -153,6 +155,16 @@ const ApiWebhooksPenpotRoute = ApiWebhooksPenpotRouteImport.update({
 const ErpBarcodeScannerRoute = ErpBarcodeScannerRouteImport.update({
   id: '/barcode/scanner',
   path: '/barcode/scanner',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpChatIndexRoute = ErpChatIndexRouteImport.update({
+  id: '/chat/',
+  path: '/chat/',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpChatConversationIdRoute = ErpChatConversationIdRouteImport.update({
+  id: '/chat/$conversationId',
+  path: '/chat/$conversationId',
   getParentRoute: () => ErpRoute,
 } as any)
 const ErpCustomerIndexRoute = ErpCustomerIndexRouteImport.update({
@@ -306,6 +318,7 @@ export interface FileRoutesByFullPath {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/webhooks/penpot': typeof ApiWebhooksPenpotRoute
   '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
+  '/erp/chat/$conversationId': typeof ErpChatConversationIdRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
   '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
@@ -318,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/erp/settings/tests': typeof ErpSettingsTestsRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
   '/erp/user/$id': typeof ErpUserIdRoute
+  '/erp/chat/': typeof ErpChatIndexRoute
   '/erp/customer/': typeof ErpCustomerIndexRoute
   '/erp/email/': typeof ErpEmailIndexRoute
   '/erp/expense/': typeof ErpExpenseIndexRoute
@@ -351,6 +365,7 @@ export interface FileRoutesByTo {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/webhooks/penpot': typeof ApiWebhooksPenpotRoute
   '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
+  '/erp/chat/$conversationId': typeof ErpChatConversationIdRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
   '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
@@ -363,6 +378,7 @@ export interface FileRoutesByTo {
   '/erp/settings/tests': typeof ErpSettingsTestsRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
   '/erp/user/$id': typeof ErpUserIdRoute
+  '/erp/chat': typeof ErpChatIndexRoute
   '/erp/customer': typeof ErpCustomerIndexRoute
   '/erp/email': typeof ErpEmailIndexRoute
   '/erp/expense': typeof ErpExpenseIndexRoute
@@ -399,6 +415,7 @@ export interface FileRoutesById {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/webhooks/penpot': typeof ApiWebhooksPenpotRoute
   '/erp/barcode/scanner': typeof ErpBarcodeScannerRoute
+  '/erp/chat/$conversationId': typeof ErpChatConversationIdRoute
   '/erp/customer/$id': typeof ErpCustomerIdRoute
   '/erp/expense/$id': typeof ErpExpenseIdRoute
   '/erp/global-properties/$id': typeof ErpGlobalPropertiesIdRoute
@@ -411,6 +428,7 @@ export interface FileRoutesById {
   '/erp/settings/tests': typeof ErpSettingsTestsRoute
   '/erp/task/$id': typeof ErpTaskIdRoute
   '/erp/user/$id': typeof ErpUserIdRoute
+  '/erp/chat/': typeof ErpChatIndexRoute
   '/erp/customer/': typeof ErpCustomerIndexRoute
   '/erp/email/': typeof ErpEmailIndexRoute
   '/erp/expense/': typeof ErpExpenseIndexRoute
@@ -448,6 +466,7 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/api/webhooks/penpot'
     | '/erp/barcode/scanner'
+    | '/erp/chat/$conversationId'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
     | '/erp/global-properties/$id'
@@ -460,6 +479,7 @@ export interface FileRouteTypes {
     | '/erp/settings/tests'
     | '/erp/task/$id'
     | '/erp/user/$id'
+    | '/erp/chat/'
     | '/erp/customer/'
     | '/erp/email/'
     | '/erp/expense/'
@@ -493,6 +513,7 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/api/webhooks/penpot'
     | '/erp/barcode/scanner'
+    | '/erp/chat/$conversationId'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
     | '/erp/global-properties/$id'
@@ -505,6 +526,7 @@ export interface FileRouteTypes {
     | '/erp/settings/tests'
     | '/erp/task/$id'
     | '/erp/user/$id'
+    | '/erp/chat'
     | '/erp/customer'
     | '/erp/email'
     | '/erp/expense'
@@ -540,6 +562,7 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/api/webhooks/penpot'
     | '/erp/barcode/scanner'
+    | '/erp/chat/$conversationId'
     | '/erp/customer/$id'
     | '/erp/expense/$id'
     | '/erp/global-properties/$id'
@@ -552,6 +575,7 @@ export interface FileRouteTypes {
     | '/erp/settings/tests'
     | '/erp/task/$id'
     | '/erp/user/$id'
+    | '/erp/chat/'
     | '/erp/customer/'
     | '/erp/email/'
     | '/erp/expense/'
@@ -720,6 +744,20 @@ declare module '@tanstack/react-router' {
       path: '/barcode/scanner'
       fullPath: '/erp/barcode/scanner'
       preLoaderRoute: typeof ErpBarcodeScannerRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/chat/': {
+      id: '/erp/chat/'
+      path: '/chat'
+      fullPath: '/erp/chat/'
+      preLoaderRoute: typeof ErpChatIndexRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/chat/$conversationId': {
+      id: '/erp/chat/$conversationId'
+      path: '/chat/$conversationId'
+      fullPath: '/erp/chat/$conversationId'
+      preLoaderRoute: typeof ErpChatConversationIdRouteImport
       parentRoute: typeof ErpRoute
     }
     '/erp/customer/': {
@@ -935,6 +973,7 @@ interface ErpRouteChildren {
   ErpWarehouseRoute: typeof ErpWarehouseRoute
   ErpIndexRoute: typeof ErpIndexRoute
   ErpBarcodeScannerRoute: typeof ErpBarcodeScannerRoute
+  ErpChatConversationIdRoute: typeof ErpChatConversationIdRoute
   ErpCustomerIdRoute: typeof ErpCustomerIdRoute
   ErpExpenseIdRoute: typeof ErpExpenseIdRoute
   ErpGlobalPropertiesIdRoute: typeof ErpGlobalPropertiesIdRoute
@@ -947,6 +986,7 @@ interface ErpRouteChildren {
   ErpSettingsTestsRoute: typeof ErpSettingsTestsRoute
   ErpTaskIdRoute: typeof ErpTaskIdRoute
   ErpUserIdRoute: typeof ErpUserIdRoute
+  ErpChatIndexRoute: typeof ErpChatIndexRoute
   ErpCustomerIndexRoute: typeof ErpCustomerIndexRoute
   ErpEmailIndexRoute: typeof ErpEmailIndexRoute
   ErpExpenseIndexRoute: typeof ErpExpenseIndexRoute
@@ -966,6 +1006,7 @@ const ErpRouteChildren: ErpRouteChildren = {
   ErpWarehouseRoute: ErpWarehouseRoute,
   ErpIndexRoute: ErpIndexRoute,
   ErpBarcodeScannerRoute: ErpBarcodeScannerRoute,
+  ErpChatConversationIdRoute: ErpChatConversationIdRoute,
   ErpCustomerIdRoute: ErpCustomerIdRoute,
   ErpExpenseIdRoute: ErpExpenseIdRoute,
   ErpGlobalPropertiesIdRoute: ErpGlobalPropertiesIdRoute,
@@ -978,6 +1019,7 @@ const ErpRouteChildren: ErpRouteChildren = {
   ErpSettingsTestsRoute: ErpSettingsTestsRoute,
   ErpTaskIdRoute: ErpTaskIdRoute,
   ErpUserIdRoute: ErpUserIdRoute,
+  ErpChatIndexRoute: ErpChatIndexRoute,
   ErpCustomerIndexRoute: ErpCustomerIndexRoute,
   ErpEmailIndexRoute: ErpEmailIndexRoute,
   ErpExpenseIndexRoute: ErpExpenseIndexRoute,
