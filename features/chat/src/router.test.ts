@@ -19,6 +19,7 @@ import {
   createGroupZodSchema,
   listMessagesZodSchema,
   sendMessageZodSchema,
+  subscribeEventsZodSchema,
 } from "./validator";
 
 describe("dmKeyFor", () => {
@@ -242,5 +243,17 @@ describe("input validators (design §5.4)", () => {
       sendMessageZodSchema.parse({ conversationId: 1, body: "x".repeat(4000) })
         .body,
     ).toHaveLength(4000);
+  });
+
+  it("events.subscribe prefaults to {} (initial connect sends no input) and accepts an optional lastEventId", () => {
+    // The initial SSE connect sends no input at all; the HTTP layer may
+    // inject `lastEventId` from the Last-Event-ID header on a resume.
+    expect(subscribeEventsZodSchema.parse(undefined)).toEqual({});
+    expect(subscribeEventsZodSchema.parse({})).toEqual({});
+    expect(subscribeEventsZodSchema.parse({ lastEventId: "42" })).toEqual({
+      lastEventId: "42",
+    });
+    // A non-string lastEventId is rejected at the boundary.
+    expect(() => subscribeEventsZodSchema.parse({ lastEventId: 42 })).toThrow();
   });
 });

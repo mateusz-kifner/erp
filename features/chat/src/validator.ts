@@ -4,8 +4,13 @@
 // title 1–100, userIds 1–50 of varchar(255)-length ids, limit 1–100
 // default 50, beforeId optional positive int.
 //
-// `lastEventId` (the resume cursor) is deliberately absent: it belongs
-// to `chat.events.subscribe`, which is stage B (design §8).
+// `lastEventId` (the resume cursor) belongs to `chat.events.subscribe`
+// (stage B, design §2.4): declared optional here because the tRPC HTTP
+// layer injects it into the raw subscription input from the SSE
+// `Last-Event-ID` header (or the `lastEventId` query param) — verified
+// against the pinned @trpc/server 11.37.2 dist. The initial connect
+// sends no input at all, hence the `.prefault({})`: undefined parses
+// to `{}` so the resolver always sees an object.
 import { z } from "zod";
 
 export const createDmZodSchema = z.object({
@@ -31,7 +36,21 @@ export const sendMessageZodSchema = z.object({
   body: z.string().trim().min(1).max(4000),
 });
 
+/**
+ * `chat.events.subscribe` input (design §2.4): `lastEventId` is the
+ * resume cursor the HTTP layer injects from the SSE `Last-Event-ID`
+ * header. Plain string — a non-numeric value simply skips the replay
+ * (the resolver guards with parseInt), rather than failing the stream.
+ * `.prefault({})` covers the initial connect, which sends no input.
+ */
+export const subscribeEventsZodSchema = z
+  .object({
+    lastEventId: z.string().optional(),
+  })
+  .prefault({});
+
 export type CreateDmInput = z.infer<typeof createDmZodSchema>;
 export type CreateGroupInput = z.infer<typeof createGroupZodSchema>;
 export type ListMessagesInput = z.infer<typeof listMessagesZodSchema>;
 export type SendMessageInput = z.infer<typeof sendMessageZodSchema>;
+export type SubscribeEventsInput = z.infer<typeof subscribeEventsZodSchema>;
