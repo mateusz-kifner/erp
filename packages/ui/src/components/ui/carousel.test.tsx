@@ -92,7 +92,7 @@ describe("Carousel", () => {
     expect(api?.canScrollNext()).toBe(false);
   });
 
-  it("ArrowRight on the region is consumed (preventDefault); ArrowLeft is NOT — the handler compares against 'IconArrowLeft' (legacy typo, asserted as-is)", () => {
+  it("ArrowRight and ArrowLeft on the region are both consumed (preventDefault) and navigate", () => {
     renderCarousel();
     const region = document.querySelector(
       '[data-slot="carousel"]',
@@ -112,10 +112,12 @@ describe("Carousel", () => {
       cancelable: true,
     });
     region.dispatchEvent(left);
-    // BUG (user-hit): the wrapper checks event.key === "IconArrowLeft", so
-    // the left arrow never navigates. Reported, not fixed — tests document
-    // current behavior.
-    expect(left.defaultPrevented).toBe(false);
+    // Fixed in the step-3 verification pass: the handler used to compare
+    // event.key against "IconArrowLeft" (the icon component name), so the
+    // left arrow never navigated. Both arrows now consume the key and call
+    // the embla scroll helpers (the scroll outcome itself is not observable
+    // in jsdom — zero-size slides, see the file header).
+    expect(left.defaultPrevented).toBe(true);
   });
 
   it("clicking a disabled nav button is inert", () => {
