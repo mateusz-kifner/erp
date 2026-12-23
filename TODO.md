@@ -62,7 +62,7 @@ erp/
 
 - [x] All WS design deferred to this step's kickoff: scope, transport, topology, handshake — nothing is assumed before then — design: `docs/step4-ws-design.md` (decision: SSE subscriptions over the existing `/api/trpc` endpoint, same-process; no dedicated WS server — the legacy `prodServer.ts`/`wssDevServer.ts` PORT+1 pattern is retired, not ported; staging A→B→C in §8 of the doc)
 - [x] Replace old `prodServer.ts` (Node http + ws WebSocketServer + tRPC `applyWSSHandler` on PORT+1) — retired, not ported: live transport is tRPC SSE subscriptions over the existing `/api/trpc` endpoint (design §4), proven end-to-end against a live server in stage B (all four §8 wire proofs: two-client fan-out, Last-Event-ID resume across a server restart, authz denial, send rate limiting). Report: `/home/tyfon/ERP_ARTIFACTS/step4-stage-b-report.md`
-- [ ] Ship live text chat as the first WS feature
+- [x] Ship live text chat as the first WS feature — live text chat on the stage-B SSE transport: two-pane UI (list + thread + composer), presence overlay, optimistic send with a graceful 429 path, new-conversation picker; proven end-to-end with two browser sessions (live exchange both directions, presence, optimistic reconcile, rate-limit denial). Report: `/home/tyfon/ERP_ARTIFACTS/step4-stage-c-report.md`
 
 ## Step 5 — PWA (skipped for now)
 
