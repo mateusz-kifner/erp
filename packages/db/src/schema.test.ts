@@ -6,11 +6,15 @@ import * as schema from "./schema";
 // Every table of the monorepo schema: the legacy tables ported in step
 // 2, with the user feature's auth tables reconciled to Better Auth's
 // Drizzle-adapter shapes in the auth stage (verificationToken became
-// verification). The legacy aggregation never included the dead barcode
+// verification), plus the step-4 chat tables (greenfield — no legacy
+// counterpart). The legacy aggregation never included the dead barcode
 // tables (barcodes, barcodes_to_order), so neither does this one.
 const EXPECTED_TABLES = [
   "account",
   "addresses",
+  "chat_conversation_participants",
+  "chat_conversations",
+  "chat_messages",
   "customers",
   "email_credentials",
   "email_credentials_to_users",
@@ -32,7 +36,7 @@ const EXPECTED_TABLES = [
 ];
 
 describe("schema aggregation", () => {
-  it("re-exports exactly the ported legacy tables", () => {
+  it("re-exports exactly the monorepo tables (ported legacy + step-4 chat)", () => {
     const values: unknown[] = Object.values(schema);
     const names = values
       .filter((value): value is PgTable => value instanceof PgTable)

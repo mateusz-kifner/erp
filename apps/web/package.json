@@ -17,6 +17,7 @@
     "@better-auth/drizzle-adapter": "1.7.31",
     "@bluevoid/address": "workspace:*",
     "@bluevoid/admin": "workspace:*",
+    "@bluevoid/chat": "workspace:*",
     "@bluevoid/customer": "workspace:*",
     "@bluevoid/db": "workspace:*",
     "@bluevoid/email": "workspace:*",

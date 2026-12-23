@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@bluevoid/address": "workspace:*",
+    "@bluevoid/chat": "workspace:*",
     "@bluevoid/customer": "workspace:*",
     "@bluevoid/email": "workspace:*",
     "@bluevoid/email-message": "workspace:*",

@@ -16,6 +16,7 @@
 // they were dead code (never in the legacy schemas.ts aggregation, never
 // migrated, unused by the legacy barcode router).
 export * from "@bluevoid/address/schema";
+export * from "@bluevoid/chat/schema";
 export * from "@bluevoid/customer/schema";
 export * from "@bluevoid/email/schema";
 export * from "@bluevoid/email-message/schema";

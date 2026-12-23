@@ -15,6 +15,13 @@
       "when": 1797829229512,
       "tag": "0001_new_supreme_intelligence",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797992534142,
+      "tag": "0002_jittery_the_professor",
+      "breakpoints": true
     }
   ]
 }
