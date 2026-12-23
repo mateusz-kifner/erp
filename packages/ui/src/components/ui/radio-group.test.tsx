@@ -5,7 +5,6 @@
 // value only moves through the prop.
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RadioGroup, RadioGroupItem } from "./radio-group";
