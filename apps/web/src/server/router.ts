@@ -1,6 +1,7 @@
 import { publicProcedure, router } from "@/server/trpc"
 import { addressRouter } from "@bluevoid/address"
 import { adminRouter } from "@bluevoid/admin"
+import { chatRouter } from "@bluevoid/chat"
 import { customerRouter } from "@bluevoid/customer"
 import { emailRouter } from "@bluevoid/email"
 import { emailMessageRouter } from "@bluevoid/email-message"
@@ -43,6 +44,13 @@ import { spreadsheetRouter } from "@bluevoid/spreadsheet"
  * router (same procedures over the same `expenses` table, same
  * getById-deletes bug) — recorded in the stage B report.
  *
+ * Step 4 stage A mounted `chat` (docs/step4-ws-design.md §8): the live
+ * text chat HTTP API — conversations + messages, greenfield (the legacy
+ * Messages affordance was an empty never-active stub). The
+ * `chat.events.subscribe` SSE firehose, the fan-out registry and the
+ * send rate limiter are stage B; the chat UI (routes + Header button +
+ * nav entry) is stage C.
+ *
  * `ping` is the step-2 wiring proof: a trivial public procedure that
  * needs no database, auth or input.
  */
@@ -53,6 +61,7 @@ export const appRouter = router({
   })),
   address: addressRouter,
   admin: adminRouter,
+  chat: chatRouter,
   customer: customerRouter,
   email: emailRouter,
   emailMessage: emailMessageRouter,
