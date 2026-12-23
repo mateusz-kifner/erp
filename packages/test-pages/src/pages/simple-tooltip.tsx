@@ -46,12 +46,12 @@ export default function TestSimpleTooltip() {
       </TestSection>
 
       <p className="max-w-prose text-xs text-muted-foreground">
-        Observation (recorded, not changed): the verbatim port concatenates
-        position/align onto the previous class token (
-        {"dark:text-stone-200{position}-{align}"}), so the default usage never
-        matches the theme.css &quot;.tooltip-text-*&quot; position rules — the
-        tooltip reveals on hover but keeps its flow position. Passing the rule
-        through classNameTooltip (second row) positions it as designed.
+        Class contract (step-3 verification fix): wrapper carries{" "}
+        <code>tooltip</code> + <code>className</code>; the bubble carries{" "}
+        <code>tooltip-text</code>, the <code>tooltip-text-{"{position}"}-{"{align}"}</code>{" "}
+        positioning rule, the <code>delay-*</code> transition-delay and{" "}
+        <code>classNameTooltip</code> — all standalone tokens, so the theme.css
+        hover-reveal and positioning rules match and every prop works.
       </p>
     </div>
   )
