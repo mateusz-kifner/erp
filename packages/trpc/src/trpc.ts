@@ -35,6 +35,23 @@ export type Context = TrpcContext;
 
 const t = initTRPC.context<Context>().create({
   transformer: superjson,
+  // Step 4 stage B (docs/step4-ws-design.md §6.1): SSE subscriptions
+  // over the existing /api/trpc HTTP endpoint. The fetch adapter reads
+  // the SSE options from THIS root config (verified against the pinned
+  // @trpc/server 11.37.2 dist: resolveResponse takes `sse` from the
+  // router root config). Explicit rather than default-reliant because
+  // tRPC's docs/error wording still labels SSE subscriptions
+  // "experimental" (design §3 recorded risk) — `enabled` defaults to
+  // true in 11.37.2, and setting it here means a future default change
+  // cannot silently disable the feature. The ping comment frames keep
+  // proxies/browsers from idle-timing-out the stream (design §4:
+  // server-side heartbeat every 25s; EventSource ignores them
+  // semantically). This is the only change the shared package needs —
+  // subscriptions chain onto the existing procedure builders below.
+  sse: {
+    enabled: true,
+    ping: { enabled: true, intervalMs: 25_000 },
+  },
 });
 
 export const router = t.router;
