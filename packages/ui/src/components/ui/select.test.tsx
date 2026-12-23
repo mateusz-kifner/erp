@@ -2,9 +2,15 @@
 // contract: the placeholder shows until a selection, the trigger opens a
 // listbox portal with role=option items, clicking an option reports
 // onValueChange and closes the list, the value display updates, keyboard
-// (Enter/ArrowDown) also opens, and a disabled trigger never opens.
+// (Enter/ArrowDown) also opens, type-ahead selects a unique letter match
+// without opening the list, and a disabled trigger never opens.
+//
+// jsdom note: arrow-key navigation THROUGH the open listbox is not
+// observable here (radix tracks the highlighted option through real focus/
+// pointer protocols jsdom does not simulate — aria-activedescendant stays
+// unset), so that matrix is deliberately skipped.
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -110,5 +116,49 @@ describe("Select", () => {
     renderSelect({ value: "cherry" });
     expect(screen.queryByText("Pick a fruit")).toBeNull();
     expect(screen.getByText("Cherry")).toBeTruthy();
+  });
+});
+
+describe("Select type-ahead", () => {
+  // radix buffers typed letters while the list is closed and selects the
+  // unique match once the type-ahead timeout elapses — the list never opens
+  it("typing a matching letter selects the option after the timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const { onValueChange } = renderSelect();
+      const trigger = screen.getByRole("combobox", { name: "fruit" });
+      trigger.focus();
+
+      fireEvent.keyDown(trigger, { key: "b" });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600);
+      });
+
+      expect(onValueChange).toHaveBeenLastCalledWith("banana");
+      expect(screen.getByText("Banana")).toBeTruthy();
+      expect(screen.queryByRole("listbox")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a letter with no match changes nothing", async () => {
+    vi.useFakeTimers();
+    try {
+      const { onValueChange } = renderSelect();
+      const trigger = screen.getByRole("combobox", { name: "fruit" });
+      trigger.focus();
+
+      fireEvent.keyDown(trigger, { key: "z" });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600);
+      });
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(screen.getByText("Pick a fruit")).toBeTruthy();
+      expect(screen.queryByRole("listbox")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

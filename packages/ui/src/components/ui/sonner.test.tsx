@@ -2,7 +2,8 @@
 // observable contract: the Toaster renders its notification region,
 // toast()/toast.success()/... push toasts whose message text shows up in
 // the region, toasts stack, action buttons render and fire their onClick,
-// and toast.dismiss(id) removes a specific toast.
+// toast.dismiss(id) removes a specific toast, and the closeButton prop adds
+// a per-toast dismiss button.
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
@@ -80,5 +81,21 @@ describe("Toaster", () => {
     await waitFor(() => expect(screen.queryByText("Remove me")).toBeNull());
     expect(screen.getByText("Keep me")).toBeTruthy();
     expect(keepId).toBeTruthy();
+  });
+
+  it("the closeButton prop adds a per-toast dismiss button that works", async () => {
+    render(<Toaster closeButton />);
+    toast.error("Something broke");
+
+    await waitFor(() => expect(screen.getByText("Something broke")).toBeTruthy());
+    const closeButton = toasterRegion().querySelector(
+      '[data-sonner-toast] button[aria-label="Close toast"]',
+    );
+    expect(closeButton).toBeTruthy();
+
+    fireEvent.click(closeButton as Element);
+    await waitFor(() =>
+      expect(screen.queryByText("Something broke")).toBeNull(),
+    );
   });
 });

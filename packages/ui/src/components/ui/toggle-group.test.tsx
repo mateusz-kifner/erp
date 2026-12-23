@@ -4,7 +4,7 @@
 // renders a toolbar whose items are aria-pressed toggles (onValueChange
 // gets the array of pressed values).
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ToggleGroup, ToggleGroupItem } from "./toggle-group";
@@ -78,5 +78,34 @@ describe("ToggleGroup type=multiple", () => {
     // unpressing bold leaves only italic
     fireEvent.click(screen.getByRole("button", { name: "Bold" }));
     expect(onValueChange).toHaveBeenLastCalledWith(["italic"]);
+  });
+});
+
+describe("ToggleGroup roving focus (type=single)", () => {
+  it("arrow keys move focus between items WITHOUT changing the selection", async () => {
+    const onValueChange = vi.fn();
+    render(
+      <ToggleGroup type="single" defaultValue="left" onValueChange={onValueChange} aria-label="align">
+        <ToggleGroupItem value="left">Left</ToggleGroupItem>
+        <ToggleGroupItem value="center">Center</ToggleGroupItem>
+      </ToggleGroup>,
+    );
+
+    const left = screen.getByRole("radio", { name: "Left" });
+    left.focus();
+
+    fireEvent.keyDown(left, { key: "ArrowRight" });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("radio", { name: "Center" }),
+      ),
+    );
+
+    // focus moved, selection did not — activation stays a click/Space affordance
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(left.getAttribute("aria-checked")).toBe("true");
+    expect(
+      screen.getByRole("radio", { name: "Center" }).getAttribute("aria-checked"),
+    ).toBe("false");
   });
 });

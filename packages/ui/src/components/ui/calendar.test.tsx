@@ -6,8 +6,9 @@
 // report month changes through onMonthChange.
 //
 // react-day-picker only renders interactive DayButtons when `mode` (or
-// onDayClick) is set — without it the cells are text-only — so every
-// render here passes mode="single".
+// onDayClick) is set — without it the cells are text-only — so the
+// single-mode renders here pass mode="single"; the multiple-mode describe
+// at the bottom passes mode="multiple".
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -113,5 +114,60 @@ describe("Calendar", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("Calendar (multiple mode)", () => {
+  it("marks every selected day's cell", () => {
+    render(
+      <Calendar
+        mode="multiple"
+        month={JANUARY_2024}
+        selected={[new Date(2024, 0, 5), new Date(2024, 0, 8)]}
+      />,
+    );
+
+    expect(dayCell("2024-01-05").getAttribute("data-selected")).toBeTruthy();
+    expect(dayCell("2024-01-08").getAttribute("data-selected")).toBeTruthy();
+    expect(dayCell("2024-01-06").hasAttribute("data-selected")).toBe(false);
+  });
+
+  it("picking another day reports the full selection as an array", () => {
+    const onSelect = vi.fn();
+    render(
+      <Calendar
+        mode="multiple"
+        month={JANUARY_2024}
+        onSelect={onSelect}
+        selected={[new Date(2024, 0, 5), new Date(2024, 0, 8)]}
+      />,
+    );
+
+    fireEvent.click(dayButton("2024-01-06"));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    const picked = onSelect.mock.calls[0]?.[0] as Date[];
+    expect(Array.isArray(picked)).toBe(true);
+    expect(picked.length).toBe(3);
+    expect(picked.some((date) => date.getDate() === 6)).toBe(true);
+  });
+
+  it("clicking a selected day toggles it off", () => {
+    const onSelect = vi.fn();
+    render(
+      <Calendar
+        mode="multiple"
+        month={JANUARY_2024}
+        onSelect={onSelect}
+        selected={[new Date(2024, 0, 5), new Date(2024, 0, 8)]}
+      />,
+    );
+
+    fireEvent.click(dayButton("2024-01-05"));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    const picked = onSelect.mock.calls[0]?.[0] as Date[];
+    expect(picked.some((date) => date.getDate() === 5)).toBe(false);
+    expect(picked.some((date) => date.getDate() === 8)).toBe(true);
   });
 });

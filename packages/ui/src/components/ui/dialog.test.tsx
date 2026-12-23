@@ -138,4 +138,23 @@ describe("Dialog", () => {
     renderDialog();
     expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull();
   });
+
+  it("restores focus to the trigger when the dialog closes", async () => {
+    renderDialog();
+    const trigger = screen.getByRole("button", { name: "open dialog" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    // radix moves focus into the dialog on open
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(
+      true,
+    );
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await settle();
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // and back to the element that opened it on close (radix restores focus
+    // on a later tick)
+    expect(document.activeElement).toBe(trigger);
+  });
 });

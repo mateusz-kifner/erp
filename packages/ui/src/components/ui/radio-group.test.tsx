@@ -97,4 +97,25 @@ describe("RadioGroup", () => {
       screen.getByRole("radio", { name: "Free" }).getAttribute("data-state"),
     ).toBe("checked");
   });
+
+  it("Home/End move focus to the first/last enabled item WITHOUT changing the selection", async () => {
+    const { onValueChange } = renderRadioGroup({ defaultValue: "free" });
+    const free = screen.getByRole("radio", { name: "Free" });
+    free.focus();
+
+    // End jumps to the last ENABLED item (Team is disabled in this fixture)
+    fireEvent.keyDown(free, { key: "End" });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("radio", { name: "Pro" }),
+      ),
+    );
+    // focus-only movement — unlike ArrowDown, Home/End do not select
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(free.getAttribute("data-state")).toBe("checked");
+
+    fireEvent.keyDown(document.activeElement as Element, { key: "Home" });
+    await waitFor(() => expect(document.activeElement).toBe(free));
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
 });
