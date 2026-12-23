@@ -56,7 +56,7 @@ erp/
 - [x] The only acceptance criterion is **functionality** — the look may change
 - [x] `packages/test-pages`: one page per component (charger-configurator `/test` pattern), including newer shadcn components and custom ones (ColorPicker, MultiSelect, DisplayCell, Pagination…); imported dev-only
 - [x] Component tests (vitest + jsdom already configured); today zero component tests exist — done: 316 tests / 54 files in `packages/ui` covering every shipped component (part 1: customs + interactive base set; part 2: the remainder + presentational set + cheap deep matrices). Documented exclusions and the quirks-asserted-as-is list: `/home/tyfon/ERP_ARTIFACTS/step3-stage-4-report.md`
-- [ ] Heavy client deps carried over as needed: react-spreadsheet, tiptap, quagga2, react-webcam, svg.js
+- [x] Heavy client deps carried over as needed: react-spreadsheet, tiptap, quagga2, react-webcam, svg.js — audit: the four needed deps were already carried at legacy-identical versions and are runtime-verified (scanner webcam+quagga stream, order/task spreadsheet grids, tiptap editors); svg.js adjudicated not needed (its only legacy consumer chain is dead code — commented out in the legacy order page). No removals, no additions. Report: `/home/tyfon/ERP_ARTIFACTS/step3-stage-5-report.md`
 
 ## Step 4 — Live chat (stub today, design at kickoff)
 
