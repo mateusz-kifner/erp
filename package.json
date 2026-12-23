@@ -13,6 +13,7 @@
     "db:generate": "pnpm --filter @bluevoid/db db:generate",
     "db:migrate": "pnpm --filter @bluevoid/db db:migrate",
     "db:push": "pnpm --filter @bluevoid/db db:push",
+    "db:seed": "pnpm --filter @bluevoid/db db:seed",
     "legacy:dev": "pnpm run-p legacy:dev:*",
     "legacy:dev:next": "next dev",
     "legacy:dev:wss": "cross-env SKIP_ENV_VALIDATION=1 tsx watch --clear-screen=false --tsconfig='tsconfig.server.json' src/server/wssDevServer.ts",

@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./metadata": "./src/metadata.ts",
-    "./schema": "./src/schema.ts"
+    "./schema": "./src/schema.ts",
+    "./seed": "./src/seed.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -15,7 +16,8 @@
     "lint": "biome lint src drizzle.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "db:seed": "tsx src/seed-cli.ts"
   },
   "dependencies": {
     "@bluevoid/address": "workspace:*",
@@ -38,6 +40,7 @@
     "@bluevoid/config": "workspace:*",
     "@types/node": "22.20.8",
     "drizzle-kit": "0.31.11",
+    "tsx": "4.16.5",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }
