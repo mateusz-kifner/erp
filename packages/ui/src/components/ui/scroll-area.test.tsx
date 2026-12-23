@@ -39,7 +39,7 @@ function captureResizeObservers(): { restore: () => void; fire: () => void } {
     },
     fire: () => {
       for (const cb of callbacks) {
-        cb([] as unknown as ResizeObserverEntry, {} as ResizeObserver);
+        cb([] as unknown as ResizeObserverEntry[], {} as ResizeObserver);
       }
     },
   };
