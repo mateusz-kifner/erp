@@ -7,10 +7,12 @@
 //
 // jsdom note: radix opens nav-menu content on pointer hover in real
 // browsers; jsdom's synthetic pointer events do not carry the pointerType
-// radix checks, so these tests drive the click/toggle path (keyboard Enter
-// does NOT open — asserted as-is). NavigationMenuIndicator is NOT covered:
-// radix only mounts it once it can measure the active trigger's position
-// (ResizeObserver + offsetLeft/Width), which jsdom cannot provide.
+// radix checks, so these tests drive the click/toggle path (a synthetic
+// Enter keydown does not open — radix has no keydown handler; real browsers
+// open via native button activation → click). NavigationMenuIndicator is
+// NOT covered: radix only mounts it once it can measure the active
+// trigger's position (ResizeObserver + offsetLeft/Width), which jsdom
+// cannot provide.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -121,7 +123,7 @@ describe("NavigationMenu", () => {
     expect(trigger().getAttribute("data-state")).toBe("closed");
   });
 
-  it("Enter on the trigger does not open the menu (click/hover affordance — asserted as-is)", async () => {
+  it("a synthetic Enter keydown does not open (radix has no keydown handler — real browsers open via native button activation → click, which jsdom does not simulate)", async () => {
     renderNavMenu();
     fireEvent.keyDown(trigger(), { key: "Enter" });
     await settle();
