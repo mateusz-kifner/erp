@@ -104,7 +104,23 @@ to the legacy-port family the wiring stage migrates component-by-component:
 
 ## Tests
 
-`pnpm --filter @bluevoid/ui test` — vitest + jsdom smoke renders: the export
-surface resolves, representative base components render, and the TODO-named
-customs render with their real dependencies. Deeper per-component coverage
-belongs to the component-tests stage.
+`pnpm --filter @bluevoid/ui test` — vitest 5 + jsdom, bare vitest matchers
+(no jest-dom). The suite (54 files / 316 tests) has two layers:
+
+- **Smoke** (`src/smoke.test.tsx`): the export surface resolves, representative
+  base components render, and the TODO-named customs render with their real
+  dependencies.
+- **Per-component behavior tests** (`src/components/ui/*.test.{ts,tsx}`):
+  user-observable outcomes for every shipped component — the customs
+  (ColorPicker family, MultiSelect, DisplayCell ×2, SimpleTooltip,
+  Pagination) and the shadcn base set (dialogs/overlays, form controls,
+  disclosure/selection composites, menus, sidebar, carousel, drawer, OTP,
+  resizable, scroll-area, presentational slots, …). Radix/vaul protocols are
+  asserted as probed empirically against the installed versions; seven known
+  quirks are asserted as-is (fix decisions deferred — see the step-3 stage
+  reports in `/home/tyfon/ERP_ARTIFACTS`). Conventions: `settle()` helpers
+  for macrotask-scheduled state (dismissable layers, hover cards, vaul,
+  input-otp), `window.Image` stub for Avatar, capturing ResizeObserver stub
+  for ScrollArea's overflow measurement, fake timers only where explicitly
+  controlled. `vitest.config.ts` restricts includes to `src` so `dist/` never
+  double-counts, and `tsconfig.build.json` excludes tests from the build.

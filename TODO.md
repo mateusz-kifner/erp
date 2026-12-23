@@ -55,7 +55,7 @@ erp/
 - [x] Do NOT blindly overwrite existing components — most differ from the shadcn base; overwrite only if functionality is preserved
 - [x] The only acceptance criterion is **functionality** — the look may change
 - [x] `packages/test-pages`: one page per component (charger-configurator `/test` pattern), including newer shadcn components and custom ones (ColorPicker, MultiSelect, DisplayCell, Pagination…); imported dev-only
-- [ ] Component tests (vitest + jsdom already configured); today zero component tests exist
+- [x] Component tests (vitest + jsdom already configured); today zero component tests exist — done: 316 tests / 54 files in `packages/ui` covering every shipped component (part 1: customs + interactive base set; part 2: the remainder + presentational set + cheap deep matrices). Documented exclusions and the quirks-asserted-as-is list: `/home/tyfon/ERP_ARTIFACTS/step3-stage-4-report.md`
 - [ ] Heavy client deps carried over as needed: react-spreadsheet, tiptap, quagga2, react-webcam, svg.js
 
 ## Step 4 — Live chat (stub today, design at kickoff)
