@@ -112,6 +112,7 @@ packageExtensions:
 overrides:
   postgres: "3.4.11"
   kysely: "0.29.10"
+  typescript: "5.9.3"
   # The legacy app pins every @tiptap package at 2.5.9, but
   # @tiptap/starter-kit@2.5.9 (and @tiptap/react) declare their extension
   # deps as ^2.5.9 — pnpm floats those to the latest 2.x (2.27.x), which
