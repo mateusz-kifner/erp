@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createTRPCReact } from "@trpc/react-query"
-import { httpBatchLink } from "@trpc/client"
+import { httpBatchLink, httpSubscriptionLink, splitLink } from "@trpc/client"
 import { useState } from "react"
 import superjson from "superjson"
 
@@ -39,10 +39,33 @@ export function TrpcProvider({ children }: { children: React.ReactNode }) {
   const [trpcClient] = useState(() =>
     trpc.createClient({
       links: [
-        httpBatchLink({
-          url: "/api/trpc",
-          // v11.37: the transformer is a link option, not a client option.
-          transformer: superjson,
+        // Step 4 stage B (docs/step4-ws-design.md §6.2): subscriptions
+        // ride tRPC's native SSE over the SAME /api/trpc endpoint
+        // (`httpSubscriptionLink`, browser EventSource — same-origin
+        // cookies are the credential, no connectionParams, no new
+        // handshake); queries/mutations stay on httpBatchLink, so all
+        // 16+ features keep their unchanged behavior and reads keep
+        // working if a stream ever drops. splitLink routes by op.type
+        // (v11.37 has splitLink; the legacy v10-rc app had no split and
+        // sent everything over wsLink — the anti-pattern this avoids).
+        //
+        // SSR-safe: the links construct lazily and
+        // `httpSubscriptionLink` only touches `globalThis.EventSource`
+        // when a subscription operation executes — subscriptions never
+        // run server-side (design §6.2).
+        splitLink({
+          condition: (op) => op.type === "subscription",
+          true: httpSubscriptionLink({
+            url: "/api/trpc",
+            // v11.37: the transformer is a link option, not a client
+            // option (same recorded decision as the batch link below).
+            transformer: superjson,
+          }),
+          false: httpBatchLink({
+            url: "/api/trpc",
+            // v11.37: the transformer is a link option, not a client option.
+            transformer: superjson,
+          }),
         }),
       ],
     })
