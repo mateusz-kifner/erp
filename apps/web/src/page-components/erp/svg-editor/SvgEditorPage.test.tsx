@@ -46,12 +46,24 @@ function stubIdentityCtm(svgEl: SVGSVGElement): void {
 }
 
 describe("SvgEditorPage: shell", () => {
-  it("renders toolbar + canvas + canvas-size controls", () => {
+  it("renders toolbar + canvas + the three right-column sections", () => {
     const { container } = render(<SvgEditorPage />)
     expect(container.querySelector('[role="toolbar"]')).not.toBeNull()
     expect(container.querySelector(CANVAS_SELECTOR)).not.toBeNull()
     expect(container.querySelector("#svg-editor-canvas-width")).not.toBeNull()
-    // The right column hosts the canvas section (S8/S9 stack above later).
+    // §5.2 order: layers (S9) above properties (S8) above canvas (§5.2).
+    const aside = container.querySelector("aside")
+    const layers = container.querySelector('section[aria-label="Layers"]')
+    const properties = container.querySelector(
+      'section[aria-label="Properties"]'
+    )
+    expect(aside?.contains(layers)).toBe(true)
+    expect(aside?.contains(properties)).toBe(true)
+    expect(layers?.compareDocumentPosition(properties!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+    // An empty document shows the layers hint (§2.1.5).
+    expect(layers?.textContent).toContain("No shapes yet")
     expect(container.textContent).toContain("Canvas")
   })
 
@@ -178,5 +190,104 @@ describe("SvgEditorPage: shell", () => {
         ?.click()
     })
     expect(rect?.getAttribute("width")).toBe("100")
+  })
+
+  // The §7-S9 proof at page level: the layers panel over the REAL canvas —
+  // a top-first list of drawn shapes, click-to-select syncing BOTH ways with
+  // the canvas selection through the one `selection` slice, and a z-order
+  // button reordering the renderer's DOM children (document order IS z-order,
+  // §2.1.5) with ONE undo entry per action.
+  it("layers panel ↔ canvas: top-first list, two-way selection, z-order", () => {
+    const { container } = render(<SvgEditorPage />)
+    const svgEl = container.querySelector(CANVAS_SELECTOR) as SVGSVGElement
+    stubIdentityCtm(svgEl)
+    const layers = container.querySelector<HTMLElement>(
+      'section[aria-label="Layers"]'
+    ) as HTMLElement
+    const rows = (): (string | null)[] =>
+      [...layers.querySelectorAll("[data-layer-id]")].map((el) =>
+        el.getAttribute("data-layer-id")
+      )
+
+    // Two non-overlapping rects: A (100,100)-(200,150) then B (300,100).
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Rectangle"]')
+        ?.click()
+    })
+    firePointer(svgEl, "pointerdown", { clientX: 100, clientY: 100 })
+    firePointer(svgEl, "pointermove", { clientX: 200, clientY: 150 })
+    firePointer(svgEl, "pointerup", { clientX: 200, clientY: 150 })
+    firePointer(svgEl, "pointerdown", { clientX: 300, clientY: 100 })
+    firePointer(svgEl, "pointermove", { clientX: 400, clientY: 150 })
+    firePointer(svgEl, "pointerup", { clientX: 400, clientY: 150 })
+
+    const shapeEls = [
+      ...svgEl.querySelectorAll("[data-editor-shapes] > *"),
+    ] as Element[]
+    expect(shapeEls).toHaveLength(2)
+    const idA = shapeEls[0]?.getAttribute("data-id")
+    const idB = shapeEls[1]?.getAttribute("data-id")
+    // Document order (z-order): A bottom, B top → the panel lists B first.
+    expect(rows()).toEqual([idB, idA])
+
+    // -- panel → canvas: click row A → selection + canvas overlay chrome. --
+    act(() => {
+      layers.querySelector<HTMLElement>(`[data-layer-id="${idA}"]`)?.click()
+    })
+    expect(
+      layers
+        .querySelector(`[data-layer-id="${idA}"]`)
+        ?.getAttribute("aria-selected")
+    ).toBe("true")
+    // The renderer's overlay draws the selection chrome.
+    expect(
+      svgEl.querySelectorAll("[data-editor-overlay] rect").length
+    ).toBeGreaterThan(0)
+    const geoX = container.querySelector<HTMLInputElement>("#svg-editor-geo-x")
+    expect(geoX?.value).toBe("100") // A's x — the properties panel follows
+
+    // -- canvas → panel: click shape B on the canvas (Select tool is the
+    //    default) → row B becomes the selected one. --
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Select"]')
+        ?.click()
+    })
+    firePointer(svgEl, "pointerdown", { clientX: 350, clientY: 125 })
+    firePointer(svgEl, "pointerup", { clientX: 350, clientY: 125 })
+    expect(
+      layers
+        .querySelector(`[data-layer-id="${idB}"]`)
+        ?.getAttribute("aria-selected")
+    ).toBe("true")
+    expect(
+      layers
+        .querySelector(`[data-layer-id="${idA}"]`)
+        ?.getAttribute("aria-selected")
+    ).toBe("false")
+
+    // -- z-order: B is topmost → "Send to back" puts it at the bottom and
+    //    the REAL renderer reorders its DOM children. --
+    act(() => {
+      layers
+        .querySelector<HTMLElement>(`[data-layer-id="${idB}"]`)
+        ?.querySelector<HTMLButtonElement>('button[aria-label="Send to back"]')
+        ?.click()
+    })
+    const domOrder = (): (string | null)[] =>
+      [...svgEl.querySelectorAll("[data-editor-shapes] > *")].map((el) =>
+        el.getAttribute("data-id")
+      )
+    expect(domOrder()).toEqual([idB, idA])
+    expect(rows()).toEqual([idA, idB]) // the panel follows the document
+
+    // ONE undo entry per action: a single Undo restores the order.
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Undo"]')
+        ?.click()
+    })
+    expect(domOrder()).toEqual([idA, idB])
   })
 })

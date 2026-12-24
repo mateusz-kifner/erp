@@ -1,7 +1,7 @@
 // SvgEditorPage.tsx — the editor page shell (step 6.8, stage S7; design:
 // docs/svg-editor-plan.md §5.2): toolbar on top, canvas area in the middle
-// (scroll/center), right column at the side (properties panel + canvas-size
-// controls; S9's layers panel stacks above them later).
+// (scroll/center), right column at the side (S9 layers panel, then the S8
+// properties panel, then the canvas-size controls — the §5.2 order).
 //
 // PAGE OWNER (§3.4 rule 1 / S6 handoff note 1): the editor instance (store
 // facade + tool registry) is created HERE with useState factories — never
@@ -33,6 +33,7 @@ import {
 } from "@bluevoid/svg-editor"
 
 import { CanvasSizeControls } from "./CanvasSizeControls"
+import { LayersPanel } from "./LayersPanel"
 import { PropertiesPanel } from "./PropertiesPanel"
 import { SvgCanvas } from "./SvgCanvas"
 import { Toolbar } from "./Toolbar"
@@ -51,7 +52,8 @@ export function SvgEditorPage() {
           <SvgCanvas facade={facade} registry={registry} />
         </div>
         <aside className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto border-t bg-card p-3 lg:w-72 lg:border-t-0 lg:border-l">
-          {/* S8 properties panel (S9 layers stacks above it later). */}
+          {/* §5.2 order (S7/S8 handoff note 1): layers ABOVE properties. */}
+          <LayersPanel facade={facade} />
           <PropertiesPanel facade={facade} />
           <CanvasSizeControls facade={facade} />
         </aside>
