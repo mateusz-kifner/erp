@@ -1,17 +1,22 @@
 // Offline unit tests for the email-message router surface (step 6.4
-// stage S2). No database: the procedure mounting (createCaller shape,
-// chat precedent) and the zod input boundaries (defaults, limits,
-// cursor shape, search-required-query). The DB-backed behavior proofs
-// (keyset pagination, scoping, counts) live in
-// router.integration.test.ts, gated on DATABASE_URL — the repo's
-// DB-skip convention (features/email imap.test.ts precedent, plan §7).
+// stages S2 + S3). No database: the procedure mounting (createCaller
+// shape, chat precedent) and the zod input boundaries (defaults,
+// limits, cursor shape, search-required-query; S3: the flag-mutation
+// inputs and the bulkAction op/mailbox coupling). The DB-backed
+// behavior proofs (keyset pagination, scoping, counts; S3: mutations,
+// bulk batch behavior, scope denial) live in the *.integration.test.ts
+// files, gated on DATABASE_URL — the repo's DB-skip convention
+// (features/email imap.test.ts precedent, plan §7).
 import { describe, expect, it } from "vitest";
 
 import { emailMessageRouter } from "./router";
 import {
+  bulkActionZodSchema,
   emailListCursorZodSchema,
   listEmailMessagesZodSchema,
   searchEmailMessagesZodSchema,
+  setSeenZodSchema,
+  setStarredZodSchema,
 } from "./validator";
 
 // createCaller never runs the procedure bodies — building the caller
@@ -36,6 +41,12 @@ describe("emailMessageRouter surface", () => {
     expect(typeof caller.getMessage).toBe("function");
     expect(typeof caller.folderCounts).toBe("function");
     expect(typeof caller.search).toBe("function");
+  });
+
+  it("mounts the step 6.4 S3 flag mutations + bulk action", () => {
+    expect(typeof caller.setSeen).toBe("function");
+    expect(typeof caller.setStarred).toBe("function");
+    expect(typeof caller.bulkAction).toBe("function");
   });
 });
 
@@ -98,5 +109,66 @@ describe("searchEmailMessagesZodSchema", () => {
     const parsed = searchEmailMessagesZodSchema.parse({ query: "order" });
     expect(parsed.mailbox).toBeUndefined();
     expect(parsed.limit).toBe(50);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Step 6.4 S3 — flag mutation + bulk action input boundaries.
+// ---------------------------------------------------------------------------
+
+describe("setSeenZodSchema / setStarredZodSchema", () => {
+  it("require an integer id and an explicit boolean", () => {
+    expect(setSeenZodSchema.parse({ id: 7, seen: true })).toEqual({
+      id: 7,
+      seen: true,
+    });
+    expect(setStarredZodSchema.parse({ id: 7, starred: false })).toEqual({
+      id: 7,
+      starred: false,
+    });
+    expect(() => setSeenZodSchema.parse({ id: 7 })).toThrow();
+    expect(() => setSeenZodSchema.parse({ seen: true })).toThrow();
+    expect(() => setSeenZodSchema.parse({ id: 1.5, seen: true })).toThrow();
+    expect(() => setStarredZodSchema.parse({ id: "7", starred: true })).toThrow();
+  });
+});
+
+describe("bulkActionZodSchema", () => {
+  it("accepts every plan op (§9 row S3: seen/unseen/star/unstar/trash/move)", () => {
+    for (const op of ["seen", "unseen", "star", "unstar", "trash"]) {
+      expect(bulkActionZodSchema.parse({ op, ids: [1] }).op).toBe(op);
+    }
+    expect(
+      bulkActionZodSchema.parse({ op: "move", ids: [1], mailbox: "Archive" }),
+    ).toMatchObject({ op: "move", mailbox: "Archive" });
+  });
+
+  it("rejects an unknown op", () => {
+    expect(() => bulkActionZodSchema.parse({ op: "delete", ids: [1] })).toThrow();
+  });
+
+  it("bounds ids to 1..500 integers", () => {
+    expect(bulkActionZodSchema.parse({ op: "seen", ids: [1, 2, 3] }).ids).toEqual([1, 2, 3]);
+    expect(() => bulkActionZodSchema.parse({ op: "seen", ids: [] })).toThrow();
+    expect(() =>
+      bulkActionZodSchema.parse({
+        op: "seen",
+        ids: Array.from({ length: 501 }, (_, i) => i + 1),
+      }),
+    ).toThrow();
+    expect(() => bulkActionZodSchema.parse({ op: "seen", ids: [1.5] })).toThrow();
+  });
+
+  it("requires mailbox exactly for op=move", () => {
+    // A move without a destination is rejected...
+    expect(() => bulkActionZodSchema.parse({ op: "move", ids: [1] })).toThrow();
+    // ...and a stray mailbox on any other op is rejected too (the
+    // discriminated union has no mailbox variant there).
+    expect(() =>
+      bulkActionZodSchema.parse({ op: "trash", ids: [1], mailbox: "Trash" }),
+    ).toThrow();
+    expect(() =>
+      bulkActionZodSchema.parse({ op: "seen", ids: [1], mailbox: "INBOX" }),
+    ).toThrow();
   });
 });

@@ -74,3 +74,54 @@ export const searchEmailMessagesZodSchema = z.object({
 export type SearchEmailMessagesInput = z.infer<
   typeof searchEmailMessagesZodSchema
 >;
+
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S3 — flag mutations + bulk actions (plan §9 row S3:
+// `email.setSeen`, `email.setStarred`, `email.bulkAction(ids, op)` with
+// ops seen/unseen/star/unstar/trash/move; the trash/move semantics are
+// the §3.2 DB-side mailbox update + best-effort IMAP MOVE — the folder
+// lifecycle procedures (moveMessage/permanentDelete/restore) are S4).
+// ---------------------------------------------------------------------------
+
+export const setSeenZodSchema = z.object({
+  id: z.number().int(),
+  seen: z.boolean(),
+});
+export type SetSeenInput = z.infer<typeof setSeenZodSchema>;
+
+export const setStarredZodSchema = z.object({
+  id: z.number().int(),
+  starred: z.boolean(),
+});
+export type SetStarredInput = z.infer<typeof setStarredZodSchema>;
+
+// Bulk ids: 1..500 (a best-judgment cap — the plan specifies no size
+// limit for S3; duplicates are harmless: the scoped IN(...) select
+// collapses them, so `updated` counts unique rows).
+const bulkIdsZodSchema = z.array(z.number().int()).min(1).max(500);
+
+// A discriminated union of STRICT variants so `mailbox` (the MOVE
+// destination) is REQUIRED exactly for op="move": a mailbox-less move
+// is rejected, and a stray mailbox on any other op is rejected too
+// (strict objects error on unknown keys instead of stripping them —
+// a fail-fast boundary against client bugs).
+export const bulkActionZodSchema = z.discriminatedUnion("op", [
+  z.strictObject({ op: z.literal("seen"), ids: bulkIdsZodSchema }),
+  z.strictObject({ op: z.literal("unseen"), ids: bulkIdsZodSchema }),
+  z.strictObject({ op: z.literal("star"), ids: bulkIdsZodSchema }),
+  z.strictObject({ op: z.literal("unstar"), ids: bulkIdsZodSchema }),
+  z.strictObject({ op: z.literal("trash"), ids: bulkIdsZodSchema }),
+  z.strictObject({
+    op: z.literal("move"),
+    ids: bulkIdsZodSchema,
+    mailbox: z.string().min(1).max(255),
+  }),
+]);
+export type BulkActionOp =
+  | "seen"
+  | "unseen"
+  | "star"
+  | "unstar"
+  | "trash"
+  | "move";
+export type BulkActionInput = z.infer<typeof bulkActionZodSchema>;

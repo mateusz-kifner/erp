@@ -12,12 +12,20 @@
 // `email.*` shorthand names the capability, this row's Touches column
 // names this router+service). All four are employeeProcedure-gated and
 // scoped to the caller's assigned credentials (see ./service.ts).
+//
+// Step 6.4 stage S3 (same §7 table, row S3) adds the flag mutations —
+// `setSeen`, `setStarred` and `bulkAction` (seen/unseen/star/unstar/
+// trash/move) — on this same surface, with the best-effort IMAP
+// STORE/MOVE counterpart injected through ./serverOps.ts.
 import { email_messages } from "./schema";
 import {
   updateEmailMessageZodSchema,
   insertEmailMessageZodSchema,
   listEmailMessagesZodSchema,
   searchEmailMessagesZodSchema,
+  setSeenZodSchema,
+  setStarredZodSchema,
+  bulkActionZodSchema,
 } from "./validator";
 import {
   createProcedureOldSearch,
@@ -139,5 +147,58 @@ export const emailMessageRouter = router({
         limit: input.limit,
         cursor: input.cursor,
       });
+    }),
+
+  // -------------------------------------------------------------------------
+  // Step 6.4 S3 — flags + bulk actions (plan §9 row S3: the `email.*`
+  // shorthand mounts here, same seam as S2). DB mutation is the
+  // contract; the best-effort IMAP STORE/MOVE counterpart rides the
+  // serverOps seam (./serverOps.ts — registered by the email feature at
+  // the root router; failures never fail the mutation). The trash/move
+  // ops here are the §3.2 mailbox update + MOVE; the folder lifecycle
+  // (moveMessage/permanentDelete/restore) is S4.
+  // -------------------------------------------------------------------------
+
+  setSeen: employeeProcedure
+    .input(setSeenZodSchema)
+    .mutation(async ({ ctx, input }) => {
+      const clientUsers =
+        await emailMessageService.getAccessibleClientUsers(
+          ctx.session.user.id,
+        );
+      return await emailMessageService.setSeen(
+        input.id,
+        input.seen,
+        clientUsers,
+      );
+    }),
+
+  setStarred: employeeProcedure
+    .input(setStarredZodSchema)
+    .mutation(async ({ ctx, input }) => {
+      const clientUsers =
+        await emailMessageService.getAccessibleClientUsers(
+          ctx.session.user.id,
+        );
+      return await emailMessageService.setStarred(
+        input.id,
+        input.starred,
+        clientUsers,
+      );
+    }),
+
+  bulkAction: employeeProcedure
+    .input(bulkActionZodSchema)
+    .mutation(async ({ ctx, input }) => {
+      const clientUsers =
+        await emailMessageService.getAccessibleClientUsers(
+          ctx.session.user.id,
+        );
+      return await emailMessageService.bulkAction(
+        input.ids,
+        input.op,
+        clientUsers,
+        "mailbox" in input ? input.mailbox : undefined,
+      );
     }),
 });

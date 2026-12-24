@@ -40,8 +40,14 @@ import type {
   EmailMessage,
   UpdatedEmailMessage,
   EmailListCursor,
+  BulkActionOp,
 } from "./validator";
 import type { MetadataType } from "@bluevoid/trpc";
+import {
+  getEmailMessageServerOps,
+  type EmailFlagChanges,
+  type EmailServerOpTarget,
+} from "./serverOps";
 
 type DBType = DB;
 
@@ -323,6 +329,204 @@ async function getFolderCounts(
     .groupBy(email_messages.mailbox);
 }
 
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S3 — flag mutations + bulk actions (plan §9 row S3,
+// §3.1 seen/starred, §3.2 folder semantics). The DB mutation is the
+// contract; the IMAP STORE/MOVE counterpart is best-effort through the
+// serverOps seam (see ./serverOps.ts — the dependency runs the other
+// way, so the email feature injects its ImapFlow implementation).
+// ---------------------------------------------------------------------------
+
+function messageNotFound(): TRPCError {
+  // Same existence-hiding error getMessage throws (S2): foreign and
+  // unknown ids are indistinguishable.
+  return new TRPCError({ code: "NOT_FOUND", message: "emailMessage not found" });
+}
+
+/**
+ * Rows that can address a server message: a non-null clientUser (the
+ * delegate resolves it to a credential), the SOURCE mailbox, the uid
+ * and the stored uid_validity (the staleness guard). DB-side Sent/
+ * Drafts rows (no uid) and unsynced rows (no validity) stay DB-only.
+ */
+function toServerOpTargets(rows: EmailMessage[]): EmailServerOpTarget[] {
+  const targets: EmailServerOpTarget[] = [];
+  for (const row of rows) {
+    if (
+      row.clientUser !== null &&
+      row.mailbox !== null &&
+      row.messageUid !== null &&
+      row.uidValidity !== null
+    ) {
+      targets.push({
+        clientUser: row.clientUser,
+        mailbox: row.mailbox,
+        uid: row.messageUid,
+        uidValidity: row.uidValidity,
+      });
+    }
+  }
+  return targets;
+}
+
+/**
+ * Best-effort invocation of the registered server ops. Never throws:
+ * the DB mutation already committed (plan §3.2, §8 risk 4 — the DB is
+ * the source of truth for UI state), so a server failure is logged,
+ * not propagated.
+ */
+async function applyServerOps(
+  run: (
+    ops: NonNullable<ReturnType<typeof getEmailMessageServerOps>>,
+  ) => Promise<void> | undefined,
+): Promise<void> {
+  const ops = getEmailMessageServerOps();
+  if (!ops) return;
+  try {
+    await run(ops);
+  } catch (error) {
+    console.error(
+      "[email-message] best-effort IMAP server op failed:",
+      error,
+    );
+  }
+}
+
+export interface MutateMessagesOptions {
+  ids: number[];
+  /** From getAccessibleClientUsers; empty => NOT_FOUND (no query). */
+  clientUsers: string[];
+  /** DB column changes (flag ops). Mutually exclusive with `moveTo`. */
+  changes?: EmailFlagChanges;
+  /** DB mailbox move (trash/move ops): the new folder. */
+  moveTo?: string;
+}
+
+/**
+ * Shared core of setSeen/setStarred/bulkAction:
+ * 1. resolve the rows scoped to the caller's credentials (existence-
+ *    hiding NOT_FOUND when none resolve — partial bulk applies to the
+ *    accessible subset and reports its count);
+ * 2. one UPDATE for the resolved ids (the pre-move rows are read first
+ *    so the IMAP MOVE carries the SOURCE mailbox);
+ * 3. best-effort server ops for the uid-bearing rows: STORE for flag
+ *    changes, MOVE for `moveTo` (rows already in the destination folder
+ *    need no MOVE; flag STOREs are issued even when the DB value did
+ *    not change — they are idempotent and converge any server/DB
+ *    divergence, recorded).
+ * Returns the updated rows.
+ */
+async function mutateMessages(
+  options: MutateMessagesOptions,
+): Promise<EmailMessage[]> {
+  const { ids, clientUsers, changes, moveTo } = options;
+  if (clientUsers.length === 0) throw messageNotFound();
+
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(email_messages)
+    .where(
+      and(
+        inArray(email_messages.id, ids),
+        inArray(email_messages.clientUser, clientUsers),
+      ),
+    );
+  if (rows.length === 0) throw messageNotFound();
+
+  const updated = await db
+    .update(email_messages)
+    .set(moveTo !== undefined ? { mailbox: moveTo } : { ...changes })
+    .where(inArray(email_messages.id, rows.map((row) => row.id)))
+    .returning();
+
+  // Best-effort IMAP counterpart (S3). Recorded: metadata columns
+  // (updated_at/updated_by_id) are deliberately NOT touched — flags are
+  // volatile UI state, not content edits, and a 500-row bulk would
+  // stamp the last actor over everyone. No targets => no seam call at
+  // all (DB-only rows: Sent/Drafts without uid, unsynced rows without
+  // a stored validity).
+  if (moveTo !== undefined) {
+    const moveTargets = toServerOpTargets(rows).filter(
+      (target) => target.mailbox !== moveTo,
+    );
+    if (moveTargets.length > 0) {
+      await applyServerOps((ops) =>
+        ops.moveMessages?.(moveTargets, moveTo),
+      );
+    }
+  } else {
+    const flagTargets = toServerOpTargets(rows);
+    if (flagTargets.length > 0) {
+      await applyServerOps((ops) =>
+        ops.storeFlags?.(flagTargets, changes ?? {}),
+      );
+    }
+  }
+
+  return updated;
+}
+
+async function setSeen(
+  id: number,
+  seen: boolean,
+  clientUsers: string[],
+): Promise<EmailMessage> {
+  const [row] = await mutateMessages({
+    ids: [id],
+    changes: { seen },
+    clientUsers,
+  });
+  if (!row) throw messageNotFound();
+  return row;
+}
+
+async function setStarred(
+  id: number,
+  starred: boolean,
+  clientUsers: string[],
+): Promise<EmailMessage> {
+  const [row] = await mutateMessages({
+    ids: [id],
+    changes: { starred },
+    clientUsers,
+  });
+  if (!row) throw messageNotFound();
+  return row;
+}
+
+export interface BulkActionResult {
+  /** Rows resolved + updated (unique; duplicates in `ids` collapse). */
+  updated: number;
+}
+
+/**
+ * `bulkAction(ids, op)` — plan §9 row S3. Flag ops map to column
+ * changes; trash/move map to the §3.2 mailbox move (trash => the
+ * DB-side "Trash" folder; move => the given destination). The dedicated
+ * folder lifecycle (moveMessage/permanentDelete/restore) is S4.
+ */
+async function bulkAction(
+  ids: number[],
+  op: BulkActionOp,
+  clientUsers: string[],
+  destination?: string,
+): Promise<BulkActionResult> {
+  const flagOps: Record<string, EmailFlagChanges | undefined> = {
+    seen: { seen: true },
+    unseen: { seen: false },
+    star: { starred: true },
+    unstar: { starred: false },
+  };
+  const changes = flagOps[op];
+  const updated = await mutateMessages({
+    ids,
+    clientUsers,
+    ...(changes ? { changes } : { moveTo: op === "trash" ? "Trash" : destination }),
+  });
+  return { updated: updated.length };
+}
+
 const emailMessageService = {
   getById,
   getManyByIds,
@@ -334,6 +538,10 @@ const emailMessageService = {
   listMessages,
   getMessageWithAttachments,
   getFolderCounts,
+  // Step 6.4 S3 (flags + bulk).
+  setSeen,
+  setStarred,
+  bulkAction,
 };
 
 export default emailMessageService;

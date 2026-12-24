@@ -7,5 +7,6 @@
 // landed in stage A.
 export * from "./schema";
 export * from "./validator";
+export * from "./serverOps";
 export { emailMessageRouter } from "./router";
 export { default as emailMessageService } from "./service";

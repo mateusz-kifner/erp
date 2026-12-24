@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
-    "./threading": "./src/threading.ts"
+    "./threading": "./src/threading.ts",
+    "./serverOps": "./src/serverOps.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
