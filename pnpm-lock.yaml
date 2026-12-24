@@ -649,6 +649,9 @@ importers:
       '@bluevoid/spreadsheet':
         specifier: workspace:*
         version: link:../../features/spreadsheet
+      '@bluevoid/svg-editor':
+        specifier: workspace:*
+        version: link:../../features/svg-editor
       '@bluevoid/trpc':
         specifier: workspace:*
         version: link:../../packages/trpc
@@ -739,6 +742,9 @@ importers:
       '@react-spring/web':
         specifier: 9.7.4
         version: 9.7.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@svgdotjs/svg.js':
+        specifier: 3.2.12
+        version: 3.2.12
       '@tabler/icons-react':
         specifier: 3.60.0
         version: 3.60.0(react@19.3.1)
@@ -1464,6 +1470,18 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@bluevoid/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(jsdom@24.1.1(supports-color@5.5.0))(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@1.21.6)(tsx@4.16.5)(yaml@2.9.1))
+
+  features/svg-editor:
     devDependencies:
       '@bluevoid/config':
         specifier: workspace:*
@@ -5187,6 +5205,9 @@ packages:
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^9.0.0 || ^10.0.0
+
+  '@svgdotjs/svg.js@3.2.12':
+    resolution: {integrity: sha512-wrI8oUs6i/T5B0jc4KHEGTuxrDyTRXL00me2FjDLk9x/iLqZNQ5uT0/vipt2hhLjnuu9XQo8jTxsImFZQSsbQg==}
 
   '@svgdotjs/svg.js@3.2.4':
     resolution: {integrity: sha512-BjJ/7vWNowlX3Z8O4ywT58DqbNRyYlkk6Yz/D13aB7hGmfQTvGX4Tkgtm/ApYlu9M7lCQi15xUEidqMUmdMYwg==}
@@ -13982,6 +14003,8 @@ snapshots:
       espree: 10.4.0
       estraverse: 5.3.0
       picomatch: 4.0.7
+
+  '@svgdotjs/svg.js@3.2.12': {}
 
   '@svgdotjs/svg.js@3.2.4': {}
 
