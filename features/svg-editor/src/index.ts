@@ -12,3 +12,6 @@
 export * from "./external-store";
 export * from "./model";
 export * from "./commands";
+export * from "./path";
+export * from "./geometry";
+export * from "./snapping";
