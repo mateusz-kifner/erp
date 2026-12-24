@@ -1,3 +1,5 @@
+import { startDemoMaintenance } from "@bluevoid/db/demo-reseed"
+
 import { getAuth } from "@/server/auth"
 
 /**
@@ -16,11 +18,18 @@ import { getAuth } from "@/server/auth"
  * keep working while every protected procedure denies. Runtime errors
  * from a CONFIGURED auth (e.g. the database being down) are NOT swallowed
  * — they surface as request errors, like legacy.
+ *
+ * Stage 6.2 demo mode: this is ALSO the app's earliest always-executed
+ * server moment (TanStack Start has no startup hook), so it kicks off the
+ * demo reseed maintenance loop — fire-and-forget, exactly-once guarded,
+ * complete no-op when DEMO is off (see packages/db/src/demo-reseed.ts,
+ * decision 1, for the recorded timing tradeoff).
  */
 
 let warnedUnconfigured = false
 
 export async function getSessionFromHeaders(headers: Headers) {
+  startDemoMaintenance()
   let auth: ReturnType<typeof getAuth>
   try {
     auth = getAuth()

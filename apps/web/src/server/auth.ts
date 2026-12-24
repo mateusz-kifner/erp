@@ -24,6 +24,18 @@ import { env } from "@/server/env"
  *   86400s (24h), not the plugin's 5-minute default.
  * - Role gating (see below).
  *
+ * Stage 6.2 (demo mode) extension, recorded:
+ * - The magicLink plugin is ALSO wired when DEMO is on without the SMTP
+ *   group — the passwordless one-click demo sign-in completes through
+ *   this plugin's fixed-token verify endpoint
+ *   (`/api/auth/magic-link/verify?token=testuser`, the stage-F
+ *   VerifyRequestPage demo redirect), so demo mode needs no Discord and
+ *   no SMTP. Without SMTP the sender is a no-op that logs; with SMTP the
+ *   real nodemailer sender stays (legacy demo deployments had SMTP —
+ *   parity). DEMO off → the wiring below is exactly the legacy condition.
+ * - `getAuth()` logs a loud warning once when DEMO is on (security
+ *   posture: demo sign-in must never reach production unnoticed).
+ *
  * Deviations from legacy, recorded decisions:
  *
  * - LAZY INSTANCE: `getAuth()` builds the instance on first use instead
@@ -59,13 +71,31 @@ import { env } from "@/server/env"
  */
 
 let authInstance: ReturnType<typeof createAuth> | undefined
+let demoBannerLogged = false
 
 export function getAuth(): ReturnType<typeof createAuth> {
+  // Stage 6.2 security posture: DEMO mode is a liability in production —
+  // log loudly, once, so nobody runs with it on by accident.
+  if (env.DEMO && !demoBannerLogged) {
+    demoBannerLogged = true
+    console.warn(
+      '[auth] DEMO mode is ON — passwordless demo sign-in enabled (fixed magic-link token "testuser", 30s expiry, no SMTP required). Demo deployments only — never in production.',
+    )
+  }
   authInstance ??= createAuth()
   return authInstance
 }
 
 function createAuth() {
+  // The full legacy SMTP group — the magicLink plugin's real-sender condition.
+  const magicLinkSmtpReady = Boolean(
+    env.EMAIL_SERVER_HOST &&
+      env.EMAIL_SERVER_PORT &&
+      env.EMAIL_SERVER_USER &&
+      env.EMAIL_SERVER_PASSWORD &&
+      env.EMAIL_FROM,
+  )
+
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
@@ -130,17 +160,27 @@ function createAuth() {
       },
     },
     plugins: [
-      // Legacy EmailProvider, conditional on the full SMTP env group.
-      ...(env.EMAIL_SERVER_HOST &&
-      env.EMAIL_SERVER_PORT &&
-      env.EMAIL_SERVER_USER &&
-      env.EMAIL_SERVER_PASSWORD &&
-      env.EMAIL_FROM
+      // Legacy EmailProvider, conditional on the full SMTP env group —
+      // PLUS demo mode (stage 6.2): DEMO on wires the plugin even without
+      // SMTP, because the one-click demo sign-in completes through this
+      // plugin's fixed-token verify endpoint (no email in the loop).
+      ...(magicLinkSmtpReady || env.DEMO
         ? [
             magicLink({
-              sendMagicLink: async ({ email, url }) => {
-                await sendMagicLinkEmail({ email, url })
-              },
+              sendMagicLink: magicLinkSmtpReady
+                ? async ({ email, url }) => {
+                    await sendMagicLinkEmail({ email, url })
+                  }
+                : async ({ email }) => {
+                    // DEMO without SMTP: nothing is sent. The demo sign-in
+                    // flow (stage-F port) requests a magic link for the
+                    // seeded demo address, then the VerifyRequestPage demo
+                    // redirect verifies the fixed token directly — the
+                    // email step is intentionally skipped.
+                    console.info(
+                      `[auth] DEMO mode: magic link for ${email} not sent (no SMTP configured) — the demo sign-in completes via the fixed-token verify step.`,
+                    )
+                  },
               // Legacy: maxAge 86400s, or 30s in demo mode.
               expiresIn: env.DEMO ? 30 : 86400,
               // Legacy demo mode: every link carried the fixed token

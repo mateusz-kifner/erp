@@ -6,10 +6,17 @@
 // - NextAuth -> Better Auth client (src/lib/auth-client.ts):
 //   - the DEMO branch's `signIn("email", { email })` becomes
 //     `authClient.signIn.magicLink({ email, callbackUrl })` followed by
-//     a router navigate to /auth/verify-request (Better Auth's magic-link
-//     sign-in returns JSON — NextAuth's form POST redirected server-side,
-//     so the navigate replaces the redirect; same destination the legacy
-//     EmailProvider used, `verifyRequest: "/auth/verify-request"`).
+//     the stage-6.2 one-click verify navigation (see below).
+//   - Stage 6.2 (demo mode, no SMTP): after the magic-link request the
+//     demo branch navigates STRAIGHT to the fixed-token verify URL
+//     (lib/demo-auth.ts) — a full-page navigation from the click handler.
+//     The legacy demo redirect was server-side (getServerSideProps) and
+//     equally invisible; the stage-F port routed through
+//     /auth/verify-request's client-side effect instead, which DOUBLE-FIRED
+//     the single-use verify endpoint in dev (the second fire answered
+//     INVALID_TOKEN and its error redirect won over the first, successful
+//     one — observed and recorded in the stage report). The email-wait
+//     page is skipped because demo mode sends no email at all.
 //   - the DEMO branch's fixed-token collision workaround (legacy purged
 //     all tokens via `admin.purgeAuthTokens` when it arrived with
 //     ?error=EmailSignin — a render-time effect) becomes an INLINE
@@ -43,6 +50,7 @@ import { useTranslation } from "@bluevoid/i18n"
 import Button from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { authClient } from "@/lib/auth-client"
+import { DEMO_MAGIC_LINK_VERIFY_URL } from "@/lib/demo-auth"
 import { trpc } from "@/lib/trpc"
 import type { ClientConfig } from "@/server/config"
 
@@ -122,7 +130,10 @@ function SigninPage({ config, error, callbackUrl, email }: SigninPageProps) {
     setSignInError(null)
     try {
       await requestMagicLink(DEMO_EMAIL)
-      await navigate({ to: "/auth/verify-request" })
+      // One-click completion: full-page navigation to the fixed-token
+      // verify (session cookie + 302 to "/") — from the click handler,
+      // never from an effect (the record above).
+      window.location.href = DEMO_MAGIC_LINK_VERIFY_URL
     } catch {
       // Legacy workaround for the fixed "testuser" demo token (two
       // people signing in at once used to crash the app): purge every
@@ -130,7 +141,7 @@ function SigninPage({ config, error, callbackUrl, email }: SigninPageProps) {
       try {
         await purgeAuthTokens()
         await requestMagicLink(DEMO_EMAIL)
-        await navigate({ to: "/auth/verify-request" })
+        window.location.href = DEMO_MAGIC_LINK_VERIFY_URL
       } catch {
         setSignInError(SIGN_IN_ERROR_MESSAGES.EmailSignin)
       }

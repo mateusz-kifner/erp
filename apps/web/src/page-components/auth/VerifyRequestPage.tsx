@@ -10,7 +10,13 @@
 //   `window.location.href` assignment to the Better Auth magic-link
 //   verify endpoint (`/api/auth/magic-link/verify?token=testuser` —
 //   the token identifies the user, so the legacy `email=` param has no
-//   counterpart; callbackURL defaults to "/"). Recorded deviation.
+//   counterpart; `callbackURL=/` is explicit since stage 6.2 — without
+//   it the endpoint answers 200 JSON instead of redirecting). Stage 6.2:
+//   the URL moved to lib/demo-auth.ts and this effect only serves DIRECT
+//   visits (the SigninPage demo button navigates there itself — this
+//   page's effect double-fired the single-use verify in dev, recorded on
+//   SigninPage); a document-attribute guard makes a double fire here
+//   harmless too.
 // - The legacy hardcoded pl/en strings became the i18n dictionary keys
 //   `check_your_email` / `sign_in_link_sent` (same wording in both
 //   languages, verbatim) — the app-wide convention since stage A.
@@ -24,6 +30,7 @@ import { useEffect } from "react"
 import { Link } from "@tanstack/react-router"
 import { useTranslation } from "@bluevoid/i18n"
 
+import { DEMO_MAGIC_LINK_VERIFY_URL } from "@/lib/demo-auth"
 import type { ClientConfig } from "@/server/config"
 
 interface VerifyRequestPageProps {
@@ -35,10 +42,23 @@ function VerifyRequestPage({ config, host }: VerifyRequestPageProps) {
   const t = useTranslation()
 
   useEffect(() => {
-    if (config.demo) {
-      // Legacy getServerSideProps demo redirect (see the record above).
-      window.location.href = "/api/auth/magic-link/verify?token=testuser"
-    }
+    if (!config.demo) return
+    // Legacy getServerSideProps demo redirect (see the record above), now
+    // for DIRECT visits only — the SigninPage demo button navigates
+    // straight to the verify URL since stage 6.2 (the effect hop
+    // double-fired the single-use verify; recorded there).
+    //
+    // Double-fire guard: the effect was observed running twice in dev
+    // (cause not pinned down — no StrictMode in the tree). The verify
+    // endpoint is single-use, so a second fire answers INVALID_TOKEN and
+    // its error redirect wins over the first, successful one. A document
+    // attribute survives component remounts and resets on a full page
+    // load (re-visits within one document session are a non-issue: the
+    // token row is consumed either way).
+    const root = document.documentElement
+    if (root.hasAttribute("data-demo-verify-redirected")) return
+    root.setAttribute("data-demo-verify-redirected", "1")
+    window.location.href = DEMO_MAGIC_LINK_VERIFY_URL
   }, [config.demo])
 
   return (
