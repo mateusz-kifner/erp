@@ -668,12 +668,17 @@ describe("renderer: ban-list static scan", () => {
   })
 
   it("renderer.ts is the ONLY @svgdotjs/svg.js consumer in app source (§3.7)", () => {
+    // Match IMPORT STATEMENTS, not prose — SvgCanvas.tsx legitimately
+    // MENTIONS the package in a comment ("never imports …"). The three
+    // forms cover ESM from/import + CJS require.
+    const consumerRe =
+      /from\s+["']@svgdotjs\/svg\.js["']|import\s+["']@svgdotjs\/svg\.js["']|require\(\s*["']@svgdotjs\/svg\.js["']\s*\)/
     const dir = testDir()
     const files = readdirSync(dir).filter(
       (f) => /\.(ts|tsx)$/.test(f) && !f.includes(".test.")
     )
     const consumers = files.filter((f) =>
-      readFileSync(resolve(dir, f), "utf8").includes("@svgdotjs/svg.js")
+      consumerRe.test(readFileSync(resolve(dir, f), "utf8"))
     )
     expect(consumers).toEqual(["renderer.ts"])
   })

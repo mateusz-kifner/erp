@@ -1,0 +1,471 @@
+// SvgCanvas.tsx — the editor canvas: pointer plumbing, zoom-correct CTM
+// injection, wheel zoom + space-drag pan, and the corner zoom cluster
+// (step 6.8, stage S6; design: docs/svg-editor-plan.md §3.7).
+//
+// Role split (§3.7): React owns the <svg> ELEMENT and its attributes
+// (width/height/viewBox — rendered here through the bridge); the renderer
+// (./renderer) owns CHILDREN only. This file never imports
+// @svgdotjs/svg.js — renderer.ts is the single consumer — and never calls
+// a layout-bound API other than getScreenCTM (the ONE sanctioned screen→
+// user seam, §8.15).
+//
+// Coordinate contract (§3.5/§3.7/§8.15): tools receive USER-space pointers.
+// The conversion is `getScreenCTM().inverse()` applied per event — the CTM
+// inverse is computed ONCE per gesture and cached (the plan's "one
+// getScreenCTM().inverse() per gesture"); wheel zooms take a FRESH CTM per
+// event (the zoom itself changes the mapping). NAMED SEAM (recorded): a
+// wheel zoom MID-gesture leaves the cached gesture inverse stale until the
+// gesture ends — v1 accepts this (wheel-during-drag is not a shipped
+// interaction); the fix, if ever needed, is recomputing per event.
+//
+// Recorded S6 judgments (operator asleep — best judgment, undoable; all in
+// the commit bodies):
+//   - Props are { facade, registry }: the PAGE OWNER creates the editor
+//     instance (useState(() => createEditorStore()), §3.4 rule 1) because
+//     S7's toolbar needs the registry at page level; SvgCanvas owns the
+//     renderer bound to its <svg> + the ToolContext. (Recorded reading of
+//     §3.7's "creates store+renderer per editor instance".)
+//   - Wheel factor exp(-deltaY · 0.001) ≈ 1.105× per 100px notch, anchored
+//     at the cursor (zoomAtPoint — the doc point under the cursor stays
+//     put). deltaMode normalization (line/page vs pixel deltas) is a NAMED
+//     LIMITATION: v1 assumes pixels, which every major browser reports for
+//     trackpads/wheels in practice.
+//   - Button zoom anchors at the VIEWPORT CENTER (factor 1.25 in / 0.8
+//     out); the readout button resets { zoom: 1, panX: 0, panY: 0 }.
+//   - Pan is space-drag (grab): pan' = startPan − (userNow − userStart),
+//     both user points through the CACHED gesture inverse. Space is tracked
+//     on window keydown/keyup (e.code === "Space") with an isTypingTarget
+//     guard and NO preventDefault (space must still activate a focused
+//     button); window blur clears the held state. Pan intercepts BEFORE the
+//     tool at pointerdown — no shape is drafted while space is held.
+//   - Primary button only; setPointerCapture for the gesture's duration;
+//     NO preventDefault on pointerdown (click-to-focus keeps the keyboard
+//     seam working); pointercancel routes through the pointerup path; v1 is
+//     SINGLE-pointer (the core bus already records the assumption).
+//   - Keyboard seam (§3.7): svg tabIndex=0 + onKeyDown routes to the active
+//     tool's onKeyDown FIRST; S11's global bindings (undo/redo/delete/
+//     Escape-deselect/file-io) attach AFTER this seam — recorded handoff.
+//   - Tool lifecycle stays in the tools: select-tool opens/closes the
+//     transient window (endGesture) itself; draw-tools commit NON-transient
+//     on pointerup. The canvas only forwards events (§3.5).
+//   - Zoom cluster: app-local Radix Tooltip kit with a LOCAL
+//     TooltipProvider — the /erp layout mounts one, but a bare harness (or
+//     any future non-layout host) would not; nesting providers is legal.
+//     SimpleTooltip was rejected: its .tooltip CSS classes are absent from
+//     this app's styles.css (verified).
+//   - The svg styling (white bg, zinc ring, select-none/touch-none) and the
+//     absolute bottom-right cluster position are PROVISIONAL — S7 owns the
+//     canvas-area layout and chrome.
+//
+// i18n: REMOVED by operator decision — hard-coded English strings, grouped
+// as constants at the top of the file (§5.3 convention).
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react"
+import { IconZoomIn, IconZoomOut } from "@tabler/icons-react"
+import {
+  applyToPoint,
+  createShapeIdFactory,
+  createToolContext,
+  invert,
+  zoomAtPoint,
+} from "@bluevoid/svg-editor"
+import type {
+  EditorState,
+  EditorStoreFacade,
+  Matrix6,
+  Point,
+  ToolGestureOverlay,
+  ToolPointerEvent,
+  ToolRegistry,
+} from "@bluevoid/svg-editor"
+
+import Button from "@/components/ui/Button"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/Tooltip"
+
+import { createRenderer, round3 } from "./renderer"
+import type { SvgEditorRenderer } from "./renderer"
+import { useSvgEditorStore } from "./useSvgEditorStore"
+
+// ---------------------------------------------------------------------------
+// User-facing string constants (§5.3 — hard-coded English, i18n removed)
+// ---------------------------------------------------------------------------
+
+const CANVAS_ARIA_LABEL = "SVG editor canvas"
+const ZOOM_IN_LABEL = "Zoom in"
+const ZOOM_OUT_LABEL = "Zoom out"
+const RESET_ZOOM_LABEL = "Reset zoom"
+
+// ---------------------------------------------------------------------------
+// Tuning constants (paint/feel — not user-facing)
+// ---------------------------------------------------------------------------
+
+/** Wheel zoom sensitivity: exp(-deltaY · 0.001) ≈ 1.105× per 100px notch. */
+const WHEEL_ZOOM_DELTA = 0.001
+/** Corner-button zoom steps, anchored at the viewport center (recorded). */
+const BUTTON_ZOOM_IN_FACTOR = 1.25
+const BUTTON_ZOOM_OUT_FACTOR = 0.8
+
+/**
+ * The bridge's state selector — module-level PURE identity (the S5 selector
+ * contract: stable module reference, returns a reference INSIDE the
+ * snapshot). SvgCanvas renders the whole state because every slice feeds
+ * the canvas: document (shapes + canvas size), view (viewBox/grid), the
+ * active tool (cursor + gesture routing).
+ */
+const selectState = (s: EditorState): EditorState => s
+
+/**
+ * One in-flight pointer gesture. The CTM inverse is cached at pointerdown —
+ * ONE getScreenCTM().inverse() per gesture (the plan's §3.7 discipline);
+ * pan additionally caches the gesture-start user point + view pan.
+ */
+type CanvasGesture =
+  | { kind: "tool"; pointerId: number; inv: Matrix6 }
+  | {
+      kind: "pan"
+      pointerId: number
+      inv: Matrix6
+      startUser: Point
+      startPan: Point
+    }
+
+export interface SvgCanvasProps {
+  /** The editor instance — created by the PAGE OWNER (§3.4 rule 1). */
+  facade: EditorStoreFacade
+  /** The tool registry — shared with S7's toolbar (registry.list()). */
+  registry: ToolRegistry
+}
+
+export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
+  const svgRef = useRef<SVGSVGElement>(null)
+  const rendererRef = useRef<SvgEditorRenderer | null>(null)
+  /** The tool's latest gesture chrome, replayed on every state commit. */
+  const overlayRef = useRef<ToolGestureOverlay | null>(null)
+  const gestureRef = useRef<CanvasGesture | null>(null)
+
+  const state = useSvgEditorStore(facade.store, selectState)
+
+  const [spaceHeld, setSpaceHeld] = useState(false)
+  const [panning, setPanning] = useState(false)
+
+  // -- tool-context wiring ----------------------------------------------------
+
+  /**
+   * The overlay sink: the tool's setGestureOverlay lands HERE — store the
+   * chrome for the next commit's replay, and repaint the overlay group
+   * IMMEDIATELY with an event-time snapshot read (gesture chrome must never
+   * wait for a React render pass).
+   */
+  const sink = useCallback(
+    (overlay: ToolGestureOverlay | null) => {
+      overlayRef.current = overlay
+      rendererRef.current?.syncOverlay(facade.store.getSnapshot(), overlay)
+    },
+    [facade]
+  )
+
+  /** One ToolContext per editor instance (the id factory is session-local). */
+  const ctx = useMemo(
+    () => createToolContext(facade, createShapeIdFactory(), sink),
+    [facade, sink]
+  )
+
+  // -- renderer lifecycle -------------------------------------------------------
+
+  // Mount effect FIRST (declaration order): the renderer must exist before
+  // the sync effect runs. Creates + initial-syncs; destroy() on unmount is
+  // idempotent and only removes renderer-owned nodes (pre-existing <defs>
+  // survives — pinned in renderer.test.ts).
+  useEffect(() => {
+    const svgEl = svgRef.current
+    if (svgEl === null) return
+    const renderer = createRenderer(svgEl)
+    rendererRef.current = renderer
+    const snap = facade.store.getSnapshot()
+    renderer.sync(snap)
+    renderer.syncOverlay(snap, overlayRef.current)
+    return () => {
+      renderer.destroy()
+      rendererRef.current = null
+    }
+  }, [facade])
+
+  // The single bridge → renderer effect: EVERY committed state replays both
+  // passes. sync() O(1)-short-circuits on unchanged doc+view references
+  // (renderer), so selection/tool/view-only commits never touch shape DOM.
+  useEffect(() => {
+    rendererRef.current?.sync(state)
+    rendererRef.current?.syncOverlay(state, overlayRef.current)
+  }, [state])
+
+  // -- wheel zoom (native listener: React's onWheel is passive at the root) ----
+
+  useEffect(() => {
+    const svgEl = svgRef.current
+    if (svgEl === null) return
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault()
+      // A FRESH CTM per wheel event — the zoom changes the mapping (§8.15).
+      const ctm = svgEl.getScreenCTM()
+      if (ctm === null) return
+      const inv = invert([ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f])
+      if (inv === null) return
+      const [ux, uy] = applyToPoint(inv, e.clientX, e.clientY)
+      const factor = Math.exp(-e.deltaY * WHEEL_ZOOM_DELTA)
+      const next = zoomAtPoint(facade.store.getSnapshot().view, factor, [
+        ux,
+        uy,
+      ])
+      facade.commands.setView({
+        zoom: next.zoom,
+        panX: next.panX,
+        panY: next.panY,
+      })
+    }
+    svgEl.addEventListener("wheel", onWheel, { passive: false })
+    return () => svgEl.removeEventListener("wheel", onWheel)
+  }, [facade])
+
+  // -- space tracking (window-level; pan intercepts before the tool) ----------
+
+  useEffect(() => {
+    const isTypingTarget = (target: EventTarget | null): boolean => {
+      const el = target as HTMLElement | null
+      if (el === null || typeof el.tagName !== "string") return false
+      return (
+        el.tagName === "INPUT" ||
+        el.tagName === "TEXTAREA" ||
+        el.tagName === "SELECT" ||
+        el.isContentEditable === true
+      )
+    }
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.code !== "Space") return
+      if (isTypingTarget(e.target)) return
+      // NO preventDefault: space on a focused button must still activate it.
+      setSpaceHeld(true)
+    }
+    const onKeyUp = (e: KeyboardEvent): void => {
+      if (e.code === "Space") setSpaceHeld(false)
+    }
+    // Alt-tab / window switch mid-pan: never leave the canvas stuck in pan.
+    const onBlur = (): void => setSpaceHeld(false)
+    window.addEventListener("keydown", onKeyDown)
+    window.addEventListener("keyup", onKeyUp)
+    window.addEventListener("blur", onBlur)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      window.removeEventListener("keyup", onKeyUp)
+      window.removeEventListener("blur", onBlur)
+    }
+  }, [])
+
+  // -- pointer plumbing ---------------------------------------------------------
+
+  /** Screen → user via the cached gesture CTM inverse (§3.5/§8.15). */
+  const toToolEvent = (
+    inv: Matrix6,
+    e: ReactPointerEvent<SVGSVGElement>
+  ): ToolPointerEvent => {
+    const [x, y] = applyToPoint(inv, e.clientX, e.clientY)
+    return { x, y, button: e.button, shift: e.shiftKey, alt: e.altKey }
+  }
+
+  const handlePointerDown = (e: ReactPointerEvent<SVGSVGElement>): void => {
+    if (e.button !== 0) return // primary only (recorded)
+    const svgEl = svgRef.current
+    if (svgEl === null) return
+    const ctm = svgEl.getScreenCTM()
+    if (ctm === null) return // detached / headless — no mapping, no gesture
+    const inv = invert([ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f])
+    if (inv === null) return
+    // Event-time state read (§3.5 — never a stale render closure).
+    const snap = facade.store.getSnapshot()
+    svgEl.setPointerCapture(e.pointerId)
+    // NO preventDefault: click-to-focus keeps the keyboard seam reachable.
+    if (spaceHeld) {
+      // Pan intercepts BEFORE the tool — no draft/marquee while space-held.
+      const [ux, uy] = applyToPoint(inv, e.clientX, e.clientY)
+      gestureRef.current = {
+        kind: "pan",
+        pointerId: e.pointerId,
+        inv,
+        startUser: [ux, uy],
+        startPan: [snap.view.panX, snap.view.panY],
+      }
+      setPanning(true)
+      return
+    }
+    const tool = registry.get(snap.activeToolId)
+    if (tool?.onPointerDown === undefined) {
+      svgEl.releasePointerCapture(e.pointerId)
+      return
+    }
+    gestureRef.current = { kind: "tool", pointerId: e.pointerId, inv }
+    tool.onPointerDown(toToolEvent(inv, e), ctx)
+  }
+
+  const handlePointerMove = (e: ReactPointerEvent<SVGSVGElement>): void => {
+    const g = gestureRef.current
+    if (g === null || g.pointerId !== e.pointerId) return
+    const [ux, uy] = applyToPoint(g.inv, e.clientX, e.clientY)
+    if (g.kind === "pan") {
+      // Grab-drag: content follows the cursor — pan' = startPan − Δuser.
+      facade.commands.setView({
+        panX: g.startPan[0] - (ux - g.startUser[0]),
+        panY: g.startPan[1] - (uy - g.startUser[1]),
+      })
+      return
+    }
+    const snap = facade.store.getSnapshot()
+    registry.get(snap.activeToolId)?.onPointerMove?.(toToolEvent(g.inv, e), ctx)
+  }
+
+  /** pointerup AND pointercancel share this path (recorded). */
+  const handlePointerEnd = (e: ReactPointerEvent<SVGSVGElement>): void => {
+    const g = gestureRef.current
+    if (g === null || g.pointerId !== e.pointerId) return
+    gestureRef.current = null
+    const svgEl = svgRef.current
+    if (svgEl !== null && svgEl.hasPointerCapture(e.pointerId)) {
+      svgEl.releasePointerCapture(e.pointerId)
+    }
+    if (g.kind === "pan") {
+      setPanning(false)
+      return
+    }
+    const snap = facade.store.getSnapshot()
+    registry.get(snap.activeToolId)?.onPointerUp?.(toToolEvent(g.inv, e), ctx)
+  }
+
+  // -- keyboard seam (§3.7 — S11's global bindings attach AFTER this) ----------
+
+  const handleKeyDown = (e: ReactKeyboardEvent<SVGSVGElement>): void => {
+    const snap = facade.store.getSnapshot()
+    const tool = registry.get(snap.activeToolId)
+    if (tool?.onKeyDown?.(e.key, ctx) === true) {
+      e.preventDefault()
+    }
+  }
+
+  // -- zoom cluster --------------------------------------------------------------
+
+  /** Button zoom: viewport-center anchored (wheel stays cursor-anchored). */
+  const zoomBy = useCallback(
+    (factor: number): void => {
+      const snap = facade.store.getSnapshot()
+      const { view, document: doc } = snap
+      const center: Point = [
+        view.panX + doc.canvas.width / (2 * view.zoom),
+        view.panY + doc.canvas.height / (2 * view.zoom),
+      ]
+      const next = zoomAtPoint(view, factor, center)
+      facade.commands.setView({
+        zoom: next.zoom,
+        panX: next.panX,
+        panY: next.panY,
+      })
+    },
+    [facade]
+  )
+
+  const resetZoom = useCallback((): void => {
+    facade.commands.setView({ zoom: 1, panX: 0, panY: 0 })
+  }, [facade])
+
+  // -- render ---------------------------------------------------------------------
+
+  const canvas = state.document.canvas
+  const { view } = state
+  // viewBox = pan + canvas/zoom, 3-decimal rounded (the shared §4.1
+  // discipline — round3 comes from the renderer, one formatting authority).
+  const viewBox = `${round3(view.panX)} ${round3(view.panY)} ${round3(
+    canvas.width / view.zoom
+  )} ${round3(canvas.height / view.zoom)}`
+
+  const activeTool = registry.get(state.activeToolId)
+  const cursor = panning
+    ? "grabbing"
+    : spaceHeld
+      ? "grab"
+      : (activeTool?.cursor ?? "default")
+  const percent = Math.round(view.zoom * 100)
+
+  return (
+    <div className="relative inline-block">
+      <svg
+        ref={svgRef}
+        width={canvas.width}
+        height={canvas.height}
+        viewBox={viewBox}
+        tabIndex={0}
+        aria-label={CANVAS_ARIA_LABEL}
+        className="block touch-none bg-white ring-1 ring-zinc-300 select-none"
+        style={{ cursor }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        onKeyDown={handleKeyDown}
+      />
+      {/* Provisional placement — S7 owns the canvas-area layout (recorded). */}
+      <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-white/90 p-1 ring-1 ring-zinc-300">
+        {/* LOCAL provider: a bare harness host mounts no /erp layout
+            provider; nesting providers is legal (recorded). ONE provider
+            wraps the WHOLE cluster — every Tooltip needs an ancestor. */}
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7"
+                aria-label={ZOOM_IN_LABEL}
+                onClick={() => zoomBy(BUTTON_ZOOM_IN_FACTOR)}
+              >
+                <IconZoomIn className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{ZOOM_IN_LABEL}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7"
+                aria-label={ZOOM_OUT_LABEL}
+                onClick={() => zoomBy(BUTTON_ZOOM_OUT_FACTOR)}
+              >
+                <IconZoomOut className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{ZOOM_OUT_LABEL}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 px-2 text-xs tabular-nums"
+                aria-label={`${RESET_ZOOM_LABEL} — ${percent}%`}
+                onClick={resetZoom}
+              >
+                {percent}%
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{RESET_ZOOM_LABEL}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </div>
+    </div>
+  )
+}

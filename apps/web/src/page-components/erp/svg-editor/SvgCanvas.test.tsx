@@ -1,0 +1,384 @@
+// SvgCanvas tests (step 6.8, stage S6 — the §7-S6 proof bar).
+//
+// Proven here, item by item:
+//   - viewBox correctness: pan/zoom state → viewBox attribute (3-decimal
+//     rounded, the shared §4.1 discipline).
+//   - the canvas re-renders through the bridge hook: plain-TS store
+//     mutations (no React involvement) drive the DOM.
+//   - zoom-correct CTM injection (§8.15 pin): a synthetic zoomed/offset
+//     getScreenCTM maps screen→user once per gesture — a screen click
+//     selects the shape under the VISUAL cursor, not the raw-coords one.
+//   - overlays render FROM STATE + the tool contract: marquee/draft chrome
+//     appears mid-gesture (the sink repaints synchronously) and is gone
+//     after pointerup; the committed shape lands in the shapes group.
+//   - wheel zoom pins the doc point under the cursor; space-drag pans and
+//     is intercepted BEFORE the tool (no draft); Escape cancels a draft;
+//     the zoom cluster steps 1.25×/0.8× anchored at the viewport center.
+//
+// jsdom facts this file works around (all verified, §1.3):
+//   - NO PointerEvent → firePointer dispatches a MouseEvent with a
+//     defineProperty'd pointerId (React's pointer plugins read it off the
+//     native event).
+//   - NO getScreenCTM → stubbed per test (the matrix IS the gesture state).
+//   - setPointerCapture/hasPointerCapture/releasePointerCapture are stubbed
+//     in src/test-setup.ts (S6 addition, packages/ui pattern).
+//   - WheelEvent + KeyboardEvent exist; window keydown/keyup carry Space.
+import { act, cleanup, fireEvent, render } from "@testing-library/react"
+import { afterEach, describe, expect, it } from "vitest"
+
+import {
+  createDefaultStyle,
+  createDefaultToolRegistry,
+  createEditorStore,
+  IDENTITY_MATRIX,
+  RECT_TOOL_ID,
+} from "@bluevoid/svg-editor"
+import type { EditorStoreFacade, RectShape } from "@bluevoid/svg-editor"
+
+import { SvgCanvas } from "./SvgCanvas"
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+afterEach(() => {
+  cleanup()
+})
+
+const CANVAS_SELECTOR = 'svg[aria-label="SVG editor canvas"]'
+
+interface Setup {
+  facade: EditorStoreFacade
+  svgEl: SVGSVGElement
+  container: HTMLElement
+}
+
+function setup(options: { tool?: string; shapes?: RectShape[] } = {}): Setup {
+  const facade = createEditorStore()
+  if (options.tool !== undefined) facade.commands.setTool(options.tool)
+  for (const shape of options.shapes ?? []) {
+    facade.commands.dispatch({ type: "add-shape", shape })
+  }
+  const utils = render(
+    <SvgCanvas facade={facade} registry={createDefaultToolRegistry()} />
+  )
+  const svgEl = utils.container.querySelector(CANVAS_SELECTOR)
+  if (svgEl === null) throw new Error("canvas svg not rendered")
+  return {
+    facade,
+    svgEl: svgEl as SVGSVGElement,
+    container: utils.container,
+  }
+}
+
+function rectShape(overrides: Partial<RectShape> = {}): RectShape {
+  return {
+    id: "r1",
+    kind: "rect",
+    x: 100,
+    y: 100,
+    width: 100,
+    height: 100,
+    style: createDefaultStyle(),
+    transform: IDENTITY_MATRIX,
+    ...overrides,
+  }
+}
+
+/**
+ * Stub the ONE sanctioned screen→user seam. jsdom's SVGSVGElement has no
+ * getScreenCTM, so the assignment creates the own property the component
+ * reads; the returned plain object carries exactly the a..f components.
+ */
+function stubCtm(
+  svgEl: SVGSVGElement,
+  m: { a: number; b: number; c: number; d: number; e: number; f: number }
+): void {
+  svgEl.getScreenCTM = (() => ({ ...m })) as unknown as () => DOMMatrix | null
+}
+
+const IDENTITY_CTM = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
+
+type PointerType = "pointerdown" | "pointermove" | "pointerup" | "pointercancel"
+
+/**
+ * jsdom has NO PointerEvent — a MouseEvent with a bolted-on pointerId is
+ * the honest stand-in (React reads pointerId/button/clientX/Y off the
+ * native event). act() flushes the store→React→DOM pass the handlers kick.
+ */
+function firePointer(
+  el: Element,
+  type: PointerType,
+  init: {
+    clientX?: number
+    clientY?: number
+    button?: number
+    pointerId?: number
+    shiftKey?: boolean
+    altKey?: boolean
+  } = {}
+): void {
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    clientX: init.clientX ?? 0,
+    clientY: init.clientY ?? 0,
+    button: init.button ?? 0,
+    shiftKey: init.shiftKey ?? false,
+    altKey: init.altKey ?? false,
+  })
+  Object.defineProperty(event, "pointerId", {
+    value: init.pointerId ?? 1,
+    configurable: true,
+  })
+  act(() => {
+    el.dispatchEvent(event)
+  })
+}
+
+function pressSpace(down: boolean): void {
+  act(() => {
+    window.dispatchEvent(
+      new KeyboardEvent(down ? "keydown" : "keyup", { code: "Space" })
+    )
+  })
+}
+
+function fireWheel(
+  svgEl: SVGSVGElement,
+  init: { deltaY: number; clientX: number; clientY: number }
+): void {
+  const event = new WheelEvent("wheel", {
+    deltaY: init.deltaY,
+    clientX: init.clientX,
+    clientY: init.clientY,
+    bubbles: true,
+    cancelable: true,
+  })
+  act(() => {
+    svgEl.dispatchEvent(event)
+  })
+}
+
+const shapeOf = (svgEl: SVGSVGElement, id: string): Element | null =>
+  svgEl.querySelector(`[data-editor-shapes] [data-id="${id}"]`)
+
+const shapesGroup = (svgEl: SVGSVGElement): Element => {
+  const g = svgEl.querySelector("[data-editor-shapes]")
+  if (g === null) throw new Error("shapes group missing")
+  return g
+}
+
+const overlayOf = (svgEl: SVGSVGElement): Element => {
+  const g = svgEl.querySelector("[data-editor-overlay]")
+  if (g === null) throw new Error("overlay group missing")
+  return g
+}
+
+const buttonOf = (
+  container: HTMLElement,
+  ariaLabelPrefix: string
+): HTMLButtonElement => {
+  const b = container.querySelector(`button[aria-label^="${ariaLabelPrefix}"]`)
+  if (b === null) throw new Error(`button not found: ${ariaLabelPrefix}`)
+  return b as HTMLButtonElement
+}
+
+const readout = (container: HTMLElement): HTMLButtonElement =>
+  buttonOf(container, "Reset zoom")
+
+const MARQUEE_FILL_SELECTOR = '[fill="rgba(37, 99, 235, 0.08)"]'
+
+// ---------------------------------------------------------------------------
+// 1. Bridge + viewBox (the §7-S6 "canvas re-renders through the bridge" item)
+// ---------------------------------------------------------------------------
+
+describe("SvgCanvas: bridge + viewBox", () => {
+  it("initial viewBox is the full canvas at zoom 1", () => {
+    const { svgEl } = setup()
+    expect(svgEl.getAttribute("viewBox")).toBe("0 0 800 600")
+    expect(svgEl.getAttribute("width")).toBe("800")
+    expect(svgEl.getAttribute("height")).toBe("600")
+  })
+
+  it("viewBox tracks pan/zoom state", () => {
+    const { facade, svgEl } = setup()
+    act(() => {
+      facade.commands.setView({ zoom: 2, panX: 10, panY: 20 })
+    })
+    expect(svgEl.getAttribute("viewBox")).toBe("10 20 400 300")
+  })
+
+  it("NON-REACT store mutations re-render the canvas (bridge proof)", () => {
+    const { facade, svgEl } = setup()
+    // The store mutates with zero React involvement — the bridge hook must
+    // still drive the renderer (the §7-S6 proof item, verbatim).
+    act(() => {
+      facade.commands.dispatch({ type: "add-shape", shape: rectShape() })
+    })
+    expect(shapeOf(svgEl, "r1")).not.toBeNull()
+    act(() => {
+      facade.commands.dispatch({ type: "delete-shapes", ids: ["r1"] })
+    })
+    expect(shapeOf(svgEl, "r1")).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 2. Pointer plumbing — the §8.15 CTM pin
+// ---------------------------------------------------------------------------
+
+describe("SvgCanvas: pointer plumbing", () => {
+  it("zoomed CTM maps screen→user once per gesture (§8.15 pin)", () => {
+    // Visual truth: the rect sits at user (50,25)-(150,75). The synthetic
+    // CTM (scale 2, offset e=100/f=50) puts that user point at screen
+    // (200,100) — a click there must select the rect, proving the handlers
+    // convert through the injected CTM instead of raw client coords.
+    const { facade, svgEl } = setup({
+      shapes: [rectShape({ x: 50, y: 25, width: 100, height: 50 })],
+    })
+    stubCtm(svgEl, { a: 2, b: 0, c: 0, d: 2, e: 100, f: 50 })
+    firePointer(svgEl, "pointerdown", { clientX: 200, clientY: 100 })
+    expect(facade.store.getSnapshot().selection).toEqual(["r1"])
+    // Selection chrome follows: the union box + 9 handles.
+    expect(overlayOf(svgEl).childElementCount).toBe(11)
+    // Click without drag commits nothing.
+    firePointer(svgEl, "pointerup", { clientX: 200, clientY: 100 })
+    expect(shapeOf(svgEl, "r1")?.hasAttribute("transform")).toBe(false)
+  })
+
+  it("wheel zoom pins the doc point under the cursor", () => {
+    const { facade, svgEl } = setup()
+    stubCtm(svgEl, IDENTITY_CTM)
+    fireWheel(svgEl, { deltaY: -100, clientX: 400, clientY: 300 })
+    const { view } = facade.store.getSnapshot()
+    // exp(+100 · 0.001) ≈ 1.105× per notch (WHEEL_ZOOM_DELTA).
+    expect(view.zoom).toBeCloseTo(Math.exp(0.1), 9)
+    // The doc point under the cursor is INVARIANT: with the identity stub,
+    // screen (400,300) maps to user (400,300) before AND after.
+    expect(view.panX + 400 / view.zoom).toBeCloseTo(400, 9)
+    expect(view.panY + 300 / view.zoom).toBeCloseTo(300, 9)
+  })
+
+  it("space-drag pans and NEVER drafts (intercepts before the tool)", () => {
+    const { svgEl } = setup({ tool: RECT_TOOL_ID })
+    stubCtm(svgEl, IDENTITY_CTM)
+    pressSpace(true)
+    expect(svgEl.style.cursor).toBe("grab")
+    firePointer(svgEl, "pointerdown", { clientX: 100, clientY: 100 })
+    expect(svgEl.style.cursor).toBe("grabbing")
+    firePointer(svgEl, "pointermove", { clientX: 60, clientY: 80 })
+    // Grab-drag: pan' = startPan − Δuser = (0,0) − (−40,−20) = (40,20).
+    expect(svgEl.getAttribute("viewBox")).toBe("40 20 800 600")
+    firePointer(svgEl, "pointerup", { clientX: 60, clientY: 80 })
+    // The rect tool never saw a pointer — no shape was drafted.
+    expect(shapesGroup(svgEl).childElementCount).toBe(0)
+    pressSpace(false)
+  })
+
+  it("pointercancel routes through the pointerup path (recorded)", () => {
+    const { svgEl } = setup({ tool: RECT_TOOL_ID })
+    stubCtm(svgEl, IDENTITY_CTM)
+    firePointer(svgEl, "pointerdown", { clientX: 100, clientY: 100 })
+    firePointer(svgEl, "pointermove", { clientX: 200, clientY: 150 })
+    firePointer(svgEl, "pointercancel", { clientX: 200, clientY: 150 })
+    // Same path as pointerup → the draft commits (v1 recorded judgment).
+    expect(shapeOf(svgEl, "s1")).not.toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 3. Overlays render from state + the tool contract (§7-S6 item 3/4)
+// ---------------------------------------------------------------------------
+
+describe("SvgCanvas: overlays", () => {
+  it("marquee: chrome mid-drag, cleared after up, selection = shapesInRect", () => {
+    const { facade, svgEl } = setup({ shapes: [rectShape()] })
+    stubCtm(svgEl, IDENTITY_CTM)
+    // Default tool = select; drag from empty canvas across the rect.
+    firePointer(svgEl, "pointerdown", { clientX: 50, clientY: 50 })
+    firePointer(svgEl, "pointermove", { clientX: 250, clientY: 250 })
+    // The rubber-band is IN the overlay mid-gesture (sink repaints sync).
+    expect(overlayOf(svgEl).querySelector(MARQUEE_FILL_SELECTOR)).not.toBeNull()
+    firePointer(svgEl, "pointerup", { clientX: 250, clientY: 250 })
+    // After up: marquee gone, selection committed, handles drawn.
+    expect(overlayOf(svgEl).querySelector(MARQUEE_FILL_SELECTOR)).toBeNull()
+    expect(facade.store.getSnapshot().selection).toEqual(["r1"])
+    expect(overlayOf(svgEl).childElementCount).toBe(11)
+  })
+
+  it("draft tool: overlay mid-drag, committed to shapes after up", () => {
+    const { facade, svgEl } = setup({ tool: RECT_TOOL_ID })
+    stubCtm(svgEl, IDENTITY_CTM)
+    firePointer(svgEl, "pointerdown", { clientX: 100, clientY: 100 })
+    firePointer(svgEl, "pointermove", { clientX: 200, clientY: 150 })
+    // The in-flight draft lives in the OVERLAY group with its data-id.
+    const draft = overlayOf(svgEl).querySelector('[data-id="s1"]')
+    expect(draft).not.toBeNull()
+    expect(draft?.getAttribute("x")).toBe("100")
+    expect(draft?.getAttribute("width")).toBe("100")
+    expect(draft?.getAttribute("height")).toBe("50")
+    firePointer(svgEl, "pointerup", { clientX: 200, clientY: 150 })
+    // Committed: the shape moved to the shapes group; overlay has handles
+    // (the tool selects its own commit) and NO draft.
+    const committed = shapeOf(svgEl, "s1")
+    expect(committed).not.toBeNull()
+    expect(committed?.getAttribute("width")).toBe("100")
+    expect(overlayOf(svgEl).querySelector("[data-id]")).toBeNull()
+    expect(facade.store.getSnapshot().selection).toEqual(["s1"])
+    expect(overlayOf(svgEl).childElementCount).toBe(11)
+  })
+
+  it("Escape cancels the draft — nothing commits", () => {
+    const { svgEl } = setup({ tool: RECT_TOOL_ID })
+    stubCtm(svgEl, IDENTITY_CTM)
+    firePointer(svgEl, "pointerdown", { clientX: 100, clientY: 100 })
+    firePointer(svgEl, "pointermove", { clientX: 200, clientY: 150 })
+    fireEvent.keyDown(svgEl, { key: "Escape" })
+    expect(overlayOf(svgEl).querySelector("[data-id]")).toBeNull()
+    // The follow-up pointerup must not resurrect a commit (draft is null).
+    firePointer(svgEl, "pointerup", { clientX: 200, clientY: 150 })
+    expect(shapesGroup(svgEl).childElementCount).toBe(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 4. Zoom cluster (corner buttons + readout)
+// ---------------------------------------------------------------------------
+
+describe("SvgCanvas: zoom cluster", () => {
+  it("zoom in steps 1.25× anchored at the viewport center; readout follows", () => {
+    const { container, svgEl } = setup()
+    expect(readout(container).textContent).toBe("100%")
+    act(() => {
+      fireEvent.click(buttonOf(container, "Zoom in"))
+    })
+    // Center (400,300) pinned: pan' = 400 − 400·(1/1.25) = 80 (same for y).
+    expect(svgEl.getAttribute("viewBox")).toBe("80 60 640 480")
+    expect(readout(container).textContent).toBe("125%")
+  })
+
+  it("zoom out steps 0.8× about the same center", () => {
+    const { container, svgEl } = setup()
+    act(() => {
+      fireEvent.click(buttonOf(container, "Zoom out"))
+    })
+    // pan' = 400 − 400·(1/0.8) = −100; 800/0.8 = 1000; 600/0.8 = 750.
+    expect(svgEl.getAttribute("viewBox")).toBe("-100 -75 1000 750")
+    expect(readout(container).textContent).toBe("80%")
+  })
+
+  it("the readout resets zoom to { 1, 0, 0 }", () => {
+    const { container, svgEl } = setup()
+    act(() => {
+      fireEvent.click(buttonOf(container, "Zoom in"))
+      fireEvent.click(buttonOf(container, "Zoom in"))
+    })
+    expect(readout(container).textContent).toBe("156%")
+    act(() => {
+      fireEvent.click(readout(container))
+    })
+    expect(svgEl.getAttribute("viewBox")).toBe("0 0 800 600")
+    expect(readout(container).textContent).toBe("100%")
+  })
+})

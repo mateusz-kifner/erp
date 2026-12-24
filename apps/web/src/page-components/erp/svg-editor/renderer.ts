@@ -103,8 +103,12 @@ const DASH_UNIT = 4
 const DECIMAL_PLACES = 3
 const SCALE = 10 ** DECIMAL_PLACES
 
-/** Round to 3 decimals (String(-0) === "0" — no negative zeros, §4.1). */
-function round3(value: number): number {
+/**
+ * Round to 3 decimals (String(-0) === "0" — no negative zeros, §4.1).
+ * Exported: SvgCanvas assembles its viewBox string with the SAME rounding
+ * (one formatting discipline across canvas + overlay + download).
+ */
+export function round3(value: number): number {
   return Math.round(value * SCALE) / SCALE
 }
 

@@ -14,3 +14,28 @@ const actEnvironment = globalThis as typeof globalThis & {
 }
 
 actEnvironment.IS_REACT_ACT_ENVIRONMENT = true
+
+// ---------------------------------------------------------------------------
+// S6 addition (the "adds the stub when it is needed" moment): SvgCanvas
+// calls setPointerCapture/hasPointerCapture/releasePointerCapture during
+// pointer gestures; jsdom's Element implements none of them. Stub-only-
+// when-missing, copied from packages/ui/src/test-setup.ts. (getScreenCTM
+// is NOT stubbed here — its matrix is per-test gesture state, stubbed in
+// SvgCanvas.test.tsx instead.)
+// ---------------------------------------------------------------------------
+
+if (
+  typeof window !== "undefined" &&
+  typeof window.Element !== "undefined" &&
+  typeof (window.Element.prototype as { hasPointerCapture?: unknown })
+    .hasPointerCapture !== "function"
+) {
+  const proto = window.Element.prototype as Element & {
+    hasPointerCapture: (id: number) => boolean
+    setPointerCapture: (id: number) => void
+    releasePointerCapture: (id: number) => void
+  }
+  proto.hasPointerCapture = (): boolean => false
+  proto.setPointerCapture = (): void => {}
+  proto.releasePointerCapture = (): void => {}
+}
