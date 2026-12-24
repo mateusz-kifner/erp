@@ -1,0 +1,108 @@
+// Offline unit tests for the threading key derivation (step 6.4 S2;
+// plan §3.1 thread_key, §9 S5 normalization bar: Re:/Fw:/Od:/case/
+// whitespace). Pure functions — no DB, no network.
+import { describe, expect, it } from "vitest";
+
+import { deriveThreadKey, firstReference, normalizeSubject } from "./threading";
+
+describe("normalizeSubject", () => {
+  it("strips a single EN reply prefix and case-folds", () => {
+    expect(normalizeSubject("Re: Order confirmation")).toBe(
+      "order confirmation",
+    );
+    expect(normalizeSubject("RE: Order confirmation")).toBe(
+      "order confirmation",
+    );
+  });
+
+  it("strips stacked and localized prefixes", () => {
+    expect(normalizeSubject("Re: Fwd: Order confirmation")).toBe(
+      "order confirmation",
+    );
+    expect(normalizeSubject("Fwd: Fwd: Weekly report")).toBe("weekly report");
+    expect(normalizeSubject("Odp: Zamówienie")).toBe("zamówienie");
+    expect(normalizeSubject("AW: Angebot")).toBe("angebot");
+  });
+
+  it("collapses whitespace runs and trims", () => {
+    expect(normalizeSubject("  Weekly    report\t2026 ")).toBe(
+      "weekly report 2026",
+    );
+  });
+
+  it("leaves a subject without prefixes intact", () => {
+    expect(normalizeSubject("Order confirmation")).toBe("order confirmation");
+  });
+
+  it("returns null for empty-ish input (never the empty-string key)", () => {
+    expect(normalizeSubject(null)).toBeNull();
+    expect(normalizeSubject(undefined)).toBeNull();
+    expect(normalizeSubject("")).toBeNull();
+    expect(normalizeSubject("   ")).toBeNull();
+  });
+
+  it("does not strip a prefix-looking word without the colon", () => {
+    expect(normalizeSubject("Revenue report")).toBe("revenue report");
+  });
+});
+
+describe("firstReference", () => {
+  it("takes the first token of the array form", () => {
+    expect(
+      firstReference(["<root@fake.local>", "<mid@fake.local>"]),
+    ).toBe("<root@fake.local>");
+  });
+
+  it("takes the first token of the raw-string form", () => {
+    expect(firstReference("<root@fake.local> <mid@fake.local>")).toBe(
+      "<root@fake.local>",
+    );
+  });
+
+  it("returns null for empty input", () => {
+    expect(firstReference(null)).toBeNull();
+    expect(firstReference(undefined)).toBeNull();
+    expect(firstReference([])).toBeNull();
+    expect(firstReference("")).toBeNull();
+  });
+});
+
+describe("deriveThreadKey", () => {
+  const root = {
+    messageId: "<order-confirmation@fake.local>",
+    subject: "Order confirmation",
+  };
+  const reply = {
+    messageId: "<weekly-report@fake.local>",
+    subject: "Re: Order confirmation",
+    messageReferences: [
+      "<order-confirmation@fake.local>",
+      "<weekly-report@fake.local>",
+    ],
+  };
+
+  it("keys a reply on its first reference", () => {
+    expect(deriveThreadKey(reply)).toBe("<order-confirmation@fake.local>");
+  });
+
+  it("keys a root on its OWN Message-ID — the §3.1 fix", () => {
+    // Plan-literal (firstReference ?? normalizedSubject) would give the
+    // root "order confirmation" and never group it with its reply.
+    expect(deriveThreadKey(root)).toBe("<order-confirmation@fake.local>");
+  });
+
+  it("groups a root with its replies under one key", () => {
+    expect(deriveThreadKey(root)).toBe(deriveThreadKey(reply));
+  });
+
+  it("falls back to the normalized subject when there is no Message-ID", () => {
+    expect(
+      deriveThreadKey({ subject: "  Re:   Order   confirmation " }),
+    ).toBe("order confirmation");
+  });
+
+  it("returns null when there is nothing to group on", () => {
+    expect(deriveThreadKey({})).toBeNull();
+    expect(deriveThreadKey({ subject: "   " })).toBeNull();
+  });
+});

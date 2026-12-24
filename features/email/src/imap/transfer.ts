@@ -19,6 +19,7 @@ import {
   email_messages,
   email_messages_to_files,
 } from "@bluevoid/email-message/schema";
+import { deriveThreadKey } from "@bluevoid/email-message/threading";
 import { genRandomStringServerOnly } from "../utils";
 import NodeClam from "clamscan";
 import { and, eq } from "drizzle-orm";
@@ -185,6 +186,20 @@ export async function transferEmailToDbByUId(
           headerLines: parsed.headerLines.map((val) => val.line),
           clientUser: auth.user,
           messageId: parsed.messageId,
+          // Step 6.4 S2 (plan §3.1): the threading columns, computed
+          // here so every transferred row is groupable by the S2 read
+          // API (S5's thread view inherits). mailparser yields
+          // References as string[] | string; the column stores the
+          // space-joined chain. seen/uid_validity stay S9 (sync engine).
+          inReplyTo: parsed.inReplyTo ?? null,
+          messageReferences: Array.isArray(parsed.references)
+            ? parsed.references.join(" ") || null
+            : (parsed.references ?? null),
+          threadKey: deriveThreadKey({
+            messageReferences: parsed.references,
+            messageId: parsed.messageId,
+            subject: parsed.subject,
+          }),
           // attachments: { create: resolvedFiles },
         })
         .returning()

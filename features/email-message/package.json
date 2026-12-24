@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema.ts"
+    "./schema": "./src/schema.ts",
+    "./threading": "./src/threading.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

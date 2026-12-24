@@ -42,7 +42,12 @@ interface FakeMessage {
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
-function buildEml(subject: string, from: string, to: string): Buffer {
+function buildEml(
+  subject: string,
+  from: string,
+  to: string,
+  extraHeaders: string[] = [],
+): Buffer {
   return Buffer.from(
     [
       `From: ${from}`,
@@ -50,6 +55,7 @@ function buildEml(subject: string, from: string, to: string): Buffer {
       `Subject: ${subject}`,
       "Date: Sun, 20 Dec 2026 09:00:00 +0000",
       `Message-ID: <${subject.replace(/\W+/g, "-").toLowerCase()}@fake.local>`,
+      ...extraHeaders,
       "MIME-Version: 1.0",
       'Content-Type: multipart/mixed; boundary="fakebound"',
       "",
@@ -100,10 +106,18 @@ const MESSAGES: FakeMessage[] = [
     toHost: "bluevoid.local",
     date: "Sat, 19 Dec 2026 14:30:00 +0000",
     messageId: "<weekly-report@fake.local>",
+    // S2 fixture: a REPLY to uid 1 (real In-Reply-To/References chain),
+    // so the gated transfer test can prove the thread columns and the
+    // root/reply thread-key agreement. The subject intentionally stays
+    // un-prefixed — the other (offline) tests assert these subjects.
     raw: buildEml(
       "Weekly report",
       "Anna Nowak <anna@example.com>",
       "BlueVoid Admin <admin@bluevoid.local>",
+      [
+        "In-Reply-To: <order-confirmation@fake.local>",
+        "References: <order-confirmation@fake.local>",
+      ],
     ),
   },
   {
@@ -482,63 +496,75 @@ describe.skipIf(!hasDatabase)(
       await fake.close();
     });
 
+    // Shared hygiene for BOTH gated tests: removes the fixture's
+    // message rows (join rows first — the FKs are NO ACTION), their
+    // files rows and the files from disk, plus the cached .eml files
+    // (the fixture for uid 2 changed in S2, so stale caches would leak
+    // between runs).
+    async function cleanupFixture() {
+      const { getDb } = await import("@bluevoid/db");
+      const {
+        email_messages,
+        email_messages_to_files,
+      } = await import("@bluevoid/email-message/schema");
+      const { files } = await import("@bluevoid/file/schema");
+      const { and, eq, inArray } = await import("drizzle-orm");
+      const { resolveEmailCacheFileName } = await import("./utils");
+
+      const db = getDb();
+      const rows = await db
+        .select({ id: email_messages.id })
+        .from(email_messages)
+        .where(
+          and(
+            eq(email_messages.clientUser, FAKE_USER),
+            inArray(email_messages.messageUid, [1, 2]),
+            eq(email_messages.mailbox, "INBOX"),
+          ),
+        );
+      for (const row of rows) {
+        const links = await db
+          .select({
+            fileId: email_messages_to_files.fileId,
+            filepath: files.filepath,
+          })
+          .from(email_messages_to_files)
+          .innerJoin(files, eq(files.id, email_messages_to_files.fileId))
+          .where(eq(email_messages_to_files.emailMessageId, row.id));
+        // Join rows first — files are FK-referenced by them.
+        await db
+          .delete(email_messages_to_files)
+          .where(eq(email_messages_to_files.emailMessageId, row.id));
+        for (const link of links) {
+          await db.delete(files).where(eq(files.id, link.fileId));
+          // Also remove the file from disk so repeated runs do not
+          // accumulate orphans in ./uploads (the legacy transfer
+          // never deletes; this is test-only hygiene).
+          await rm(link.filepath, { force: true });
+        }
+      }
+      await db
+        .delete(email_messages)
+        .where(
+          and(
+            eq(email_messages.clientUser, FAKE_USER),
+            inArray(email_messages.messageUid, [1, 2]),
+            eq(email_messages.mailbox, "INBOX"),
+          ),
+        );
+      for (const uid of ["1", "2"]) {
+        const { outputFilePath } = resolveEmailCacheFileName(
+          { user: FAKE_USER, pass: FAKE_PASS },
+          uid,
+        );
+        await rm(outputFilePath, { force: true });
+      }
+    }
+
     it(
       "transfers a message (and its attachment) into the database, idempotently",
       async () => {
-        const { getDb } = await import("@bluevoid/db");
-        const {
-          email_messages,
-          email_messages_to_files,
-        } = await import("@bluevoid/email-message/schema");
-        const { files } = await import("@bluevoid/file/schema");
-        const { and, eq } = await import("drizzle-orm");
-
-        const db = getDb();
-        const cleanup = async () => {
-          const rows = await db
-            .select({ id: email_messages.id })
-            .from(email_messages)
-            .where(
-              and(
-                eq(email_messages.clientUser, FAKE_USER),
-                eq(email_messages.messageUid, 1),
-                eq(email_messages.mailbox, "INBOX"),
-              ),
-            );
-          for (const row of rows) {
-            const links = await db
-              .select({
-                fileId: email_messages_to_files.fileId,
-                filepath: files.filepath,
-              })
-              .from(email_messages_to_files)
-              .innerJoin(files, eq(files.id, email_messages_to_files.fileId))
-              .where(
-                eq(email_messages_to_files.emailMessageId, row.id),
-              );
-            // Join rows first — files are FK-referenced by them.
-            await db
-              .delete(email_messages_to_files)
-              .where(eq(email_messages_to_files.emailMessageId, row.id));
-            for (const link of links) {
-              await db.delete(files).where(eq(files.id, link.fileId));
-              // Also remove the file from disk so repeated runs do not
-              // accumulate orphans in ./uploads (the legacy transfer
-              // never deletes; this is test-only hygiene).
-              await rm(link.filepath, { force: true });
-            }
-          }
-          await db
-            .delete(email_messages)
-            .where(
-              and(
-                eq(email_messages.clientUser, FAKE_USER),
-                eq(email_messages.messageUid, 1),
-                eq(email_messages.mailbox, "INBOX"),
-              ),
-            );
-        };
-        await cleanup();
+        await cleanupFixture();
 
         const transferred = await transferEmailToDbByUId(
           client(),
@@ -555,6 +581,13 @@ describe.skipIf(!hasDatabase)(
           const [attachment] = transferred.attachments;
           expect(attachment?.originalFilename).toBe("pixel.png");
           expect(attachment?.filepath).toContain("uploads/");
+          // S2: the thread columns are filled at transfer — uid 1 is a
+          // root (no In-Reply-To/References), so its thread key is its
+          // OWN Message-ID (the §3.1 literal rule would key it on the
+          // subject and never group it with uid 2, its reply).
+          expect(transferred.threadKey).toBe("<order-confirmation@fake.local>");
+          expect(transferred.inReplyTo).toBeNull();
+          expect(transferred.messageReferences).toBeNull();
 
           // Second call: the legacy idempotency path returns the stored
           // row (attachments mapped back to file rows) instead of
@@ -569,7 +602,29 @@ describe.skipIf(!hasDatabase)(
           const [againAttachment] = again.attachments;
           expect(againAttachment?.id).toBe(attachment?.id);
         } finally {
-          await cleanup();
+          await cleanupFixture();
+        }
+      },
+      60000,
+    );
+
+    it(
+      "transfers a reply with its thread columns agreeing with the root's thread key",
+      async () => {
+        await cleanupFixture();
+
+        const reply = await transferEmailToDbByUId(client(), "2", "INBOX");
+        try {
+          expect(reply.subject).toBe("Weekly report");
+          expect(reply.messageUid).toBe(2);
+          expect(reply.inReplyTo).toBe("<order-confirmation@fake.local>");
+          expect(reply.messageReferences).toBe(
+            "<order-confirmation@fake.local>",
+          );
+          // The root/reply agreement the S2 read API groups on.
+          expect(reply.threadKey).toBe("<order-confirmation@fake.local>");
+        } finally {
+          await cleanupFixture();
         }
       },
       60000,
