@@ -3,7 +3,7 @@
 // instance flows toolbar → store → canvas end-to-end in jsdom (a real
 // draw gesture through the REAL tools); and two mounted pages are
 // independent instances (§3.4 rule 1 — the per-instance factory).
-import { act, cleanup, render } from "@testing-library/react"
+import { act, cleanup, fireEvent, render } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { SvgEditorPage } from "./SvgEditorPage"
@@ -103,5 +103,80 @@ describe("SvgEditorPage: shell", () => {
 
     expect(svgA.querySelectorAll("[data-editor-shapes] > *")).toHaveLength(1)
     expect(svgB.querySelectorAll("[data-editor-shapes] > *")).toHaveLength(0)
+  })
+
+  // The §7-S8 proof: select → restyle → the canvas reflects — hex, opacity
+  // (§2.1.6) and numeric geometry (§2.1.7) all commit through the command
+  // bus and reach the REAL renderer; toolbar Undo restores geometry.
+  it("select → restyle → canvas reflects: hex, opacity and geometry via the panel", () => {
+    const { container } = render(<SvgEditorPage />)
+    const svgEl = container.querySelector(CANVAS_SELECTOR) as SVGSVGElement
+    stubIdentityCtm(svgEl)
+
+    // Draw (100,100)→(200,150) with the real rect tool.
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Rectangle"]')
+        ?.click()
+    })
+    firePointer(svgEl, "pointerdown", { clientX: 100, clientY: 100 })
+    firePointer(svgEl, "pointermove", { clientX: 200, clientY: 150 })
+    firePointer(svgEl, "pointerup", { clientX: 200, clientY: 150 })
+
+    const rect = svgEl.querySelector(
+      "[data-editor-shapes] [data-id]"
+    ) as Element | null
+    expect(rect).not.toBeNull()
+    expect(rect?.getAttribute("fill")).toBe("#000000")
+
+    // Select tool + a click on the shape selects it (the real select tool's
+    // hit-test through the stubbed identity CTM).
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Select"]')
+        ?.click()
+    })
+    firePointer(svgEl, "pointerdown", { clientX: 150, clientY: 125 })
+    firePointer(svgEl, "pointerup", { clientX: 150, clientY: 125 })
+
+    // The panel reflects the selected shape (§2.1.3) — hex edit reaches the
+    // renderer.
+    const hex = container.querySelector<HTMLInputElement>(
+      "#svg-editor-fill-hex"
+    )
+    expect(hex?.value).toBe("#000000")
+    act(() => {
+      if (hex === null) throw new Error("hex input not rendered")
+      fireEvent.change(hex, { target: { value: "#ff0000" } })
+      fireEvent.keyDown(hex, { key: "Enter" })
+    })
+    expect(rect?.getAttribute("fill")).toBe("#ff0000")
+
+    // Opacity (§2.1.6) — fill-opacity lands on the shape.
+    const opacity = container.querySelector<HTMLInputElement>(
+      "#svg-editor-fill-opacity"
+    )
+    act(() => {
+      if (opacity === null) throw new Error("opacity input not rendered")
+      fireEvent.change(opacity, { target: { value: "50" } })
+      fireEvent.keyDown(opacity, { key: "Enter" })
+    })
+    expect(rect?.getAttribute("fill-opacity")).toBe("0.5")
+
+    // Numeric geometry (§2.1.7) — type a width → the shape resizes →
+    // toolbar Undo restores it.
+    const width = container.querySelector<HTMLInputElement>("#svg-editor-geo-w")
+    act(() => {
+      if (width === null) throw new Error("geo width input not rendered")
+      fireEvent.change(width, { target: { value: "120" } })
+      fireEvent.keyDown(width, { key: "Enter" })
+    })
+    expect(rect?.getAttribute("width")).toBe("120")
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Undo"]')
+        ?.click()
+    })
+    expect(rect?.getAttribute("width")).toBe("100")
   })
 })

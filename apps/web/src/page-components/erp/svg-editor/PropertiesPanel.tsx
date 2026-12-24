@@ -22,8 +22,8 @@
 // list in the commit body):
 //   - the kit's InputColor composite is NOT used — it imports @bluevoid/i18n
 //     (operator decision §10 entry 17 bans i18n in the editor); the popover
-//     composes the kit's existing ColorArea + HueSlider (+ AlphaSlider,
-//     §2.1.6) directly, which are the plan's named components.
+//     composes the kit's existing ColorArea + HueSlider + AlphaSlider
+//     (§2.1.6) directly, which are the plan's named components.
 //   - kit HSVA convention: h/s/v/a are 0–1 RATIOS (EditableColor/InputColor
 //     pattern — the kit thumbs position at `h * 360` / `s * 200`).
 //   - `null` ("none") and unparseable colors start the picker from black;
@@ -45,16 +45,19 @@
 //
 // i18n: REMOVED by operator decision — hard-coded English strings, grouped
 // as constants at the top of the file (§5.3 convention).
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import tinycolor2, { type ColorFormats } from "tinycolor2"
-import type {
-  EditorState,
-  EditorStoreFacade,
-  Shape,
-  Style,
+import {
+  shapeWorldBox,
+  type EditorState,
+  type EditorStoreFacade,
+  type Shape,
+  type ShapeGeometryPatch,
+  type Style,
 } from "@bluevoid/svg-editor"
 
 import Button from "@/components/ui/Button"
+import AlphaSlider from "@/components/ui/ColorPicker/AlphaSlider"
 import ColorArea from "@/components/ui/ColorPicker/ColorArea"
 import HueSlider from "@/components/ui/ColorPicker/HueSlider"
 import { Input } from "@/components/ui/Input"
@@ -83,6 +86,15 @@ const STROKE_COLOR_ARIA = "Stroke color"
 const FILL_NONE_ARIA = "Set fill to none"
 const STROKE_NONE_ARIA = "Set stroke to none"
 
+/** §2.1.6 — the opacity rows (hard-coded English per the adjudication). */
+const FILL_OPACITY_LABEL = "Fill opacity"
+const STROKE_OPACITY_LABEL = "Stroke opacity"
+
+/** §2.1.7 — the numeric-geometry group labels + bbox readout. */
+const POSITION_LABEL = "Position"
+const SIZE_LABEL = "Size"
+const BOUNDING_BOX_LABEL = "Bounding box"
+
 /** §2.1.3: the multi-selection readout (only ever rendered with count > 1,
  *  so the plural is always correct — recorded). */
 function shapesSelectedLabel(count: number): string {
@@ -101,6 +113,19 @@ const STROKE_WIDTH_STEP = 1
 const FILL_HEX_INPUT_ID = "svg-editor-fill-hex"
 const STROKE_HEX_INPUT_ID = "svg-editor-stroke-hex"
 const STROKE_WIDTH_INPUT_ID = "svg-editor-stroke-width"
+const FILL_OPACITY_INPUT_ID = "svg-editor-fill-opacity"
+const STROKE_OPACITY_INPUT_ID = "svg-editor-stroke-opacity"
+
+// ---------------------------------------------------------------------------
+// §2.1.7 geometry-field constants
+// ---------------------------------------------------------------------------
+
+/** Coordinates clamp to ±100 000 (generous; the canvas-size 16–8192 bounds
+ *  are about the canvas, not shape coordinates — recorded). */
+const GEOMETRY_COORD_LIMIT = 100000
+/** Sizes clamp to ≥ 0 (negative width/height is legal SVG but meaningless
+ *  as user intent — recorded; no upper bound on sizes). */
+const GEOMETRY_SIZE_MIN = 0
 
 // ---------------------------------------------------------------------------
 // Bridge selectors (module-level PURE; snapshot references — S5 contract)
@@ -113,6 +138,10 @@ const selectShapes = (s: EditorState): readonly Shape[] => s.document.shapes
 // Pure helpers
 // ---------------------------------------------------------------------------
 
+function clamp01(value: number): number {
+  return Math.min(Math.max(value, 0), 1)
+}
+
 /** 3-decimal display formatting — the pipeline's only normalization (§4.1);
  *  String(-0) === "0" (Math.round kills the negative zero). */
 function fmtNum(value: number): string {
@@ -120,19 +149,21 @@ function fmtNum(value: number): string {
 }
 
 /**
- * Style color → the kit's HSVA convention (0–1 ratios). `null` (SVG none)
- * and unparseable colors (e.g. an imported "currentColor") start the picker
- * from black — picking a color replaces them; alpha is NOT part of this
- * state (it rides the separate opacity field, §2.1.6 — never baked into the
- * hex).
+ * Style color + opacity → the kit's HSVA convention (0–1 ratios). `null`
+ * (SVG none) and unparseable colors (e.g. an imported "currentColor") start
+ * the picker from black — picking a color replaces them; alpha rides the
+ * SEPARATE opacity field (§2.1.6 — never baked into the hex).
  */
-function toPickerHsva(color: string | null): ColorFormats.HSVA {
+function toPickerHsva(
+  color: string | null,
+  opacity: number
+): ColorFormats.HSVA {
   const parsed = color === null ? null : tinycolor2(color)
   if (parsed === null || !parsed.isValid()) {
-    return { h: 0, s: 1, v: 0, a: 1 }
+    return { h: 0, s: 1, v: 0, a: clamp01(opacity) }
   }
   const hsv = parsed.toHsv()
-  return { h: hsv.h / 360, s: hsv.s, v: hsv.v, a: 1 }
+  return { h: hsv.h / 360, s: hsv.s, v: hsv.v, a: clamp01(opacity) }
 }
 
 // ---------------------------------------------------------------------------
@@ -142,17 +173,22 @@ function toPickerHsva(color: string | null): ColorFormats.HSVA {
 interface ColorFieldProps {
   /** "Fill" | "Stroke" — the row label. */
   label: string
-  /** Which Style field this row edits. */
+  /** Which Style field this row edits (fill vs stroke color AND opacity). */
   colorKey: "fill" | "stroke"
-  /** The committed value (null = SVG none). */
+  /** The committed color (null = SVG none). */
   color: string | null
-  /** Discrete commit (hex Enter/blur, None) — one undo entry. */
+  /** §2.1.6 — the committed opacity (0–1), a SEPARATE Style field (never
+   *  baked into the hex). */
+  opacity: number
+  /** Discrete commit (hex Enter/blur, None, opacity Enter/blur) — one undo
+   *  entry. */
   onCommit: (patch: Partial<Style>) => void
   /** Live picker drag — transient coalescing (one undo entry per scrub). */
   onLive: (patch: Partial<Style>) => void
   /** Closes the panel's transient gesture window (scrub end / popover close). */
   onGestureEnd: () => void
   hexInputId: string
+  opacityInputId: string
   triggerAriaLabel: string
   noneAriaLabel: string
 }
@@ -161,10 +197,12 @@ function ColorField({
   label,
   colorKey,
   color,
+  opacity,
   onCommit,
   onLive,
   onGestureEnd,
   hexInputId,
+  opacityInputId,
   triggerAriaLabel,
   noneAriaLabel,
 }: ColorFieldProps) {
@@ -172,9 +210,17 @@ function ColorField({
   // a string = mid-typing — commit only on Enter/blur (§2.1.7 discipline;
   // per-keystroke would spam the undo stack).
   const [hexDraft, setHexDraft] = useState<string | null>(null)
+  // Opacity-% draft — same Enter/blur discipline as the hex (the plan's
+  // "numeric input commits like §2.1.7", §2.1.6).
+  const [opacityDraft, setOpacityDraft] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
 
-  const hsva = toPickerHsva(color)
+  /** The patch key for this row's opacity (§2.1.6 — fillOpacity vs
+   *  strokeOpacity; derived from colorKey, not a second prop). */
+  const isFill = colorKey === "fill"
+
+  const hsva = toPickerHsva(color, opacity)
+  const pct = Math.round(opacity * 100)
 
   const commitHex = (): void => {
     if (hexDraft === null) return // not editing — blur without a change
@@ -187,15 +233,43 @@ function ColorField({
       return
     }
     const hex = parsed.toHexString()
-    onCommit(colorKey === "fill" ? { fill: hex } : { stroke: hex })
+    onCommit(isFill ? { fill: hex } : { stroke: hex })
     setHexDraft(null)
   }
 
-  /** One picker drag step → transient set-style (live preview; the bus's
-   *  coalescing window keeps it ONE undo entry per scrub, §2.1.3). */
+  /** §2.1.6 numeric row: clamp 0–100, INTEGER percent (step 5 recorded),
+   *  stored back as a 0–1 ratio; Enter/blur commit, Escape/invalid revert. */
+  const commitOpacity = (): void => {
+    if (opacityDraft === null) return
+    const trimmed = opacityDraft.trim()
+    const parsed = trimmed === "" ? Number.NaN : Number(trimmed)
+    if (!Number.isFinite(parsed)) {
+      setOpacityDraft(null) // invalid/empty → revert silently
+      return
+    }
+    const clampedPct = Math.round(clampNum(parsed, 0, 100))
+    onCommit(
+      isFill
+        ? { fillOpacity: clampedPct / 100 }
+        : { strokeOpacity: clampedPct / 100 }
+    )
+    setOpacityDraft(null)
+  }
+
+  /** One ColorArea/HueSlider drag step → transient set-style (live preview;
+   *  the bus's coalescing window keeps it ONE undo entry per scrub, §2.1.3).
+   *  HEX ONLY — the picker state's alpha channel is the committed opacity
+   *  carried through untouched, so a color scrub can never touch it. */
   const pickFromPicker = (next: ColorFormats.HSVA): void => {
     const hex = tinycolor2.fromRatio(next).toHexString()
-    onLive(colorKey === "fill" ? { fill: hex } : { stroke: hex })
+    onLive(isFill ? { fill: hex } : { stroke: hex })
+  }
+
+  /** One AlphaSlider drag step → transient opacity patch (§2.1.6: the kit
+   *  part's x IS the alpha ratio; hex untouched — alpha never baked). */
+  const pickAlpha = (next: ColorFormats.HSVA): void => {
+    const a = clamp01(next.a)
+    onLive(isFill ? { fillOpacity: a } : { strokeOpacity: a })
   }
 
   // Scrub end (mantine useMove flips `active`): close the transient window.
@@ -243,6 +317,11 @@ function ColorField({
                 onChange={pickFromPicker}
                 onActive={handlePartActive}
               />
+              <AlphaSlider
+                value={hsva}
+                onChange={pickAlpha}
+                onActive={handlePartActive}
+              />
             </div>
           </PopoverContent>
         </Popover>
@@ -268,12 +347,39 @@ function ColorField({
           size="sm"
           className="h-9 shrink-0"
           aria-label={noneAriaLabel}
-          onClick={() =>
-            onCommit(colorKey === "fill" ? { fill: null } : { stroke: null })
-          }
+          onClick={() => onCommit(isFill ? { fill: null } : { stroke: null })}
         >
           {NONE_LABEL}
         </Button>
+      </div>
+      {/* §2.1.6 — the opacity row under each color row: integer percent,
+          step 5, aria-label carrying the CURRENT value (the adjudicated
+          string requirement). */}
+      <div className="flex items-center gap-1.5">
+        <Label
+          htmlFor={opacityInputId}
+          label={isFill ? FILL_OPACITY_LABEL : STROKE_OPACITY_LABEL}
+        />
+        <Input
+          id={opacityInputId}
+          type="number"
+          min={0}
+          max={100}
+          step={5}
+          className="h-9 w-20"
+          aria-label={`${isFill ? FILL_OPACITY_LABEL : STROKE_OPACITY_LABEL} ${pct}%`}
+          value={opacityDraft ?? String(pct)}
+          onChange={(e) => setOpacityDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              commitOpacity()
+            } else if (e.key === "Escape") {
+              setOpacityDraft(null)
+            }
+          }}
+          onBlur={commitOpacity}
+        />
+        <span className="text-sm text-muted-foreground">%</span>
       </div>
     </div>
   )
@@ -386,6 +492,251 @@ function clampNum(value: number, min: number, max: number): number {
 }
 
 // ---------------------------------------------------------------------------
+// GeometryFields — per-kind numeric inputs (§2.1.7) + the bbox readout
+// ---------------------------------------------------------------------------
+
+/** One numeric geometry input. The draft discipline is identical to the
+ *  hex row (§2.1.7 adjudicated): commit on Enter/blur, NEVER per keystroke
+ *  (per-keystroke would spam the undo stack with half-typed geometry);
+ *  Escape reverts; invalid/empty reverts silently on blur. Clamping happens
+ *  HERE (min/max props — coordinates ±100 000, sizes ≥ 0, recorded); the
+ *  parent maps the clamped value onto the model (ellipse diameters ÷2 at
+ *  the panel boundary, §2.1.7). */
+interface GeometryFieldInputProps {
+  id: string
+  label: string
+  /** Current DISPLAYED value — ellipse W/H show DIAMETERS (§2.1.7). */
+  value: number
+  min: number
+  /** Omitted for sizes — no upper bound is recorded (§2.1.7). */
+  max?: number
+  onCommit: (value: number) => void
+}
+
+function GeometryFieldInput({
+  id,
+  label,
+  value,
+  min,
+  max,
+  onCommit,
+}: GeometryFieldInputProps) {
+  const [draft, setDraft] = useState<string | null>(null)
+
+  const commitDraft = (): void => {
+    if (draft === null) return
+    const trimmed = draft.trim()
+    const parsed = trimmed === "" ? Number.NaN : Number(trimmed)
+    if (!Number.isFinite(parsed)) {
+      setDraft(null) // invalid/empty → revert silently (§2.1.7)
+      return
+    }
+    const clamped = Math.min(
+      Math.max(parsed, min),
+      max ?? Number.POSITIVE_INFINITY
+    )
+    onCommit(clamped)
+    setDraft(null) // the bridge re-renders the committed truth
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id} label={label} />
+      <Input
+        id={id}
+        type="number"
+        className="h-9"
+        min={min}
+        max={max}
+        value={draft ?? fmtNum(value)}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            commitDraft()
+          } else if (e.key === "Escape") {
+            setDraft(null)
+          }
+        }}
+        onBlur={commitDraft}
+      />
+    </div>
+  )
+}
+
+/** §2.1.7 group label ("Position" / "Size") + a 2-column field grid. */
+function GeometryGroup({
+  label,
+  children,
+}: {
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <div className="grid grid-cols-2 gap-2">{children}</div>
+    </div>
+  )
+}
+
+interface GeometryFieldsProps {
+  /** The single selected shape (§2.1.7 — fields hidden when >1). */
+  shape: Shape
+  /** The editor instance — dispatches `update-shape-geometry` itself (the
+   *  endGesture belt mirrors commitStyle: a stale transient window can
+   *  never swallow a discrete commit). */
+  facade: EditorStoreFacade
+}
+
+function GeometryFields({ shape, facade }: GeometryFieldsProps) {
+  const commitGeometry = (patch: ShapeGeometryPatch): void => {
+    facade.commands.endGesture()
+    facade.commands.dispatch({
+      type: "update-shape-geometry",
+      id: shape.id,
+      geometry: patch,
+    })
+  }
+
+  const coordProps = {
+    min: -GEOMETRY_COORD_LIMIT,
+    max: GEOMETRY_COORD_LIMIT,
+  }
+
+  switch (shape.kind) {
+    case "rect":
+      return (
+        <div className="flex flex-col gap-3">
+          <GeometryGroup label={POSITION_LABEL}>
+            <GeometryFieldInput
+              id="svg-editor-geo-x"
+              label="X"
+              value={shape.x}
+              {...coordProps}
+              onCommit={(x) => commitGeometry({ x })}
+            />
+            <GeometryFieldInput
+              id="svg-editor-geo-y"
+              label="Y"
+              value={shape.y}
+              {...coordProps}
+              onCommit={(y) => commitGeometry({ y })}
+            />
+          </GeometryGroup>
+          <GeometryGroup label={SIZE_LABEL}>
+            <GeometryFieldInput
+              id="svg-editor-geo-w"
+              label="W"
+              value={shape.width}
+              min={GEOMETRY_SIZE_MIN}
+              onCommit={(width) => commitGeometry({ width })}
+            />
+            <GeometryFieldInput
+              id="svg-editor-geo-h"
+              label="H"
+              value={shape.height}
+              min={GEOMETRY_SIZE_MIN}
+              onCommit={(height) => commitGeometry({ height })}
+            />
+          </GeometryGroup>
+        </div>
+      )
+    case "ellipse":
+      // X/Y = center (cx/cy); W/H display DIAMETERS and map to rx/ry at
+      // this boundary (§2.1.7 — recorded).
+      return (
+        <div className="flex flex-col gap-3">
+          <GeometryGroup label={POSITION_LABEL}>
+            <GeometryFieldInput
+              id="svg-editor-geo-x"
+              label="X"
+              value={shape.cx}
+              {...coordProps}
+              onCommit={(cx) => commitGeometry({ cx })}
+            />
+            <GeometryFieldInput
+              id="svg-editor-geo-y"
+              label="Y"
+              value={shape.cy}
+              {...coordProps}
+              onCommit={(cy) => commitGeometry({ cy })}
+            />
+          </GeometryGroup>
+          <GeometryGroup label={SIZE_LABEL}>
+            <GeometryFieldInput
+              id="svg-editor-geo-w"
+              label="W"
+              value={shape.rx * 2}
+              min={GEOMETRY_SIZE_MIN}
+              onCommit={(diameter) => commitGeometry({ rx: diameter / 2 })}
+            />
+            <GeometryFieldInput
+              id="svg-editor-geo-h"
+              label="H"
+              value={shape.ry * 2}
+              min={GEOMETRY_SIZE_MIN}
+              onCommit={(diameter) => commitGeometry({ ry: diameter / 2 })}
+            />
+          </GeometryGroup>
+        </div>
+      )
+    case "line":
+      // A single 2×2 grid with NO group headings — the plan's "Position"/
+      // "Size" labels frame rect/ellipse boxes; a line's four endpoints
+      // are neither (recorded judgment).
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <GeometryFieldInput
+            id="svg-editor-geo-x1"
+            label="X1"
+            value={shape.x1}
+            {...coordProps}
+            onCommit={(x1) => commitGeometry({ x1 })}
+          />
+          <GeometryFieldInput
+            id="svg-editor-geo-y1"
+            label="Y1"
+            value={shape.y1}
+            {...coordProps}
+            onCommit={(y1) => commitGeometry({ y1 })}
+          />
+          <GeometryFieldInput
+            id="svg-editor-geo-x2"
+            label="X2"
+            value={shape.x2}
+            {...coordProps}
+            onCommit={(x2) => commitGeometry({ x2 })}
+          />
+          <GeometryFieldInput
+            id="svg-editor-geo-y2"
+            label="Y2"
+            value={shape.y2}
+            {...coordProps}
+            onCommit={(y2) => commitGeometry({ y2 })}
+          />
+        </div>
+      )
+    default: {
+      // path/polyline/polygon: bbox READOUT only — no meaningful per-kind
+      // inputs exist until the deferred vertex editor (§2.1.7/#2.1.8,
+      // recorded). shapeWorldBox handles all kinds via the local-box seam.
+      const box = shapeWorldBox(shape)
+      return (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-muted-foreground">
+            {BOUNDING_BOX_LABEL}
+          </span>
+          <p className="font-mono text-xs text-stone-950 dark:text-stone-200">
+            X {fmtNum(box.x)} · Y {fmtNum(box.y)} · W {fmtNum(box.width)} · H{" "}
+            {fmtNum(box.height)}
+          </p>
+        </div>
+      )
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // The panel
 // ---------------------------------------------------------------------------
 
@@ -453,10 +804,12 @@ export function PropertiesPanel({ facade }: PropertiesPanelProps) {
             label={FILL_LABEL}
             colorKey="fill"
             color={first.style.fill}
+            opacity={first.style.fillOpacity}
             onCommit={commitStyle}
             onLive={liveStyle}
             onGestureEnd={endGesture}
             hexInputId={FILL_HEX_INPUT_ID}
+            opacityInputId={FILL_OPACITY_INPUT_ID}
             triggerAriaLabel={FILL_COLOR_ARIA}
             noneAriaLabel={FILL_NONE_ARIA}
           />
@@ -464,10 +817,12 @@ export function PropertiesPanel({ facade }: PropertiesPanelProps) {
             label={STROKE_LABEL}
             colorKey="stroke"
             color={first.style.stroke}
+            opacity={first.style.strokeOpacity}
             onCommit={commitStyle}
             onLive={liveStyle}
             onGestureEnd={endGesture}
             hexInputId={STROKE_HEX_INPUT_ID}
+            opacityInputId={STROKE_OPACITY_INPUT_ID}
             triggerAriaLabel={STROKE_COLOR_ARIA}
             noneAriaLabel={STROKE_NONE_ARIA}
           />
@@ -477,6 +832,12 @@ export function PropertiesPanel({ facade }: PropertiesPanelProps) {
             onLive={liveStyle}
             onGestureEnd={endGesture}
           />
+          {/* §2.1.7 — numeric geometry fields: EXACTLY one selected shape
+              (hidden for multi-selection — the readout above carries the
+              count instead, recorded). */}
+          {selected.length === 1 && (
+            <GeometryFields shape={first} facade={facade} />
+          )}
         </>
       )}
     </section>
