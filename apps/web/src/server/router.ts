@@ -3,7 +3,7 @@ import { addressRouter } from "@bluevoid/address"
 import { adminRouter } from "@bluevoid/admin"
 import { chatRouter } from "@bluevoid/chat"
 import { customerRouter } from "@bluevoid/customer"
-import { emailRouter } from "@bluevoid/email"
+import { emailRouter, registerEmailMessageImapServerOps } from "@bluevoid/email"
 import { emailMessageRouter } from "@bluevoid/email-message"
 import { expenseRouter } from "@bluevoid/expense"
 import { fileRouter } from "@bluevoid/file"
@@ -76,5 +76,15 @@ export const appRouter = router({
   spreadsheet: spreadsheetRouter,
   user: userRouter,
 })
+
+// Step 6.4 stage S3 (docs/step6-email-modernization-plan.md §9 row S3):
+// mount the best-effort IMAP STORE/MOVE implementation behind the
+// email-message flag mutations (setSeen/setStarred/bulkAction). The
+// dependency runs email → email-message, so the message feature exposes
+// the seam (@bluevoid/email-message/serverOps) and the email feature
+// registers its ImapFlow implementation here — the aggregation point is
+// where feature wiring lives. Failures are logged server-side and never
+// fail the mutation (the DB is the source of truth, plan §3.2).
+registerEmailMessageImapServerOps()
 
 export type AppRouter = typeof appRouter
