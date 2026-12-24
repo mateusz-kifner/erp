@@ -38,6 +38,7 @@ import {
   rotateDeg,
   rotationAround,
   scale,
+  scaleAround,
   selectionWorldBox,
   shapeLocalBox,
   shapeWorldBox,
@@ -872,5 +873,28 @@ describe("zoomAtPoint", () => {
     expect(next.showGrid).toBe(view.showGrid);
     expect(next.snapEnabled).toBe(view.snapEnabled);
     expect(next.gridSize).toBe(view.gridSize);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// scaleAround — S3 additive seam (handle scale-anchor math, §3.5/§2.1.3)
+// ---------------------------------------------------------------------------
+
+describe("scaleAround (S3 — the select tool's handle scale anchor)", () => {
+  it("fixes its center and scales both axes", () => {
+    const m = scaleAround(10, 10, 2, 3);
+    expectPoint(applyToPoint(m, 10, 10), 10, 10); // center fixed
+    expectPoint(applyToPoint(m, 20, 10), 30, 10); // x: 10 + (20−10)·2
+    expectPoint(applyToPoint(m, 10, 20), 10, 40); // y: 10 + (20−10)·3
+    expectPoint(applyToPoint(m, 0, 0), -10, -20); // corner sweeps out
+  });
+
+  it("negative factors flip about the center; 1,1 is the identity", () => {
+    const flip = scaleAround(0, 0, -1, 1);
+    expectPoint(applyToPoint(flip, 5, 0), -5, 0);
+    expectPoint(applyToPoint(flip, 0, 5), 0, 5);
+    const identity = scaleAround(7, 3, 1, 1);
+    expectPoint(applyToPoint(identity, 2, 9), 2, 9);
+    expectPoint(applyToPoint(identity, 0, 0), 0, 0);
   });
 });

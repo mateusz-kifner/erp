@@ -149,6 +149,22 @@ export function rotationAround(
   return mul(translate(cx, cy), mul(rotateDeg(deg), translate(-cx, -cy)));
 }
 
+/**
+ * Scale by (sx, sy) around an arbitrary center — T(c)·S·T(−c).
+ * S3 additive seam (recorded): the select tool's handle scaling anchors on
+ * the corner/edge opposite the dragged handle of the selection's union box
+ * (§3.5/§2.1.3); composition math lives in this module per §3.3, and this
+ * mirrors `rotationAround`.
+ */
+export function scaleAround(
+  cx: number,
+  cy: number,
+  sx: number,
+  sy: number,
+): Matrix6 {
+  return mul(translate(cx, cy), mul(scale(sx, sy), translate(-cx, -cy)));
+}
+
 /** Skew along x (SVG `skewX(a)`, degrees): matrix(1 0 tan(a) 1 0 0). */
 export function skewXDeg(deg: number): Matrix6 {
   return [1, 0, Math.tan((deg * Math.PI) / 180), 1, 0, 0];
