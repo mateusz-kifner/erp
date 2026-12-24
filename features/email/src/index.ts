@@ -15,3 +15,10 @@ export * from "./serializer";
 export { emailRouter } from "./router";
 export { default as emailCredentialService } from "./service";
 export { default as IMAPService } from "./imap";
+// Step 6.4 S3: the best-effort IMAP STORE/MOVE implementation the
+// email-message flag mutations invoke through the serverOps seam
+// (registered once from the root router aggregation).
+export {
+  registerEmailMessageImapServerOps,
+  createEmailMessageServerOps,
+} from "./server-ops";
