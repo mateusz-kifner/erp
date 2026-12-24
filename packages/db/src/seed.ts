@@ -495,7 +495,7 @@ export async function seedDatabase(
       "address",
     );
     // Edge case: 255-char street name (varchar budget stress).
-    const addressLong = await insertRow(
+    await insertRow(
       tx,
       addresses,
       {
@@ -632,7 +632,7 @@ export async function seedDatabase(
       },
       "product",
     );
-    const productKubek = await insertRow(
+    await insertRow(
       tx,
       products,
       {
@@ -677,7 +677,7 @@ export async function seedDatabase(
       },
       "product",
     );
-    const productTemplate = await insertRow(
+    await insertRow(
       tx,
       products,
       {
@@ -747,7 +747,7 @@ export async function seedDatabase(
       "file",
     );
     // Edge case: epoch audit timestamps.
-    const fileDesign = await insertRow(
+    await insertRow(
       tx,
       files,
       {
@@ -1055,7 +1055,7 @@ export async function seedDatabase(
       addressId: addressGdynia,
       isArchived: true,
     });
-    const orderPrototyp = await insertOrderRow(tx, {
+    await insertOrderRow(tx, {
       name: "Prototyp — odrzucony",
       status: "rejected",
       notes: "<p>Prototyp folii odrzucony przez klienta — zły odcień.</p>",
@@ -1074,7 +1074,7 @@ export async function seedDatabase(
       isArchived: true,
     });
     // The null-completion-date state (the calendar skips it).
-    const orderBezTerminu = await insertOrderRow(tx, {
+    await insertOrderRow(tx, {
       name: "Zamówienie bez terminu realizacji",
       status: "planned",
       notes: "<p>Czeka na akceptację materiałową klienta.</p>",
