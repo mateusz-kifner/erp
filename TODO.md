@@ -84,3 +84,4 @@ erp/
 - [ ] 6.4 Email implementation stages per the 6.3 plan (one stage per function batch, sequential; checked off when the whole plan has landed)
 - [ ] 6.5 Shadcn component sweep: review every page (incl. live chat and the modernized email UI) and adopt newer shadcn components where they make sense — the app was built before they existed
 - [ ] 6.6 Comprehensive guided welcome / introduction: explain how the app works, step-by-step guide for every page (do last, after all UI changes, so it describes the final app)
+- [ ] 6.7 Operator-requested verification pass (added 2026-12-24): site-wide health check — verify that all pages render without errors and there are no errors after hydration (every route: sessionless + authenticated, console + uncaught exceptions + failed requests, hydration mismatches = real errors; fix what is safely fixable). Report: `/home/tyfon/ERP_ARTIFACTS/step6-verify-pages-report.md`
