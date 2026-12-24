@@ -7,6 +7,7 @@ import {
   IconCrown,
   IconMail,
   IconMessageCircle2,
+  IconPaint,
   IconSettings,
   IconShirt,
   IconShoppingCart,
@@ -73,6 +74,13 @@ const navigationData: { [key: string]: NavigationData } = {
     href: "/erp/chat",
     entryName: "chat",
     gradient: { from: "#1098AD", to: "#099268", deg: 105 },
+  },
+  svgEditor: {
+    label: "Edytor SVG",
+    Icon: IconPaint,
+    href: "/erp/svg-editor",
+    entryName: "svg-editor",
+    gradient: { from: "#0B7285", to: "#66A80F", deg: 105 },
   },
   "order-archive": {
     label: "Archiwum",
