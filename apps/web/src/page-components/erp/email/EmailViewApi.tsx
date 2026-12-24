@@ -27,7 +27,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/Tooltip"
 import { useTranslation } from "@bluevoid/i18n"
-import type { EmailCredential } from "@bluevoid/email"
+import type { PublicEmailCredential } from "@bluevoid/email"
 import { type RouterNames, trpc } from "@/lib/trpc"
 import { cn } from "@/utils/cn"
 import {
@@ -58,7 +58,7 @@ const columns = ["name"]
 const columnsExpanded = Object.keys(orders).filter((v) => !v.endsWith("ById"))
 
 interface EmailViewApiProps {
-  emailConfig: EmailCredential;
+  emailConfig: PublicEmailCredential;
   id: number | null;
   mailbox: string;
 }

@@ -7,14 +7,14 @@
 // stage's i18n requirement.
 import Pagination from "@/components/ui/Pagination"
 import { useTranslation } from "@bluevoid/i18n"
-import type { EmailCredential } from "@bluevoid/email"
+import type { PublicEmailCredential } from "@bluevoid/email"
 import { trpc } from "@/lib/trpc"
 import { useDebouncedValue } from "@mantine/hooks"
 import { useId, useState } from "react"
 import EmailListItem from "./EmailListItem"
 
 interface EmailListProps {
-  emailConfig: EmailCredential;
+  emailConfig: PublicEmailCredential;
   mailbox?: string;
   onSelect?: (uid: number | null) => void;
 }

@@ -3,7 +3,7 @@
 import Button, { type ButtonProps } from "@/components/ui/Button"
 import { Separator } from "@/components/ui/Separator"
 import { useIsMobile } from "@/hooks/useIsMobile"
-import type { EmailCredential } from "@bluevoid/email"
+import type { PublicEmailCredential } from "@bluevoid/email"
 import { trpc } from "@/lib/trpc"
 import { cn } from "@/utils/cn"
 import {
@@ -50,7 +50,7 @@ function EmailTreeButton(props: EmailTreeButtonProps) {
 }
 
 interface EmailFolderTreeProps {
-  emailConfig: EmailCredential;
+  emailConfig: PublicEmailCredential;
   active?: string;
   onActive?: (active?: string) => void;
   onRefetch?: () => void;

@@ -11,6 +11,7 @@
 // "./validator"-style subpaths below.
 export * from "./schema";
 export * from "./validator";
+export * from "./serializer";
 export { emailRouter } from "./router";
 export { default as emailCredentialService } from "./service";
 export { default as IMAPService } from "./imap";

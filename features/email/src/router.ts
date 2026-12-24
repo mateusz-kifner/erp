@@ -19,6 +19,7 @@ import { users } from "@bluevoid/user/schema";
 import { employeeProcedure, router } from "@bluevoid/trpc";
 
 import IMAPService from "./imap";
+import { toPublicEmailCredential } from "./serializer";
 
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
@@ -71,7 +72,12 @@ export const emailRouter = router({
 
     if (result === undefined || result?.emailCredentials.length === 0)
       return [];
-    return result.emailCredentials.map((v) => v.emailCredentials);
+    // §3.5 security fix (step 6.4 S2): the legacy app returned the raw
+    // rows and leaked the IMAP password to the browser; strip it here
+    // (derived hasPassword replaces it).
+    return result.emailCredentials.map((v) =>
+      toPublicEmailCredential(v.emailCredentials),
+    );
   }),
 
   getFolders: employeeProcedure

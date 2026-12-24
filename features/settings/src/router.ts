@@ -19,7 +19,7 @@ import { getDb } from "@bluevoid/db";
 import { email_credentials_to_users } from "@bluevoid/email/schema";
 import { insertEmailCredentialZodSchema } from "@bluevoid/email/validator";
 import { employeeProcedure, router } from "@bluevoid/trpc";
-import { emailCredentialService } from "@bluevoid/email";
+import { emailCredentialService, toPublicEmailCredential } from "@bluevoid/email";
 
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
@@ -33,7 +33,12 @@ export const settingsRouter = router({
       where: (users, { eq }) => eq(users.id, currentUserId),
       with: { emailCredentials: { with: { emailCredentials: true } } },
     });
-    return result?.emailCredentials.map((v) => v.emailCredentials);
+    // §3.5 security fix (step 6.4 S2): strip the IMAP password before
+    // it reaches the browser (derived hasPassword replaces it), same
+    // serializer as email.getAllConfigs.
+    return result?.emailCredentials.map((v) =>
+      toPublicEmailCredential(v.emailCredentials),
+    );
   }),
 
   createMailCredential: employeeProcedure
