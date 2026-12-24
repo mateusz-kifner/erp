@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./metadata": "./src/metadata.ts",
     "./schema": "./src/schema.ts",
-    "./seed": "./src/seed.ts"
+    "./seed": "./src/seed.ts",
+    "./demo-reseed": "./src/demo-reseed.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
