@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Step 6.8 S4 skip-counting fixture (§4.2 / §2.1.8 proof): everything the
+     parser must SKIP AND COUNT (text, image, use, defs content, clip/mask
+     references, foreignObject, malformed d/points/transform/geometry, and
+     every other unimported element — title, nested svg, mask/clipPath
+     blocks) plus the <a> passthrough that must import. Expected: 2 imported
+     shapes (the first rect + the rect inside <a>), 20 skips —
+     { text:1, image:1, use:1, defs:1, foreignObject:1, title:1, svg:1,
+       path:2, polygon:1, rect:6, polyline:1, g:1, mask:1, clipPath:1 }.
+     A group with a malformed transform skips its WHOLE subtree (counted
+     once — its children do not render and are not counted). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <rect x="0" y="0" width="10" height="10"/>
+  <text x="5" y="5">hello</text>
+  <image href="x.png" width="10" height="10"/>
+  <use href="#s1"/>
+  <defs>
+    <linearGradient id="g1"><stop offset="0"/></linearGradient>
+    <circle r="5"/>
+  </defs>
+  <foreignObject width="10" height="10"/>
+  <title>fixture</title>
+  <svg x="10" y="10" width="50" height="50"><rect width="5" height="5"/></svg>
+  <path d="M 0 0 L"/>
+  <path/>
+  <polygon points="1 2 3"/>
+  <polyline points=""/>
+  <rect width="-5" height="10"/>
+  <rect width="abc" height="10"/>
+  <rect width="10" height="10" transform="rotate()"/>
+  <rect width="10" height="10" clip-path="url(#c)"/>
+  <rect width="10" height="10" mask="url(#m)"/>
+  <rect width="10" height="10" style="clip-path: url(#c)"/>
+  <g transform="bogus("><rect width="5" height="5"/><text>x</text></g>
+  <a href="https://example.com"><rect width="7" height="7"/></a>
+  <mask id="m"><rect width="200" height="200" fill="white"/></mask>
+  <clipPath id="c"><rect width="200" height="200"/></clipPath>
+</svg>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Step 6.8 S4 round-trip fixture (§7-S4 / §2.1.8 proof): every imported
+     feature — all seven source kinds, every transform syntax + lists, nested
+     groups with transform composition AND style/fill-rule inheritance, both
+     fill rules, presentation attributes vs inline style (cascade conflict),
+     both opacities, points separator tolerance, irregular verbatim `d`
+     strings. Round-trip rules: every numeric literal ≤ 3 decimals (the
+     serializer's only normalization), no XML entities inside attribute
+     values, nothing skippable (skip count must be 0). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+  <!-- presentation attributes + both opacities + translate -->
+  <rect x="10" y="10.5" width="60.25" height="30" fill="#ff0000" stroke="#00ff00" stroke-width="2.5" fill-opacity="0.5" stroke-opacity="0.25" transform="translate(5 6)"/>
+  <!-- circle → ellipse normalization; fill keyword + stroke="none" -->
+  <circle cx="100" cy="50" r="20" fill="blue" stroke="none"/>
+  <!-- inline style declarations (fill / stroke-width / fill-opacity) -->
+  <ellipse cx="150.125" cy="60" rx="30.5" ry="10.25" style="fill: #123456; stroke-width: 3; fill-opacity: .5"/>
+  <line x1="10" y1="100" x2="90.75" y2="140.5" stroke="#333333" stroke-width="4"/>
+  <!-- path: d verbatim (spaces, commas, uppercase), fill-rule evenodd -->
+  <path d="M 10 10 C 20 20, 40 20, 50 10 L 50 50 Z" fill-rule="evenodd" fill="red"/>
+  <!-- path: d verbatim (mixed case, relative commands, tight commas), fill none -->
+  <path d="M0,0h100v50h-100z m10,10 h80 v30 h-80 z" fill-rule="evenodd" fill="none" stroke="#000000" stroke-width="1.5"/>
+  <polygon points="10,10 20.5,20 30,10" fill="#abcdef" stroke-width="1"/>
+  <polyline points="5 5, 15 25, 25 5" fill="none" stroke="#123456" stroke-width="2"/>
+  <!-- cascade conflict: the style attribute outranks the presentation attribute -->
+  <rect x="200" y="10" width="20" height="20" fill="red" style="fill: blue"/>
+  <!-- transform syntaxes: scale 1-arg and 2-arg, rotate 1/2/3-arg, matrix -->
+  <rect x="200" y="50" width="10" height="10" transform="scale(1.5)"/>
+  <rect x="200" y="70" width="10" height="10" transform="scale(2 3)"/>
+  <rect x="250" y="10" width="10" height="10" transform="rotate(45)"/>
+  <rect x="250" y="30" width="10" height="10" transform="rotate(15 20)"/>
+  <rect x="250" y="50" width="10" height="10" transform="rotate(30 20 20)"/>
+  <rect x="250" y="70" width="10" height="10" transform="matrix(0.5 0 0 2 10 10)"/>
+  <!-- a four-function transform list (skewY + scale + translate + rotate-center) -->
+  <rect x="300" y="150" width="10" height="10" transform="skewY(10) scale(2) translate(3 4) rotate(45 10 10)"/>
+  <!-- empty transform attribute → identity (valid per spec) -->
+  <rect x="300" y="200" width="10" height="10" transform=""/>
+  <!-- nested groups: transforms compose (outer list × inner scale), style and
+       fill-rule inherit; the inner path overrides fill-rule back to nonzero -->
+  <g transform="translate(100 100) rotate(30)">
+    <g transform="scale(2)" style="fill: green; fill-rule: evenodd">
+      <rect x="0" y="0" width="10" height="10"/>
+      <circle cx="5" cy="5" r="2.5" transform="skewX(20)"/>
+      <path d="M0 0 L5 5" fill-rule="nonzero"/>
+    </g>
+  </g>
+  <!-- <a> flattens like <g> (not in the §4.2 skip list — content fidelity) -->
+  <a href="https://example.com"><rect x="300" y="220" width="8" height="8" fill="teal"/></a>
+</svg>

@@ -1486,6 +1486,9 @@ importers:
       '@bluevoid/config':
         specifier: workspace:*
         version: link:../../packages/config
+      jsdom:
+        specifier: ^24.1.1
+        version: 24.1.1(supports-color@5.5.0)
       typescript:
         specifier: 5.9.3
         version: 5.9.3
