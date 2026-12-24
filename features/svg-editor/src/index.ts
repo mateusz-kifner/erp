@@ -11,3 +11,4 @@
 // both subscribe to / commit through this package, never the reverse.
 export * from "./external-store";
 export * from "./model";
+export * from "./commands";
