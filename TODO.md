@@ -79,7 +79,7 @@ erp/
 > Queued after steps 3–4 in dependency order. Google OAuth: wire behind an env flag, NEVER live-test it (ban risk). Screenshots for the operator's blog per /home/tyfon/ERP_ARTIFACTS/INSTRUCTIONS.md on every visual change.
 
 - [x] 6.1 Seed script + varied mock data for easy manual testing, including edge cases: very long texts, dates at Unix 0 (1970-01-01), negative numbers where applicable
-- [ ] 6.2 Demo mode: auth without password (reuse the existing `DEMO` env flag) and automatic DB reseed every 24h
+- [x] 6.2 Demo mode: auth without password (reuse the existing `DEMO` env flag) and automatic DB reseed every 24h
 - [ ] 6.3 Email client modernization — extensive written plan FIRST (committed to docs/), split into many steps, roughly one per function; covers GUI + functionality; the current implementation is limited — add all functions a modern user expects from a minimal email client; super fancy UI using shadcn components fitted to the current design; includes optional Google email OAuth behind an env flag (do not test live)
 - [ ] 6.4 Email implementation stages per the 6.3 plan (one stage per function batch, sequential; checked off when the whole plan has landed)
 - [ ] 6.5 Shadcn component sweep: review every page (incl. live chat and the modernized email UI) and adopt newer shadcn components where they make sense — the app was built before they existed
