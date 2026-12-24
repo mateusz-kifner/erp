@@ -1,6 +1,5 @@
 import {
   createFileRoute,
-  notFound,
   redirect,
   useNavigate,
 } from "@tanstack/react-router"
@@ -10,6 +9,7 @@ import { type Dispatch, type SetStateAction, useId, useState } from "react"
 import { ErrorBoundary } from "react-error-boundary"
 import { IconMail } from "@tabler/icons-react"
 
+import ErrorPage from "@/components/ErrorPage"
 import MultiTabs from "@/components/layout/MultiTabs/MultiTabs"
 import { Tab } from "@/components/layout/MultiTabs/Tab"
 import { useIsMobile } from "@/hooks/useIsMobile"
@@ -27,11 +27,15 @@ import { requireEmployee } from "@/server/rbac"
  *
  * Recorded notes (stage D):
  * - Legacy `ErrorPage statusCode={404}` (unknown email client in the
- *   URL) became `notFound()` — the root router's notFoundComponent is
- *   the app's 404 surface. Legacy also rendered that 404 transiently
- *   while `getAllConfigs` was pending; the port guards the pending state
- *   with a loading interstitial so notFound() only fires for a loaded
- *   list that genuinely lacks the client (see the guard below).
+ *   URL): stage D replaced the inline return with `throw notFound()`
+ *   believing the root router's notFoundComponent is the 404 surface.
+ *   Step 6.7 verification FIX (recorded): a notFound() thrown from the
+ *   component RENDER is intercepted first by the /erp layout's
+ *   ErrorBoundary (routes/erp.tsx), so the user saw "Application
+ *   crashed" — a crash surface for a missing client, worse than legacy.
+ *   Restored the legacy inline `return <ErrorPage statusCode={404} />`
+ *   (same surface legacy rendered; the root notFoundComponent is
+ *   unreachable from this position). The stage-D loading guard stays.
  * - The mailbox segment keeps the legacy dash encoding: the URL carries
  *   `-` where the IMAP path has `/` (the legacy single-occurrence
  *   `replace` quirks are kept byte-for-byte in the components/pages).
@@ -90,7 +94,7 @@ function EmailMailboxRoute() {
       </div>
     )
   }
-  if (emailConfig === undefined) throw notFound()
+  if (emailConfig === undefined) return <ErrorPage statusCode={404} />
 
   const currentIMAPuser =
     emailClientsIMAP.map((val, index) => (val.user === user ? index : null)).filter((v) => v !== null)[0] ?? 0
