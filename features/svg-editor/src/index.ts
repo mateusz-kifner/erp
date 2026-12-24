@@ -10,3 +10,4 @@
 // in apps/web, and the ONLY SVG.js seam is a render driver in apps/web —
 // both subscribe to / commit through this package, never the reverse.
 export * from "./external-store";
+export * from "./model";
