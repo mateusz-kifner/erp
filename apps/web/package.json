@@ -10,7 +10,8 @@
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx}\"",
     "check": "prettier --check \"**/*.{ts,tsx,js,jsx}\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
@@ -119,6 +120,7 @@
     "@tanstack/devtools-vite": "0.8.8",
     "@tanstack/eslint-config": "0.5.0",
     "@tanstack/router-cli": "1.168.2",
+    "@testing-library/react": "^16.3.0",
     "@types/imapflow": "1.0.19",
     "@types/lodash": "4.17.7",
     "@types/node": "22.20.8",
@@ -129,9 +131,11 @@
     "@types/turndown": "5.0.5",
     "@vitejs/plugin-react": "6.3.1",
     "eslint": "10.17.0",
+    "jsdom": "^24.1.1",
     "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "0.8.1",
     "typescript": "6.0.3",
-    "vite": "8.4.4"
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
   }
 }
