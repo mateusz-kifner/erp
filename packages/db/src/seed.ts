@@ -8,8 +8,9 @@
 //
 // ── Design decisions (recorded per the stage kickoff) ─────────────────────
 //
-// 1. IDEMPOTENCY: truncate-then-insert for the 19 feature tables, upsert
-//    for `user`. Chosen over upsert-everything because:
+// 1. IDEMPOTENCY: truncate-then-insert for the 21 feature tables (the 19
+//    legacy ones + the step-6.4 S1 email tables), upsert for `user`.
+//    Chosen over upsert-everything because:
 //    - demo mode re-seeds every 24h and must land on a PRISTINE dataset —
 //      upserting serial-keyed rows would accumulate orphans (chat messages,
 //      join rows) nobody asked for;
@@ -23,8 +24,10 @@
 //    TRUNCATE … RESTART IDENTITY (no CASCADE) is used deliberately: no
 //    table outside the truncated set references a feature table (checked
 //    against the schema: only auth tables reference `user`, and `user` is
-//    NOT truncated), so a plain TRUNCATE fails loudly if that ever stops
-//    being true — CASCADE would silently widen the blast radius.
+//    NOT truncated; the S1 tables `email_sync_states`/`email_oauth_tokens`
+//    reference `email_credentials` and joined the set in S1b for exactly
+//    this reason — a plain TRUNCATE fails loudly if the invariant ever
+//    stops holding, and CASCADE would silently widen the blast radius).
 //
 // 2. AUTH INTERPLAY (flagged for stage 6.2): `user`, `account`, `session`
 //    and `verification` are NEVER truncated or deleted. Seeded users are
@@ -63,20 +66,43 @@
 //   name. All deterministic (no randomness).
 // - UNIX-0 DATES (1970-01-01): every date/datetime column that can hold
 //   one — orders.dateOfCompletion/dateOfAdmission (two orders),
-//   email_messages.date, and metadata created_at/updated_at on one row of
-//   every metadata-bearing feature table plus the seeded users. The
-//   auth tables' timestamps are deliberately untouched (decision 2).
+//   email_messages.date, one `email_sync_states` row's metadata audit
+//   (S1b), and metadata created_at/updated_at on one row of every
+//   metadata-bearing feature table plus the seeded users. The auth
+//   tables' timestamps are deliberately untouched (decision 2).
 // - NEGATIVE NUMBERS: products.unit_price (-25.00), expenses.cost
 //   (-49.99) + a negative expenseData amount, orders.price ("-199.99",
 //   varchar) + orders.workTime (-2.5), files.size (-1),
-//   email_messages.messageUid (-5), and a negative numeric spreadsheet
-//   cell. Inapplicable recorded in the stage report: no quantity column
-//   exists anywhere in the schema; email_credentials.port was left
-//   positive (a port is not a price/quantity/amount).
+//   email_messages.messageUid (-5 — kept in S1b), and a negative numeric
+//   spreadsheet cell. Inapplicable recorded in the stage report: no
+//   quantity column exists anywhere in the schema; email_credentials.port
+//   was left positive (a port is not a price/quantity/amount); S1b
+//   reviewed the new email columns and found no further negatives
+//   applicable (a negative `uid_validity` would be an incoherent guard
+//   value — every seeded uid-bearing row shares one positive value).
+//
+// ── Step 6.4 S1b (email modernization seed half, plan §3.6) ───────────────
+//
+// The seed populates the S1 email schema (commit 990f6814) with coherent
+// demo content: seen/unread + starred mixes, threading columns computed
+// with the CANONICAL derivation (@bluevoid/email-message/threading — the
+// same module transfer.ts and later stages use, so seeded thread keys are
+// consistent by construction), one 4-message thread with real
+// In-Reply-To/References chains, Sent/Drafts/Trash/Archive folders,
+// per-credential SMTP/signature fields, and `email_sync_states` rows at a
+// coherent resting point (idle, lastUid at the newest seeded uid).
+// `email_oauth_tokens` stays EMPTY by design: tokens are written only by
+// the S11 Google flow, encrypted (§5.4) — a seeded plaintext row would
+// contradict the at-rest contract. Decisions recorded in
+// /home/tyfon/ERP_ARTIFACTS/step6-email-s1b-report.md + commit bodies.
 
 import { sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 
+import {
+  deriveThreadKey,
+  type ThreadKeyInput,
+} from "@bluevoid/email-message/threading";
 import type { UniversalMatrix } from "@bluevoid/spreadsheet/schema";
 
 import {
@@ -85,6 +111,7 @@ import {
   chatConversations,
   chatMessages,
   customers,
+  emailSyncStates,
   email_credentials,
   email_credentials_to_users,
   email_messages,
@@ -116,6 +143,12 @@ const EPOCH_DATE = "1970-01-01";
  * the four auth tables (`user`, `account`, `session`, `verification`) —
  * see decision 2 in the header. Order is irrelevant (single TRUNCATE
  * statement); the list doubles as documentation of the seed's surface.
+ * The S1b additions (`email_sync_states`, `email_oauth_tokens`) are here
+ * for two reasons: reseed must reset them like every other table (a
+ * stale sync row from a previous demo day is exactly the mutation the
+ * pristine-dataset rule exists for), and they FK-reference
+ * `email_credentials`, so leaving them out would break the plain
+ * TRUNCATE (decision 1).
  */
 const SEED_FEATURE_TABLES = [
   "addresses",
@@ -134,6 +167,8 @@ const SEED_FEATURE_TABLES = [
   "email_credentials_to_users",
   "email_messages",
   "email_messages_to_files",
+  "email_sync_states",
+  "email_oauth_tokens",
   "chat_conversations",
   "chat_conversation_participants",
   "chat_messages",
@@ -262,6 +297,44 @@ function daysAgoTimestamp(n: number): Date {
   return new Date(Date.now() - n * 86_400_000);
 }
 
+/** Timestamp h hours ago — for timestamp columns (S1b: fresh mail
+ *  timestamps; dynamic, run-relative like daysAgoTimestamp). */
+function hoursAgoTimestamp(h: number): Date {
+  return new Date(Date.now() - h * 3_600_000);
+}
+
+// ── Email demo-content constants (step 6.4 S1b, plan §3.6) ────────────────
+
+/**
+ * The UIDVALIDITY stamped on every seeded uid-bearing `email_messages`
+ * row and on both `email_sync_states` rows — one coherent "mailbox
+ * generation" for the demo dataset. A deterministic integer (no
+ * randomness anywhere in the seed; 1_767_225_600 = 2026-01-01T00:00:00Z,
+ * a plausible sync-time epoch). S9's sync engine compares this value
+ * against the server's UIDVALIDITY; seeded rows simply agree with each
+ * other so the guard story is coherent from day one.
+ */
+const EMAIL_UID_VALIDITY = 1_767_225_600;
+
+/**
+ * The §3.6 4-message thread: root + two INBOX replies + our Sent reply,
+ * all sharing one thread key. The key itself is DERIVED (see
+ * withThreadKey below) — these constants only feed the In-Reply-To /
+ * References headers, exactly like parsed mail would.
+ */
+const THREAD_WYCENA_ROOT = "<seed-thread-wycena-1@mail.example.invalid>";
+const THREAD_WYCENA_REPLY = "<seed-thread-wycena-2@mail.example.invalid>";
+const THREAD_WYCENA_SENT = "<seed-thread-wycena-3@mail.example.invalid>";
+const THREAD_WYCENA_ACCEPT = "<seed-thread-wycena-4@mail.example.invalid>";
+
+/** References chains — space-joined, oldest first (the transfer.ts shape:
+ *  `parsed.references` joined with " " into message_references). The
+ *  first token of every chain is the root's Message-ID, so all four
+ *  messages derive the same thread key. */
+const THREAD_WYCENA_REFS_1 = THREAD_WYCENA_ROOT;
+const THREAD_WYCENA_REFS_2 = `${THREAD_WYCENA_ROOT} ${THREAD_WYCENA_REPLY}`;
+const THREAD_WYCENA_REFS_3 = `${THREAD_WYCENA_REFS_2} ${THREAD_WYCENA_SENT}`;
+
 // ── Long-text builders (deterministic — no randomness anywhere) ───────────
 
 /** Truncate to a varchar budget, ellipsis-safe (3 chars reserved). */
@@ -380,7 +453,7 @@ function dmKeyFor(userIdA: string, userIdB: string): string {
 }
 
 /**
- * Seed the database: truncate the 19 feature tables, upsert the 7 seed
+ * Seed the database: truncate the 21 feature tables, upsert the 7 seed
  * users, insert the full mock dataset in one transaction (a failure
  * leaves the database untouched), then count every table.
  *
@@ -746,6 +819,27 @@ export async function seedDatabase(
       },
       "file",
     );
+    // S1b: the quote PDF carried by the Sent thread reply (§2 row 3 —
+    // sent attachments are `files` rows referenced by the sent
+    // `email_messages` row via the join; the list API's hasAttachment is
+    // an EXISTS over that join).
+    const fileQuote = await insertRow(
+      tx,
+      files,
+      {
+        size: 132_096,
+        filepath: "./uploads/seed-wycena-kampania-wiosna.pdf",
+        originalFilename: "wycena-kampania-wiosna.pdf",
+        newFilename: "seed-wycena-kampania-wiosna.pdf",
+        filename: "seed-wycena-kampania-wiosna.pdf",
+        mimetype: "application/pdf",
+        hash: "s6f000005",
+        token: "",
+        width: null,
+        height: null,
+      },
+      "file",
+    );
     // Edge case: epoch audit timestamps.
     await insertRow(
       tx,
@@ -769,6 +863,12 @@ export async function seedDatabase(
 
     // 7. Email credentials — reserved .invalid hosts, fake password
     //    (decision 4). No live IMAP server is required or contacted.
+    //    S1b fills the modernization columns (plan §3.4) with coherent
+    //    demo values. Both stay `auth_type='password'` by design: an
+    //    oauth2 credential is created by the S11 Google-connect flow
+    //    (which sets host/port itself), and seeding one WITHOUT a token
+    //    row would be incoherent — tokens are written encrypted only
+    //    (§5.4), so `email_oauth_tokens` stays empty (see header).
     const credentialMain = await insertRow(
       tx,
       email_credentials,
@@ -779,6 +879,12 @@ export async function seedDatabase(
         protocol: "imap",
         password: "seed-not-a-real-password",
         secure: true,
+        authType: "password",
+        smtpHost: "smtp.example.invalid",
+        smtpPort: 465,
+        smtpSecure: true,
+        signature:
+          "Pozdrawiam serdecznie\nBiuro — BlueVoid\nbiuro@example.invalid",
       },
       "email credential",
     );
@@ -793,6 +899,13 @@ export async function seedDatabase(
         protocol: "imap",
         password: "seed-not-a-real-password",
         secure: false,
+        authType: "password",
+        // SMTP fields mirror the credential's plain (non-TLS) shape.
+        smtpHost: "mail.example.invalid",
+        smtpPort: 587,
+        smtpSecure: false,
+        signature:
+          "Pozdrawiam\nArchiwum — BlueVoid\narchiwum@example.invalid",
         createdAt: EPOCH_TIMESTAMP,
         updatedAt: EPOCH_TIMESTAMP,
       },
@@ -805,12 +918,51 @@ export async function seedDatabase(
       { emailCredentialsId: credentialArchive, userId: "seed-manager-user" },
     ]);
 
+    // 7b. Email sync states (S1b, plan §3.3/§3.6) — one row per
+    //     credential's INBOX so the S9/S12 sync indicator has a coherent
+    //     resting state on day one: idle, last-synced hours ago, lastUid
+    //     at the highest uid the seed placed in that mailbox (a first
+    //     real sync then searches only NEWER uids), uidValidity matching
+    //     the seeded rows' uid_validity. No 'syncing'/'error' rows:
+    //     those are transient engine states S9 owns — pressing sync in
+    //     demo mode lands them naturally (no IMAP server exists, plan
+    //     §6.2), and a seeded 'error' would fake a failure that never
+    //     happened.
+    await tx.insert(emailSyncStates).values([
+      {
+        emailCredentialsId: credentialMain,
+        mailbox: "INBOX",
+        lastUid: 110, // newest uid seeded into demo@'s INBOX space
+        uidValidity: EMAIL_UID_VALIDITY,
+        status: "idle",
+        lastSyncedAt: hoursAgoTimestamp(3),
+      },
+      {
+        // Edge case: epoch audit timestamps (one metadata-bearing row
+        //     per table — the established seed edge policy).
+        emailCredentialsId: credentialArchive,
+        mailbox: "INBOX",
+        lastUid: 202, // newest uid seeded into archiwum@'s INBOX space
+        uidValidity: EMAIL_UID_VALIDITY,
+        status: "idle",
+        lastSyncedAt: hoursAgoTimestamp(26),
+        createdAt: EPOCH_TIMESTAMP,
+        updatedAt: EPOCH_TIMESTAMP,
+      },
+    ]);
+
     // 8. Email messages (order-linked for OrderMessagesView; epoch date
-    //    + negative uid edges; long html/text bodies).
+    //    + negative uid edges; long html/text bodies). S1b adds the
+    //    client-store columns: seen/starred mixes, uid_validity, and
+    //    thread keys via the canonical derivation (withThreadKey).
+    //    Folder layout for the read API's lists/counts (plan §3.6):
+    //    demo@ has INBOX (8: 4 unread, 2 starred) + Sent (2) + Drafts
+    //    (1) + Trash (1) + Archive (1); archiwum@ has INBOX (2: 1
+    //    unread) — 15 messages total.
     const messageOrderRequest = await insertRow(
       tx,
       email_messages,
-      {
+      withThreadKey({
         subject: "Zamówienie nadruku — 50 koszulek",
         from: "Jan Kowalski <jan.kowalski@example.com>",
         to: "biuro@example.invalid",
@@ -827,14 +979,18 @@ export async function seedDatabase(
         ],
         textAsHtml:
           "<p>Dzień dobry, chciałbym zamówić 50 koszulek z nadrukiem loga.</p>",
-      },
+        // Read — the message is attached to an order (it was opened).
+        seen: true,
+        starred: false,
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
       "email message",
     );
     // Edge cases: epoch date + very long html/text bodies.
     const messageLongInquiry = await insertRow(
       tx,
       email_messages,
-      {
+      withThreadKey({
         subject:
           "Bardzo długie zapytanie ofertowe — niestandardowe odcienie i nakłady",
         from: "Zespół Zamówień <zamowienia@example.com>",
@@ -848,16 +1004,22 @@ export async function seedDatabase(
         clientUser: "demo@example.invalid",
         headerLines: ["X-Seed-Script: step6-1 (unix-0 date)"],
         textAsHtml: LONG_EMAIL_HTML.replaceAll("\n", "<br/>"),
+        seen: true,
+        starred: false,
+        uidValidity: EMAIL_UID_VALIDITY,
         createdAt: EPOCH_TIMESTAMP,
         updatedAt: EPOCH_TIMESTAMP,
-      },
+      }),
       "email message",
     );
-    // Edge case: negative message uid.
+    // Edge case: negative message uid (kept per the edge policy — a
+    // reply-shaped subject with no references: the canonical derivation
+    // falls back to the message's own Message-ID, so it simply never
+    // groups; recorded in the S1b report).
     const messageComplaint = await insertRow(
       tx,
       email_messages,
-      {
+      withThreadKey({
         subject: "Re: wycena folii — reklamacja",
         from: "Nowak Print <anna.nowak@example.com>",
         to: "biuro@example.invalid",
@@ -870,14 +1032,19 @@ export async function seedDatabase(
         clientUser: "demo@example.invalid",
         headerLines: [],
         textAsHtml: "<p>Dzień dobry, folia ma rysy — reklamuję 2 sztuki.</p>",
-      },
+        seen: true,
+        starred: false,
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
       "email message",
     );
-    // The message with attachments (join table + messageFileId).
+    // The message with attachments (join table + messageFileId). S1b:
+    // the unread + starred demo row — feeds the folder badge and the
+    // Starred virtual folder.
     const messageGraphics = await insertRow(
       tx,
       email_messages,
-      {
+      withThreadKey({
         subject: "Grafika do druku — załączniki",
         from: "Studio Kreatywne <biuro@studio.example.com>",
         to: "biuro@example.invalid",
@@ -891,7 +1058,10 @@ export async function seedDatabase(
         headerLines: ["X-Seed-Script: step6-1 (attachments)"],
         textAsHtml: "<p>Grafika w załączniku.</p>",
         messageFileId: fileProject,
-      },
+        seen: false,
+        starred: true,
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
       "email message",
     );
 
@@ -899,6 +1069,284 @@ export async function seedDatabase(
       { emailMessageId: messageGraphics, fileId: fileMockup },
       { emailMessageId: messageGraphics, fileId: fileInvoice },
     ]);
+
+    // 8b. S1b email content (plan §3.6): the 4-message thread, the
+    //     Sent/Drafts/Trash/Archive folders and the second credential's
+    //     inbox. Thread keys are DERIVED (withThreadKey → the canonical
+    //     threading module), so root + all three replies provably share
+    //     one key — the S5 thread query and the S12 thread badges have
+    //     something real to group from day one.
+    await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Kampania wiosenna — wycena bluz z logo",
+        from: "Jan Kowalski <jan.kowalski@example.com>",
+        to: "biuro@example.invalid",
+        date: hoursAgoTimestamp(6),
+        html: "<p>Dzień dobry,</p><p>czy mogę prosić o wycenę 200 bluz z kapturem z haftem logo na kampanię wiosenną? Rozmiary M–XL, kolor granatowy. Zależy nam na terminie do końca lutego.</p><p>Pozdrawiam, Jan Kowalski</p>",
+        text: "Dzień dobry, czy mogę prosić o wycenę 200 bluz z kapturem z haftem logo na kampanię wiosenną? Rozmiary M–XL, kolor granatowy. Zależy nam na terminie do końca lutego. Pozdrawiam, Jan Kowalski",
+        messageId: THREAD_WYCENA_ROOT,
+        messageUid: 105,
+        mailbox: "INBOX",
+        clientUser: "demo@example.invalid",
+        headerLines: ["X-Seed-Script: step6-1b (thread root)"],
+        textAsHtml:
+          "<p>Prośba o wycenę 200 bluz z kapturem z haftem logo (M–XL, granat).</p>",
+        seen: false, // unread — feeds the INBOX badge demo
+        starred: false,
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
+      "email message",
+    );
+    await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Re: Kampania wiosenna — wycena bluz z logo",
+        from: "Jan Kowalski <jan.kowalski@example.com>",
+        to: "biuro@example.invalid",
+        date: hoursAgoTimestamp(5),
+        html: "<p>Dzień dobry,</p><p>doprecyzowanie do zapytania o wycenę bluz: proszę o rozkład rozmiarów S/M/L/XL po równo oraz o propozycję tańszego materiału, jeśli haft wyjdzie drożej niż sitodruk.</p><p>Pozdrawiam, Jan Kowalski</p>",
+        text: "Dzień dobry, doprecyzowanie do zapytania o wycenę bluz: proszę o rozkład rozmiarów S/M/L/XL po równo oraz o propozycję tańszego materiału, jeśli haft wyjdzie drożej niż sitodruk. Pozdrawiam, Jan Kowalski",
+        messageId: THREAD_WYCENA_REPLY,
+        messageUid: 106,
+        mailbox: "INBOX",
+        clientUser: "demo@example.invalid",
+        headerLines: ["X-Seed-Script: step6-1b (thread reply)"],
+        textAsHtml:
+          "<p>Doprecyzowanie: rozkład rozmiarów S–XL po równo i tańszy materiał przy hafcie.</p>",
+        inReplyTo: THREAD_WYCENA_ROOT,
+        messageReferences: THREAD_WYCENA_REFS_1,
+        seen: false,
+        starred: false,
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
+      "email message",
+    );
+    // Our reply — lives in the DB-side Sent folder (§3.2: mailbox
+    // 'Sent', credential user as clientUser, NO uid, so the unique
+    // partial sync index never sees it). Carries the quote PDF as a
+    // join-row attachment (S8's sent-attachment shape).
+    const messageThreadSent = await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Re: Kampania wiosenna — wycena bluz z logo",
+        from: "Biuro <biuro@example.invalid>",
+        to: "Jan Kowalski <jan.kowalski@example.com>",
+        date: hoursAgoTimestamp(4),
+        html: "<p>Dzień dobry,</p><p>w załączniku przesyłamy wycenę: 200 bluz z kapturem, haft logo 3 kolory, rozkłady S–XL równomiernie. Alternatywa: sitodruk — około 15% taniej przy tym nakładzie. Termin realizacji: 3 tygodnie od akceptacji.</p><p>Pozdrawiamy serdecznie<br/>Biuro — BlueVoid</p>",
+        text: "Dzień dobry, w załączniku przesyłamy wycenę: 200 bluz z kapturem, haft logo 3 kolory, rozkłady S–XL równomiernie. Alternatywa: sitodruk — około 15% taniej przy tym nakładzie. Termin realizacji: 3 tygodnie od akceptacji. Pozdrawiamy serdecznie, Biuro — BlueVoid",
+        messageId: THREAD_WYCENA_SENT,
+        messageUid: null,
+        mailbox: "Sent",
+        clientUser: "demo@example.invalid",
+        headerLines: ["X-Seed-Script: step6-1b (thread reply, Sent)"],
+        textAsHtml:
+          "<p>Wycena w załączniku: haft lub sitodruk (15% taniej), termin 3 tygodnie.</p>",
+        inReplyTo: THREAD_WYCENA_REPLY,
+        messageReferences: THREAD_WYCENA_REFS_2,
+        seen: true,
+        starred: false,
+      }),
+      "email message",
+    );
+    await tx.insert(email_messages_to_files).values([
+      { emailMessageId: messageThreadSent, fileId: fileQuote },
+    ]);
+    await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Re: Kampania wiosenna — wycena bluz z logo",
+        from: "Jan Kowalski <jan.kowalski@example.com>",
+        to: "biuro@example.invalid",
+        date: hoursAgoTimestamp(2),
+        html: "<p>Dzień dobry,</p><p>dziękuję za wycenę — akceptujemy wariant sitodrukowy. Rozkłady S/M/L/XL po 50 sztuk. Proszę o start produkcji i potwierdzenie terminu.</p><p>Pozdrawiam, Jan Kowalski</p>",
+        text: "Dzień dobry, dziękuję za wycenę — akceptujemy wariant sitodrukowy. Rozkłady S/M/L/XL po 50 sztuk. Proszę o start produkcji i potwierdzenie terminu. Pozdrawiam, Jan Kowalski",
+        messageId: THREAD_WYCENA_ACCEPT,
+        messageUid: 107,
+        mailbox: "INBOX",
+        clientUser: "demo@example.invalid",
+        headerLines: ["X-Seed-Script: step6-1b (thread reply)"],
+        textAsHtml:
+          "<p>Akceptacja wyceny — start produkcji, rozkłady S–XL po 50 sztuk.</p>",
+        inReplyTo: THREAD_WYCENA_SENT,
+        messageReferences: THREAD_WYCENA_REFS_3,
+        seen: true,
+        starred: true, // the accepted deal — starred demo row #2
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
+      "email message",
+    );
+    // Standalone INBOX rows: one unread newsletter (badge demo), then
+    // the DB-side folders so folderCounts and the sidebar have substance.
+    await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Oferta tygodnia: farby plastizolowe -30%",
+        from: "Marketpress <newsletter@example.com>",
+        to: "biuro@example.invalid",
+        date: hoursAgoTimestamp(8),
+        html: "<p>Tylko w tym tygodniu: farby plastizolowe -30% na całe asortymenty, dostawa gratis od 5 kg. Oferta wygasa w niedzielę.</p>",
+        text: "Tylko w tym tygodniu: farby plastizolowe -30% na całe asortymenty, dostawa gratis od 5 kg. Oferta wygasa w niedzielę.",
+        messageId: "<seed-msg-5@mail.example.invalid>",
+        messageUid: 108,
+        mailbox: "INBOX",
+        clientUser: "demo@example.invalid",
+        headerLines: ["X-Seed-Script: step6-1b (newsletter)"],
+        textAsHtml: "<p>Farby plastizolowe -30% w tym tygodniu.</p>",
+        seen: false,
+        starred: false,
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
+      "email message",
+    );
+    // Sent (standalone): the holiday order's shipping confirmation —
+    // continues the orderSwiateczne story (kurier 19.12).
+    await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Zamówienie świąteczne — potwierdzenie wysyłki",
+        from: "Biuro <biuro@example.invalid>",
+        to: "Anna Nowak <anna.nowak@example.com>",
+        date: daysAgoTimestamp(3),
+        html: "<p>Dzień dobry,</p><p>potwierdzamy wysyłkę zamówienia świątecznego kurierem 19.12 — numer listu przewozowego w panelu zamówienia. Prosimy o potwierdzenie odbioru.</p><p>Pozdrawiamy serdecznie<br/>Biuro — BlueVoid</p>",
+        text: "Dzień dobry, potwierdzamy wysyłkę zamówienia świątecznego kurierem 19.12 — numer listu przewozowego w panelu zamówienia. Prosimy o potwierdzenie odbioru. Pozdrawiamy serdecznie, Biuro — BlueVoid",
+        messageId: "<seed-msg-6@mail.example.invalid>",
+        messageUid: null,
+        mailbox: "Sent",
+        clientUser: "demo@example.invalid",
+        headerLines: ["X-Seed-Script: step6-1b (Sent)"],
+        textAsHtml: "<p>Wysyłka kurierem 19.12 — potwierdzenie odbioru.</p>",
+        seen: true,
+        starred: false,
+      }),
+      "email message",
+    );
+    // Drafts (DB-only in v1, §3.2): NO messageId on purpose — the row
+    // exercises the canonical derivation's THIRD branch (thread_key =
+    // normalizeSubject(subject)), which is what an in-app draft computes
+    // before send assigns a Message-ID.
+    await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Kubiki z logo — robocza odpowiedź",
+        from: "Biuro <biuro@example.invalid>",
+        to: "",
+        date: hoursAgoTimestamp(1),
+        html: "<p>wstęp: dopytać event managera o dokładny termin, potem podać cenę jednostową i termin graweru — partia testowa z 15.12 przyjęta bez uwag.</p>",
+        text: "wstęp: dopytać event managera o dokładny termin, potem podać cenę jednostkową i termin graweru.",
+        messageId: null,
+        messageUid: null,
+        mailbox: "Drafts",
+        clientUser: "demo@example.invalid",
+        headerLines: [],
+        textAsHtml: "<p>Draft: dopytać o termin, potem cena + termin graweru.</p>",
+        seen: false, // read state is meaningless for drafts — left default
+        starred: false,
+      }),
+      "email message",
+    );
+    // Trash: an old newsletter, "moved" (mailbox + uid retained, as a
+    // DB-side move per §3.2 keeps them).
+    await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Newsletter: ostatnie sztuki — wyprzedaż magazynu",
+        from: "Marketpress <newsletter@example.com>",
+        to: "biuro@example.invalid",
+        date: daysAgoTimestamp(10),
+        html: "<p>Ostatnie sztuki z magazynu — wyprzedaż do wyczerpania zapasów.</p>",
+        text: "Ostatnie sztuki z magazynu — wyprzedaż do wyczerpania zapasów.",
+        messageId: "<seed-msg-8@mail.example.invalid>",
+        messageUid: 109,
+        mailbox: "Trash",
+        clientUser: "demo@example.invalid",
+        headerLines: ["X-Seed-Script: step6-1b (moved to Trash)"],
+        textAsHtml: "<p>Wyprzedaż magazynu — ostatnie sztuki.</p>",
+        seen: true,
+        starred: false,
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
+      "email message",
+    );
+    // Archive: the summer order's invoice confirmation — continues the
+    // orderArchiwum story.
+    await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Faktura 12/2026 — Zamówienie letnie",
+        from: "Księgowość <ksiegowosc@example.com>",
+        to: "biuro@example.invalid",
+        date: daysAgoTimestamp(30),
+        html: "<p>W załączeniu faktura 12/2026 za realizację zamówienia letniego. Płatność 21 dni.</p>",
+        text: "W załączeniu faktura 12/2026 za realizację zamówienia letniego. Płatność 21 dni.",
+        messageId: "<seed-msg-9@mail.example.invalid>",
+        messageUid: 110,
+        mailbox: "Archive",
+        clientUser: "demo@example.invalid",
+        headerLines: ["X-Seed-Script: step6-1b (moved to Archive)"],
+        textAsHtml: "<p>Faktura 12/2026 — zamówienie letnie, płatność 21 dni.</p>",
+        seen: true,
+        starred: false,
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
+      "email message",
+    );
+    // The second credential's inbox (archiwum@example.invalid — assigned
+    // to the manager user): the MultiTabs strip shows two mailboxes, and
+    // each role's read-API scope has meaningful content.
+    await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Kopia: raport miesięczny — grudzień 2026",
+        from: "Manager Demo <manager@example.com>",
+        to: "archiwum@example.invalid",
+        date: daysAgoTimestamp(2),
+        html: "<p>W kopii przesyłam raport miesięczny za grudzień — stan magazynu i realizacje kampanii.</p>",
+        text: "W kopii przesyłam raport miesięczny za grudzień — stan magazynu i realizacje kampanii.",
+        messageId: "<seed-msg-10@mail.example.invalid>",
+        messageUid: 201,
+        mailbox: "INBOX",
+        clientUser: "archiwum@example.invalid",
+        headerLines: ["X-Seed-Script: step6-1b (archive credential)"],
+        textAsHtml: "<p>Raport miesięczny za grudzień — kopia.</p>",
+        seen: true,
+        starred: false,
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
+      "email message",
+    );
+    await insertRow(
+      tx,
+      email_messages,
+      withThreadKey({
+        subject: "Przypomnienie: audyt jakości w tym tygodniu",
+        from: "Dział Jakości <jakosc@example.com>",
+        to: "archiwum@example.invalid",
+        date: hoursAgoTimestamp(4),
+        html: "<p>Przypominamy o audycie jakości — czwartek 10:00, salka. Prosimy o przygotowanie kart kontroli sitodruku.</p>",
+        text: "Przypominamy o audycie jakości — czwartek 10:00, salka. Prosimy o przygotowanie kart kontroli sitodruku.",
+        messageId: "<seed-msg-11@mail.example.invalid>",
+        messageUid: 202,
+        mailbox: "INBOX",
+        clientUser: "archiwum@example.invalid",
+        headerLines: ["X-Seed-Script: step6-1b (archive credential)"],
+        textAsHtml: "<p>Audyt jakości — czwartek 10:00.</p>",
+        seen: false,
+        starred: false,
+        uidValidity: EMAIL_UID_VALIDITY,
+      }),
+      "email message",
+    );
 
     // 9. Orders — all six status values, archived + template states,
     //    dynamic dates for the calendar, Unix-0 + negative edges.
@@ -1473,6 +1921,22 @@ function insertOrderRow(
   values: typeof orders.$inferInsert,
 ): Promise<number> {
   return insertRow(tx, orders, values, "order");
+}
+
+/**
+ * Fill a seeded email message's `thread_key` with the CANONICAL
+ * derivation (features/email-message/src/threading.ts — the same module
+ * transfer.ts fills at sync and the compose send path will use), computed
+ * from the row's own threading fields. Seeded threads are therefore
+ * coherent BY CONSTRUCTION: root and replies agree exactly as the live
+ * pipeline would compute them (firstReference ?? ownMessageId ??
+ * normalizeSubject). Messages without refs/messageId (the seeded draft)
+ * exercise the normalizeSubject fallback branch on purpose.
+ */
+function withThreadKey<M extends ThreadKeyInput>(
+  message: M,
+): M & { threadKey: string | null } {
+  return { ...message, threadKey: deriveThreadKey(message) };
 }
 
 /** Raw count for one table (one justified cast — see stage report). */
