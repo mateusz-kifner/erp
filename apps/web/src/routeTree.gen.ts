@@ -21,6 +21,7 @@ import { Route as AuthSigninRedirectRouteImport } from './routes/auth/signin-red
 import { Route as AuthVerifyRequestRouteImport } from './routes/auth/verify-request'
 import { Route as ErpIndexRouteImport } from './routes/erp/index'
 import { Route as ErpCalendarRouteImport } from './routes/erp/calendar'
+import { Route as ErpSvgEditorRouteImport } from './routes/erp/svg-editor'
 import { Route as ErpWarehouseRouteImport } from './routes/erp/warehouse'
 import { Route as TestIndexRouteImport } from './routes/test/index'
 import { Route as TestComponentRouteImport } from './routes/test/$component'
@@ -115,6 +116,11 @@ const ErpIndexRoute = ErpIndexRouteImport.update({
 const ErpCalendarRoute = ErpCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
+  getParentRoute: () => ErpRoute,
+} as any)
+const ErpSvgEditorRoute = ErpSvgEditorRouteImport.update({
+  id: '/svg-editor',
+  path: '/svg-editor',
   getParentRoute: () => ErpRoute,
 } as any)
 const ErpWarehouseRoute = ErpWarehouseRouteImport.update({
@@ -309,6 +315,7 @@ export interface FileRoutesByFullPath {
   '/auth/signin-redirect': typeof AuthSigninRedirectRoute
   '/auth/verify-request': typeof AuthVerifyRequestRoute
   '/erp/calendar': typeof ErpCalendarRoute
+  '/erp/svg-editor': typeof ErpSvgEditorRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/test/$component': typeof TestComponentRoute
   '/erp/': typeof ErpIndexRoute
@@ -356,6 +363,7 @@ export interface FileRoutesByTo {
   '/auth/signin-redirect': typeof AuthSigninRedirectRoute
   '/auth/verify-request': typeof AuthVerifyRequestRoute
   '/erp/calendar': typeof ErpCalendarRoute
+  '/erp/svg-editor': typeof ErpSvgEditorRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/test/$component': typeof TestComponentRoute
   '/erp': typeof ErpIndexRoute
@@ -406,6 +414,7 @@ export interface FileRoutesById {
   '/auth/signin-redirect': typeof AuthSigninRedirectRoute
   '/auth/verify-request': typeof AuthVerifyRequestRoute
   '/erp/calendar': typeof ErpCalendarRoute
+  '/erp/svg-editor': typeof ErpSvgEditorRoute
   '/erp/warehouse': typeof ErpWarehouseRoute
   '/test/$component': typeof TestComponentRoute
   '/erp/': typeof ErpIndexRoute
@@ -457,6 +466,7 @@ export interface FileRouteTypes {
     | '/auth/signin-redirect'
     | '/auth/verify-request'
     | '/erp/calendar'
+    | '/erp/svg-editor'
     | '/erp/warehouse'
     | '/test/$component'
     | '/erp/'
@@ -504,6 +514,7 @@ export interface FileRouteTypes {
     | '/auth/signin-redirect'
     | '/auth/verify-request'
     | '/erp/calendar'
+    | '/erp/svg-editor'
     | '/erp/warehouse'
     | '/test/$component'
     | '/erp'
@@ -553,6 +564,7 @@ export interface FileRouteTypes {
     | '/auth/signin-redirect'
     | '/auth/verify-request'
     | '/erp/calendar'
+    | '/erp/svg-editor'
     | '/erp/warehouse'
     | '/test/$component'
     | '/erp/'
@@ -688,6 +700,13 @@ declare module '@tanstack/react-router' {
       path: '/calendar'
       fullPath: '/erp/calendar'
       preLoaderRoute: typeof ErpCalendarRouteImport
+      parentRoute: typeof ErpRoute
+    }
+    '/erp/svg-editor': {
+      id: '/erp/svg-editor'
+      path: '/svg-editor'
+      fullPath: '/erp/svg-editor'
+      preLoaderRoute: typeof ErpSvgEditorRouteImport
       parentRoute: typeof ErpRoute
     }
     '/erp/warehouse': {
@@ -970,6 +989,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
 interface ErpRouteChildren {
   ErpCalendarRoute: typeof ErpCalendarRoute
+  ErpSvgEditorRoute: typeof ErpSvgEditorRoute
   ErpWarehouseRoute: typeof ErpWarehouseRoute
   ErpIndexRoute: typeof ErpIndexRoute
   ErpBarcodeScannerRoute: typeof ErpBarcodeScannerRoute
@@ -1003,6 +1023,7 @@ interface ErpRouteChildren {
 
 const ErpRouteChildren: ErpRouteChildren = {
   ErpCalendarRoute: ErpCalendarRoute,
+  ErpSvgEditorRoute: ErpSvgEditorRoute,
   ErpWarehouseRoute: ErpWarehouseRoute,
   ErpIndexRoute: ErpIndexRoute,
   ErpBarcodeScannerRoute: ErpBarcodeScannerRoute,
@@ -1063,6 +1084,7 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
 
 import type { getRouter } from './router.tsx'
 import type { createStart } from '@tanstack/react-start'

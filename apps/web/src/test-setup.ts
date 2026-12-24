@@ -39,3 +39,19 @@ if (
   proto.setPointerCapture = (): void => {}
   proto.releasePointerCapture = (): void => {}
 }
+
+// ---------------------------------------------------------------------------
+// S7 addition: Radix Select (the canvas-size preset control) calls
+// scrollIntoView on the selected/visible item; jsdom ships none.
+// Stub-only-when-missing, mirroring packages/ui/src/test-setup.ts — arrow
+// function on purpose so `this` stays unbound (the same stage-2 fix that
+// file records).
+// ---------------------------------------------------------------------------
+
+if (
+  typeof window !== "undefined" &&
+  typeof window.HTMLElement !== "undefined" &&
+  typeof window.HTMLElement.prototype.scrollIntoView !== "function"
+) {
+  window.HTMLElement.prototype.scrollIntoView = (): void => {}
+}
