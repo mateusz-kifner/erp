@@ -7,8 +7,10 @@ import * as schema from "./schema";
 // 2, with the user feature's auth tables reconciled to Better Auth's
 // Drizzle-adapter shapes in the auth stage (verificationToken became
 // verification), plus the step-4 chat tables (greenfield — no legacy
-// counterpart). The legacy aggregation never included the dead barcode
-// tables (barcodes, barcodes_to_order), so neither does this one.
+// counterpart), plus the step-6.4 S1 email modernization tables
+// (email_sync_states, email_oauth_tokens — plan §3.3/§3.4). The legacy
+// aggregation never included the dead barcode tables (barcodes,
+// barcodes_to_order), so neither does this one.
 const EXPECTED_TABLES = [
   "account",
   "addresses",
@@ -20,6 +22,8 @@ const EXPECTED_TABLES = [
   "email_credentials_to_users",
   "email_messages",
   "email_messages_to_files",
+  "email_oauth_tokens",
+  "email_sync_states",
   "expenses",
   "files",
   "global_properties",
