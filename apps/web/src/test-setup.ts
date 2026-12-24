@@ -55,3 +55,19 @@ if (
 ) {
   window.HTMLElement.prototype.scrollIntoView = (): void => {}
 }
+
+// ---------------------------------------------------------------------------
+// S8 addition: the properties panel's color popovers go through Radix
+// Popover → @radix-ui/react-use-size, which measures the content with a
+// ResizeObserver; jsdom ships none. Stub-only-when-missing, copied from
+// packages/ui/src/test-setup.ts (the same "adds the stub when it is needed"
+// rule this file records).
+// ---------------------------------------------------------------------------
+
+if (typeof globalThis.ResizeObserver === "undefined") {
+  globalThis.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+}
