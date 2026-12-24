@@ -15,6 +15,7 @@ export * from "./commands";
 export * from "./path";
 export * from "./geometry";
 export * from "./snapping";
+export * from "./tools/draw-tools";
 export * from "./tools/registry";
 export * from "./tools/select-tool";
 export * from "./tools/types";

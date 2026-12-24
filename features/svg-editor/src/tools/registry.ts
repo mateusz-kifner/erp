@@ -6,17 +6,23 @@
 //   no switch statements, no UI edits (the toolbar maps `registry.list()`),
 //   no store changes. That is the extensibility bar, made structural.
 //
-// This module also hosts the host-wiring factory the tools need:
+// This module also hosts the two wiring factories the tools need:
 //   - `createToolContext` — builds the §3.5 ToolContext for one editor
 //     instance (store read side + commands + the instance's id factory +
-//     the gesture-overlay sink S6's SvgCanvas forwards to the renderer).
-// `createDefaultToolRegistry` (the four v1 tool families, §3.5) lives
-// alongside the built-in tools themselves.
+//     the gesture-overlay sink S6's SvgCanvas forwards to the renderer);
+//   - `createDefaultToolRegistry` — select + rect + ellipse + line, the
+//     four v1 tool families (§3.5).
 //
 // Pure TS, no DOM, zero runtime deps (hexagonal rules, §3.1).
 
 import type { EditorStoreFacade } from "../commands";
 import * as geometryApi from "../geometry";
+import {
+  createEllipseTool,
+  createLineTool,
+  createRectTool,
+} from "./draw-tools";
+import { createSelectTool } from "./select-tool";
 import type { Tool, ToolContext, ToolGestureOverlay } from "./types";
 
 /**
@@ -91,5 +97,15 @@ export function createToolContext(
     nextShapeId,
     geometry: geometryApi,
   };
+}
+
+/** The four v1 tool families in toolbar order: select, rect, ellipse, line (§3.5). */
+export function createDefaultToolRegistry(): ToolRegistry {
+  const registry = new ToolRegistry();
+  registry.register(createSelectTool());
+  registry.register(createRectTool());
+  registry.register(createEllipseTool());
+  registry.register(createLineTool());
+  return registry;
 }
 
