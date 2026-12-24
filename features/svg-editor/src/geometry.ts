@@ -39,7 +39,6 @@ import {
   type Shape,
 } from "./model";
 import {
-  flattenPath,
   parsePath,
   PathParseError,
   pathLocalBox,
