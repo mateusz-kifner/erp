@@ -19,3 +19,36 @@
   - [x] 6.14e Hue slider in the color picker not working (check whether 6.13 fixed it) (6.14 item 5)
   - [ ] 6.14f A way to set gradient and image as background (6.14 item 6)
 -[ ] steal favicon and logo from /home/tyfon/Programming/Web/blog-tanstack/public/
+
+# Papercut bug hunt (operator-requested 2026-12-25)
+
+> The user said there is a papercut bug on a page but no more info was provided. Each subtask analyzes ONE page (or tight page group) of the running apps/web app with that limited information, attempts to find a bug, verifies the candidate bug is real and not expected behavior, then fixes it. Mark [x] when the hunt is done and any confirmed papercut is fixed; append "(clean)" when a thorough hunt found no real bug. Commit and push every fix.
+
+- [ ] PC1 Layout components: Navigation, sidebar, header, app shell, theme controls
+- [ ] PC2 Landing/root page (routes/index.tsx)
+- [ ] PC3 Sign-in page (auth/signin)
+- [ ] PC4 Auth utility pages (auth/error, auth/verify-request, auth/signin-redirect)
+- [ ] PC5 ERP dashboard (erp/index)
+- [ ] PC6 Task list (erp/task)
+- [ ] PC7 Task detail (erp/task/$id)
+- [ ] PC8 Expense list (erp/expense)
+- [ ] PC9 Expense detail (erp/expense/$id)
+- [ ] PC10 Customer list (erp/customer)
+- [ ] PC11 Customer detail (erp/customer/$id)
+- [ ] PC12 Order list (erp/order)
+- [ ] PC13 Order detail (erp/order/$id)
+- [ ] PC14 Product list (erp/product)
+- [ ] PC15 Product detail (erp/product/$id)
+- [ ] PC16 Warehouse (erp/warehouse)
+- [ ] PC17 Calendar (erp/calendar)
+- [ ] PC18 User list (erp/user)
+- [ ] PC19 User detail (erp/user/$id)
+- [ ] PC20 Chat list (erp/chat)
+- [ ] PC21 Chat conversation (erp/chat/$conversationId)
+- [ ] PC22 Barcode scanner (erp/barcode/scanner)
+- [ ] PC23 Global properties list (erp/global-properties)
+- [ ] PC24 Global property detail (erp/global-properties/$id)
+- [ ] PC25 Settings core (settings index, colors, email-credentials)
+- [ ] PC26 Settings dev pages (settings/editable, settings/shadcn, settings/tests)
+- [ ] PC27 Email area (email index, mailboxes, message view)
+- [ ] PC28 SVG editor (erp/svg-editor — runs after the 6.14 stages land)
