@@ -74,11 +74,19 @@ const TasksPage = () => {
       }, {})
     : {};
   const [page, setPage] = useState(1);
+  // Case-insensitive needle (TODO PC6): every other search surface in the
+  // app matches without regard to case — the global search and the order
+  // list filter go through SQL `ilike` — but this client-side filter
+  // compared the raw strings, so an uppercase query ("FOLIA") reported
+  // zero tasks over data that exists. The fault is verbatim duplicated in
+  // the apps/web copy; both trees change in this commit.
+  const needle = query.toLowerCase();
   const filteredOrders =
     data?.orders
       .filter(
         (val) =>
-          (val.name?.includes(query) || val.notes?.includes(query)) &&
+          (val.name?.toLowerCase().includes(needle) ||
+            val.notes?.toLowerCase().includes(needle)) &&
           !val.name?.startsWith("Szablon"),
       )
       .sort(sortObjectByDateOrNull("dateOfCompletion", sortOrder)) ?? [];
