@@ -1,6 +1,12 @@
 import { trpc } from "@/lib/trpc"
 import { useDebouncedValue } from "@mantine/hooks"
-import { type ComponentType, useState, type ReactNode, useMemo } from "react"
+import {
+  type ComponentType,
+  useState,
+  type ReactNode,
+  useMemo,
+  useEffect,
+} from "react"
 import ApiListTable, { type ApiListTableProps } from "./ApiListTable"
 import Pagination, { usePaginationState } from "../ui/Pagination"
 import ItemsPerPageSelect from "./ItemsPerPageSelect"
@@ -78,6 +84,14 @@ function ApiList<TData extends Record<string, any>[]>(
   const [query, setQuery] = useState<string | undefined>(undefined)
   const [debouncedQuery] = useDebouncedValue(query, 200)
   const { page, setPage, itemsPerPage, setItemsPerPage } = usePaginationState()
+  // TODO PC8: a new search (or a new page size) defines a new range, but
+  // the page state used to survive it, so the request kept the old offset:
+  // on page 2 a search matching only page-1 rows rendered "Brak danych"
+  // over data that exists (measured), and shrinking the page size past the
+  // active page did the same. Reset to page 1 whenever the range changes.
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedQuery, itemsPerPage, setPage])
   const { mobileOpen, setMobileOpen } = useUserContext()
   const isMobile = useIsMobile()
   const isInsideNavigation = !!useIsInsideNavigation()
@@ -192,6 +206,7 @@ function ApiList<TData extends Record<string, any>[]>(
           <Pagination
             totalPages={totalPages}
             initialPage={1}
+            page={page}
             onPageChange={setPage}
           />
         </div>

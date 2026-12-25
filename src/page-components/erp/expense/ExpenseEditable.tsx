@@ -29,6 +29,7 @@ import useTranslation from "@/hooks/useTranslation";
 import { trpc } from "@/utils/trpc";
 import { IconCash, IconDotsVertical, IconTrashX } from "@tabler/icons-react";
 import { useRouter } from "next/router";
+import { toast } from "sonner";
 import { useState } from "react";
 
 interface ExpenseEditableProps {
@@ -48,6 +49,14 @@ function ExpenseEditable(props: ExpenseEditableProps) {
   const { mutateAsync: update } = trpc.expense.update.useMutation({
     onSuccess: () => {
       refetch().catch((err) => console.log(err));
+    },
+    // TODO PC8: a rejected update used to die in `.catch(console.log)`, so
+    // a failed edit (Cena over the decimal column, say) kept showing the
+    // typed value while the next reload reverted it — no signal at all
+    // (measured: cost "abc" -> 500, field still "abc", reload -> 300.00).
+    // Same fault and same fix as TaskView (TODO PC7).
+    onError: () => {
+      toast("Nie udało się zapisać zmian");
     },
   });
   const { mutateAsync: deleteById } = trpc.expense.deleteById.useMutation();
@@ -105,7 +114,12 @@ function ExpenseEditable(props: ExpenseEditableProps) {
                 onClick={() => setDeleteModalOpen(true)}
                 className="flex gap-2 focus:bg-destructive focus:text-destructive-foreground"
               >
-                {t.delete} {t.customer.singular} <IconTrashX size={18} />
+                {/* TODO PC8: was `{t.customer.singular}` — a copy-paste from
+                    the customer page that said "Delete customer" on the
+                    EXPENSE page (measured: menu read "Usuń klient"). Same
+                    fault fixed on the user page (stage F): use the entry's
+                    own singular noun. */}
+                {t.delete} {t.expense.singular} <IconTrashX size={18} />
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

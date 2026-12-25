@@ -11,6 +11,12 @@ import { cn } from "@/utils/cn"
 interface PaginationProps {
   siblings?: number
   initialPage: number
+  // TODO PC8: controlled active page. ApiList resets its page to 1 whenever
+  // the search or the page size changes; without this the Mantine-internal
+  // active stayed on the old page and the highlight (and the Previous/Next
+  // mute state) disagreed with the table (measured: search from page 2 left
+  // no page highlighted). Omitted by callers that keep their own state.
+  page?: number
   totalPages: number
   onPageChange: (page: number) => void
 }
@@ -18,6 +24,7 @@ interface PaginationProps {
 function Pagination({
   siblings = 2,
   initialPage,
+  page,
   totalPages,
   onPageChange,
 }: PaginationProps) {
@@ -25,6 +32,7 @@ function Pagination({
   const { range, active, setPage } = usePagination({
     total: totalPages,
     initialPage,
+    page,
     onChange: onPageChange,
     siblings,
   })

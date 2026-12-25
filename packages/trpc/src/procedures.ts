@@ -232,9 +232,14 @@ export function createProcedureSimpleSearch<TSchema extends SchemaTable>(
         .limit(itemsPerPage)
         .offset((currentPage - 1) * itemsPerPage)
         .orderBy(...order);
+      // TODO PC8: the count used to ignore the search filter, so the
+      // pagination range reflected ALL rows while the table showed only
+      // matches — a one-match search still offered a second (empty) page
+      // (measured). Count with the same predicate as the results.
       const totalItems = await db
         .select({ count: sql<number>`count(*)` })
-        .from(schema as any);
+        .from(schema as any)
+        .where(queryParam ? or(...search) : undefined);
 
       return {
         results,
