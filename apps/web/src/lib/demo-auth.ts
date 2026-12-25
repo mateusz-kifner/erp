@@ -24,6 +24,16 @@ export const DEMO_MAGIC_LINK_TOKEN = "testuser"
  * (the cookie still lands, but the user stares at raw JSON). Recorded on
  * SigninPage: an effect-driven hop double-fired the single-use verify and
  * its INVALID_TOKEN error redirect won over the successful one.
+ *
+ * `errorCallbackURL=/auth/signin` (TODO PC3): better-auth appends
+ * `?error=<code>` to errorCallbackURL — which defaults to callbackURL —
+ * when a verify fails (invalid/expired/consumed token). With only
+ * callbackURL=/ a failed verify landed on the root landing page, which
+ * renders no ?error= state: a silent dead end (measured: a direct visit
+ * to /auth/verify-request in demo mode ended at /?error=INVALID_TOKEN).
+ * The sign-in page's ?error= banner is the app's designated failure
+ * surface (SignInErrorTypes), so errors route back there; unknown codes
+ * fall back to its default message.
  */
 export const DEMO_MAGIC_LINK_VERIFY_URL =
-  `/api/auth/magic-link/verify?token=${DEMO_MAGIC_LINK_TOKEN}&callbackURL=/`
+  `/api/auth/magic-link/verify?token=${DEMO_MAGIC_LINK_TOKEN}&callbackURL=/&errorCallbackURL=/auth/signin`

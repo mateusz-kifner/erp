@@ -26,7 +26,7 @@
 
 - [x] PC1 Layout components: Navigation, sidebar, header, app shell, theme controls (fixed: theme toggle now persists — mantine useLocalStorage function-updater path was storage-writing inside the setState updater and canceling itself under dev StrictMode; svg-editor nav brand row resolved by route segment instead of the mismatched `svgEditor` key, both trees for the theme fix)
 - [x] PC2 Landing/root page (routes/index.tsx) (fixed: root ran no theme-init and sits outside the /auth + /erp themed shells, so it painted the light `:root` palette for every visitor — a dark-theme user landing here via the sign-in callback (`callbackURL=/`) got a white page while /auth and /erp rendered dark; added the sibling shells' `user-theme` init effect. Out of scope, recorded not built: the "Project ready!" scaffold copy and the absent enter-ERP link are an unbuilt landing page (missing feature); 404/ErrorPage shares the missing theme-init)
-- [ ] PC3 Sign-in page (auth/signin)
+- [x] PC3 Sign-in page (auth/signin) (fixed: a failed magic-link verify appended `?error=` to callbackURL (`/`) — a landing page that renders no `?error=` state — so invalid/expired/consumed tokens dead-ended silently on the scaffold; errors now route back to the sign-in page's `?error=` banner via `errorCallbackURL` on the demo verify URL and the magic-link request; light-theme users got near-black heading text on the hardcoded dark sign-in card — headings now carry an explicit light text color, both trees)
 - [ ] PC4 Auth utility pages (auth/error, auth/verify-request, auth/signin-redirect)
 - [ ] PC5 ERP dashboard (erp/index)
 - [ ] PC6 Task list (erp/task)

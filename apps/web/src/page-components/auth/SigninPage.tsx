@@ -134,6 +134,13 @@ function SigninPage({
     authClient.signIn.magicLink({
       email,
       callbackURL: callbackUrl ?? "/",
+      // better-auth embeds this in the verify URL it would mail, and on a
+      // failed verify (invalid/expired token) redirects there with
+      // ?error=<code> instead of to callbackURL — so the failure surfaces
+      // on this page's ?error= banner rather than on whatever callbackURL
+      // points at (TODO PC3; the demo verify URL carries it too, see
+      // lib/demo-auth.ts).
+      errorCallbackURL: "/auth/signin",
     })
 
   const demoSignIn = async (loginEmail: string) => {
