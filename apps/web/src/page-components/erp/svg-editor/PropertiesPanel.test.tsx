@@ -30,6 +30,8 @@ import {
   type Shape,
 } from "@bluevoid/svg-editor"
 
+import colors from "@/components/ui/ColorPicker/colors.json"
+
 import { PropertiesPanel } from "./PropertiesPanel"
 
 afterEach(() => {
@@ -407,6 +409,182 @@ describe("PropertiesPanel: fill/stroke fields", () => {
       facade.commands.undo()
     })
     expect(fillOf(facade)).toBe("#000000")
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Color picker popover — TODO 6.13 (capability parity) + 6.14e (hue slider)
+// ---------------------------------------------------------------------------
+
+/** Find the HueSlider ROOT inside the dialog (useMove's ref element: the
+ *  360px-wide column — its track child carries the rainbow gradient; the
+ *  AlphaSlider root is also 360px wide but has an explicit 28px height). */
+function hueTrackOf(dialog: Element): HTMLElement {
+  const root = [...dialog.querySelectorAll("div")].find(
+    (el) => el.style.width === "360px" && el.style.height === ""
+  ) as HTMLElement | undefined
+  if (root === undefined) throw new Error("HueSlider not rendered")
+  return root
+}
+
+/** Find the ColorArea root (200×200 inline styles) inside the dialog. */
+function colorAreaOf(dialog: Element): HTMLElement {
+  const area = [...dialog.querySelectorAll("div")].find(
+    (el) => el.style.width === "200px" && el.style.height === "200px"
+  ) as HTMLElement | undefined
+  if (area === undefined) throw new Error("ColorArea not rendered")
+  return area
+}
+
+/** Scrub an element with mantine useMove geometry (stubbed rect + rAF wait). */
+async function scrub(
+  el: HTMLElement,
+  width: number,
+  height: number,
+  clientX: number,
+  clientY: number
+): Promise<void> {
+  stubKitRect(el, width, height)
+  await act(async () => {
+    el.dispatchEvent(
+      new MouseEvent("mousedown", {
+        bubbles: true,
+        cancelable: true,
+        clientX,
+        clientY,
+      })
+    )
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX, clientY }))
+    await new Promise((resolve) => setTimeout(resolve, 60))
+  })
+}
+
+async function releaseScrub(): Promise<void> {
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent("mouseup"))
+    await new Promise((resolve) => setTimeout(resolve, 60))
+  })
+}
+
+describe("PropertiesPanel: color picker popover (6.13/6.14e)", () => {
+  it("6.14e: a hue drag on a BLACK fill moves the thumb and dispatches nothing", async () => {
+    const { facade, utils } = setup()
+    addAndSelect(facade, rectShape()) // default fill #000000 — the case that was dead
+    const dialog = openFillPicker(utils)
+
+    // The live preview strip shows the committed hex (6.13 parity).
+    expect(dialog.textContent).toContain("#000000")
+
+    // Drag the hue track to its middle → h = 0.5.
+    const track = hueTrackOf(dialog)
+    await scrub(track, 360, 28, 180, 14)
+
+    // THE 6.14e REGRESSION: the thumb FOLLOWED the pointer. It used to snap
+    // back to 0px because the picker state was re-derived from the committed
+    // hex — and hex carries no hue at s=0 (black), so h collapsed to 0.
+    // Thumb = root > track > thumb circle.
+    const thumb = (track.firstElementChild as HTMLElement)
+      .firstElementChild as HTMLElement
+    expect(Number.parseFloat(thumb.style.left)).toBeCloseTo(180, 0)
+
+    // Honest live preview: the fill IS still black — a hue-only scrub on an
+    // achromatic color changes no pixel.
+    expect(fillOf(facade)).toBe("#000000")
+
+    await releaseScrub()
+
+    // And it spewed NO empty undo entries: `select` is not undoable, so the
+    // stack holds exactly the add-shape — one undo removes the shape. (An
+    // achromatic hue scrub that dispatched would surface as a second,
+    // no-op undo step here.)
+    act(() => {
+      facade.commands.undo()
+    })
+    expect(facade.store.getSnapshot().document.shapes).toHaveLength(0)
+  })
+
+  it("6.14e: the hue picked on an achromatic fill survives to the next chromatic pick", async () => {
+    const { facade, utils } = setup()
+    addAndSelect(facade, rectShape())
+    const dialog = openFillPicker(utils)
+
+    // Hue to the middle while the fill is black (h lives ONLY in the picker).
+    await scrub(hueTrackOf(dialog), 360, 28, 180, 14)
+    await releaseScrub()
+
+    // Raise saturation/value in the ColorArea → the committed fill carries
+    // the hue picked BEFORE the color became visible (standard HSV
+    // semantics — the legacy kit picker's behavior).
+    await scrub(colorAreaOf(dialog), 200, 200, 100, 100) // s=0.5, v=0.5
+    expect(fillOf(facade)).toBe(
+      tinycolor2.fromRatio({ h: 0.5, s: 0.5, v: 0.5, a: 1 }).toHexString()
+    )
+    await releaseScrub()
+
+    // ONE undo entry for the whole gesture.
+    act(() => {
+      facade.commands.undo()
+    })
+    expect(fillOf(facade)).toBe("#000000")
+  })
+
+  it("6.14e: a hue drag on a chromatic fill commits live — ONE undo entry", async () => {
+    const { facade, utils } = setup()
+    addAndSelect(
+      facade,
+      rectShape({ style: { ...createDefaultStyle(), fill: "#ff0000" } })
+    )
+    const dialog = openFillPicker(utils)
+
+    await scrub(hueTrackOf(dialog), 360, 28, 180, 14) // h = 0.5
+    expect(fillOf(facade)).toBe(
+      tinycolor2.fromRatio({ h: 0.5, s: 1, v: 1, a: 1 }).toHexString()
+    )
+
+    await releaseScrub()
+    act(() => {
+      facade.commands.undo()
+    })
+    expect(fillOf(facade)).toBe("#ff0000")
+  })
+
+  it("6.13: a palette swatch click commits the fill — ONE undo entry", () => {
+    const { facade, utils } = setup()
+    addAndSelect(facade, rectShape())
+    const dialog = openFillPicker(utils)
+
+    const paletteBtn = [...dialog.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Palette")
+    )
+    if (paletteBtn === undefined) throw new Error("palette toggle not rendered")
+    act(() => {
+      paletteBtn.click()
+    })
+
+    const firstGroup = Object.values(colors["JHK Basic"] as Record<string, string>)[0]
+    const swatch = [...dialog.querySelectorAll("div")].find(
+      (el) => el.className === "h-6 w-6 rounded" && el.style.background !== ""
+    )
+    if (swatch === undefined) throw new Error("palette swatch not rendered")
+    act(() => {
+      swatch.click()
+    })
+
+    expect(fillOf(facade)).toBe(tinycolor2(firstGroup).toHexString())
+    act(() => {
+      facade.commands.undo()
+    })
+    expect(fillOf(facade)).toBe("#000000")
+  })
+
+  it("6.13: the popover exposes the eyedropper and preview controls", () => {
+    const { facade, utils } = setup()
+    addAndSelect(facade, rectShape())
+    const dialog = openFillPicker(utils)
+    const eyedropper = dialog.querySelector('[aria-label="Pick color from screen"]')
+    expect(eyedropper).not.toBeNull()
+    // jsdom has no EyeDropper API → the button renders disabled there.
+    expect(eyedropper?.hasAttribute("disabled")).toBe(true)
   })
 })
 

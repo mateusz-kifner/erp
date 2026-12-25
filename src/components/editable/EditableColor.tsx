@@ -105,7 +105,13 @@ const EditableColor = (props: EditableColorProps) => {
   const setColorViaString = (val: string) => {
     setColorText(val);
     const valHSV = tinycolor(val).toHsv();
-    setColor((prev) => (equalHSV(valHSV, prev) ? prev : valHSV));
+    // The kit's HSVA convention is a RATIO hue (0–1) — the initial state and
+    // the [value] effect normalize with `/ 360`; a typed hex must too, or
+    // the HueSlider thumb lands at `h * 360` = up to 129600px, off the
+    // 360px track (the picker looks broken after typing a colored hex).
+    setColor((prev) =>
+      equalHSV(valHSV, prev) ? prev : { ...valHSV, h: valHSV.h / 360 },
+    );
   };
 
   const setColorViaHSVObj = (val: ColorFormats.HSVA) => {

@@ -43,9 +43,42 @@
 //     contract; all three closers are idempotent no-ops when no window is
 //     open (recorded robustness judgment).
 //
+// Recorded 6.13/6.14e judgments (TODO 2026-12-25 — picker revision, operator
+// asleep; best judgment, undoable):
+//   - 6.14e ROOT CAUSE + FIX: the picker state used to be re-derived from the
+//     committed hex on EVERY render (`toPickerHsva` in ColorField). Hex
+//     cannot carry hue when saturation is 0, and the default style's fill IS
+//     black — so every hue-drag step committed #000000, re-derived h=0, and
+//     the thumb snapped back: the slider was dead on any achromatic fill
+//     (the first thing a user meets). The popover body now holds INTERNAL
+//     HSVA state (the kit's own InputColor/useColor pattern — the reason the
+//     legacy picker never had this bug), re-initialized on every open
+//     (Radix unmounts PopoverContent when closed). A hue scrub on an
+//     achromatic color therefore moves the thumb and keeps the hue until
+//     saturation/value make it visible — standard HSV-picker semantics.
+//   - a drag step that would not change the committed value dispatches
+//     NOTHING (no empty undo entry from an achromatic hue scrub).
+//   - 6.13 capability parity with the legacy kit picker: the popover gained
+//     the kit's live preview strip (checkerboard + hex), the EYEDROPPER
+//     button (mantine useEyeDropper, same as InputColor), and the swatch
+//     PALETTE (the kit's ColorSwatches + colors.json — i18n-free, so the
+//     §10-entry-17 ban does not reach it; the toggle label is hard-coded
+//     English "Palette", the editor's string convention). Palette/eyedropper
+//     picks are DISCRETE commits (one undo entry each, like None/hex-Enter).
+//   - the kit's RGB/HSV numeric text columns are deliberately NOT ported:
+//     the row's hex input already covers exact entry, and 8 more numeric
+//     fields would re-create the InputColor layout the editor intentionally
+//     does not embed (recorded — trivially additive later if wanted).
+//   - the drag surfaces stay mouse-only (kit limitation, same as legacy);
+//     the keyboard paths are the hex/opacity inputs + undo. Kit components
+//     themselves are NOT touched — they are correct in their InputColor
+//     context and shared with legacy src/ + packages/ui.
+//
 // i18n: REMOVED by operator decision — hard-coded English strings, grouped
 // as constants at the top of the file (§5.3 convention).
-import { useMemo, useState, type ReactNode } from "react"
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react"
+import { useEyeDropper } from "@mantine/hooks"
+import { IconColorPicker } from "@tabler/icons-react"
 import tinycolor2, { type ColorFormats } from "tinycolor2"
 import {
   shapeWorldBox,
@@ -59,6 +92,8 @@ import {
 import Button from "@/components/ui/Button"
 import AlphaSlider from "@/components/ui/ColorPicker/AlphaSlider"
 import ColorArea from "@/components/ui/ColorPicker/ColorArea"
+import ColorSwatches from "@/components/ui/ColorPicker/ColorSwatches"
+import colors from "@/components/ui/ColorPicker/colors.json"
 import HueSlider from "@/components/ui/ColorPicker/HueSlider"
 import { Input } from "@/components/ui/Input"
 import { Label } from "@/components/ui/Label"
@@ -85,6 +120,10 @@ const FILL_COLOR_ARIA = "Fill color"
 const STROKE_COLOR_ARIA = "Stroke color"
 const FILL_NONE_ARIA = "Set fill to none"
 const STROKE_NONE_ARIA = "Set stroke to none"
+/** 6.13 parity — the eyedropper + palette controls (hard-coded English,
+ *  the editor's string convention; the legacy kit labels came from i18n). */
+const EYEDROPPER_ARIA = "Pick color from screen"
+const PALETTE_LABEL = "Palette"
 
 /** §2.1.6 — the opacity rows (hard-coded English per the adjudication). */
 const FILL_OPACITY_LABEL = "Fill opacity"
@@ -219,7 +258,6 @@ function ColorField({
    *  strokeOpacity; derived from colorKey, not a second prop). */
   const isFill = colorKey === "fill"
 
-  const hsva = toPickerHsva(color, opacity)
   const pct = Math.round(opacity * 100)
 
   const commitHex = (): void => {
@@ -256,34 +294,6 @@ function ColorField({
     setOpacityDraft(null)
   }
 
-  /** One ColorArea/HueSlider drag step → transient set-style (live preview;
-   *  the bus's coalescing window keeps it ONE undo entry per scrub, §2.1.3).
-   *  HEX ONLY — the picker state's alpha channel is the committed opacity
-   *  carried through untouched, so a color scrub can never touch it. */
-  const pickFromPicker = (next: ColorFormats.HSVA): void => {
-    const hex = tinycolor2.fromRatio(next).toHexString()
-    onLive(isFill ? { fill: hex } : { stroke: hex })
-  }
-
-  /** One AlphaSlider drag step → transient opacity patch (§2.1.6: the kit
-   *  part's x IS the alpha ratio; hex untouched — alpha never baked). */
-  const pickAlpha = (next: ColorFormats.HSVA): void => {
-    const a = clamp01(next.a)
-    onLive(isFill ? { fillOpacity: a } : { strokeOpacity: a })
-  }
-
-  // Scrub end (mantine useMove flips `active`): close the transient window.
-  // The requestAnimationFrame safety net covers the recorded stray-rAF
-  // race — the last pointermove's rAF callback can dispatch AFTER this
-  // close and re-open the window; rAF callbacks run in schedule order
-  // (the stray was scheduled first), so a second close next frame
-  // re-closes it. endGesture is a no-op when no window is open.
-  const handlePartActive = (active: boolean): void => {
-    if (active) return
-    onGestureEnd()
-    requestAnimationFrame(() => onGestureEnd())
-  }
-
   return (
     <div className="flex flex-col gap-1">
       <Label htmlFor={hexInputId} label={label} />
@@ -306,23 +316,14 @@ function ColorField({
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-auto p-3">
-            <div className="flex flex-col gap-3">
-              <ColorArea
-                value={hsva}
-                onChange={pickFromPicker}
-                onActive={handlePartActive}
-              />
-              <HueSlider
-                value={hsva}
-                onChange={pickFromPicker}
-                onActive={handlePartActive}
-              />
-              <AlphaSlider
-                value={hsva}
-                onChange={pickAlpha}
-                onActive={handlePartActive}
-              />
-            </div>
+            <ColorPickerPopover
+              color={color}
+              opacity={opacity}
+              isFill={isFill}
+              onCommit={onCommit}
+              onLive={onLive}
+              onGestureEnd={onGestureEnd}
+            />
           </PopoverContent>
         </Popover>
         <Input
@@ -381,6 +382,207 @@ function ColorField({
         />
         <span className="text-sm text-muted-foreground">%</span>
       </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// ColorPickerPopover — the fill/stroke picker body (6.13 revision)
+// ---------------------------------------------------------------------------
+
+interface ColorPickerPopoverProps {
+  /** The committed color (null = SVG none). */
+  color: string | null
+  /** The committed opacity (0–1) — the picker's alpha channel's source. */
+  opacity: number
+  /** Which Style field this picker edits (fill vs stroke). */
+  isFill: boolean
+  /** Discrete commit (palette swatch, eyedropper) — one undo entry. */
+  onCommit: (patch: Partial<Style>) => void
+  /** Live picker drag — transient coalescing (one undo entry per scrub). */
+  onLive: (patch: Partial<Style>) => void
+  /** Closes the panel's transient gesture window (scrub end). */
+  onGestureEnd: () => void
+}
+
+/** The popover body: kit ColorArea + HueSlider + AlphaSlider over the kit's
+ *  internal-state pattern, plus the 6.13 parity additions (live preview
+ *  strip, eyedropper, swatch palette).
+ *
+ *  6.14e: the HSVA state is INTERNAL — re-derived from the props only at
+ *  mount (Radix unmounts PopoverContent on close, so every open starts from
+ *  the committed truth). Deriving it per render instead made the hue slider
+ *  dead on achromatic fills: hex carries no hue at s=0, so the drag's
+ *  commit collapsed back to h=0 and the thumb snapped to the track start.
+ *
+ *  The drag handlers below are STABLE and read state through refs — see the
+ *  comment at the refs for why (mantine useMove leaks its first-mount
+ *  mousedown listener under React 19 StrictMode; the kit parts' callbacks
+ *  can therefore fire from a mount-frozen closure). */
+function ColorPickerPopover({
+  color,
+  opacity,
+  isFill,
+  onCommit,
+  onLive,
+  onGestureEnd,
+}: ColorPickerPopoverProps) {
+  const [hsva, setHsva] = useState<ColorFormats.HSVA>(() =>
+    toPickerHsva(color, opacity)
+  )
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const { supported, open: openEyeDropper } = useEyeDropper()
+
+  // The kit parts' drag callbacks may fire from a MOUNT-FROZEN closure:
+  // mantine's useMove binds its mousedown listener in an effect whose cleanup
+  // skips removeEventListener while `ref.current` is null — and React 19's
+  // StrictMode remount simulation runs exactly that cleanup with the ref
+  // detached, leaking the first listener onto the element for the part's
+  // whole life (verified in-browser via DOM-level listener tracing: the
+  // leaked mount-time listener is the one that fires, so the part's `value`
+  // prop inside its callback is stale across gestures). The handlers below
+  // are therefore STABLE — the parts' useMove effect never re-registers, and
+  // leaked or not, every firing listener calls the same function — reading
+  // all mutable inputs through refs assigned during render. Each part handler
+  // trusts ONLY the fields its part derives from the pointer (ColorArea:
+  // s/v, HueSlider: h, AlphaSlider: a); everything else comes from the
+  // picker's latest state.
+  const hsvaRef = useRef(hsva)
+  hsvaRef.current = hsva
+  const latestRef = useRef({ color, opacity, isFill, onLive, onGestureEnd })
+  latestRef.current = { color, opacity, isFill, onLive, onGestureEnd }
+
+  /** One ColorArea/HueSlider drag step → internal state + transient set-style
+   *  (live canvas preview; the bus's coalescing window keeps it ONE undo
+   *  entry per scrub, §2.1.3). HEX ONLY — alpha rides the separate opacity
+   *  field, never baked (a color scrub can never touch it). A step whose hex
+   *  equals the committed color dispatches NOTHING — an achromatic hue scrub
+   *  moves the thumb without spewing empty undo entries. */
+  const pickColor = useCallback((next: ColorFormats.HSVA): void => {
+    const { color: committed, isFill: fill, onLive: live } = latestRef.current
+    setHsva(next)
+    const hex = tinycolor2.fromRatio(next).toHexString()
+    if (hex === committed) return
+    live(fill ? { fill: hex } : { stroke: hex })
+  }, [])
+
+  /** One AlphaSlider drag step → transient opacity patch (§2.1.6: the kit
+   *  part's x IS the alpha ratio; hex untouched — alpha never baked). */
+  const pickAlpha = useCallback((next: ColorFormats.HSVA): void => {
+    const { opacity: current, isFill: fill, onLive: live } = latestRef.current
+    setHsva(next)
+    const a = clamp01(next.a)
+    if (a === current) return
+    live(fill ? { fillOpacity: a } : { strokeOpacity: a })
+  }, [])
+
+  /** Per part: only the pointer-derived fields are trusted from `next`; the
+   *  rest rides the picker's latest state (see the refs comment above). */
+  const handleAreaChange = useCallback(
+    (next: ColorFormats.HSVA): void => {
+      pickColor({ ...hsvaRef.current, s: next.s, v: next.v })
+    },
+    [pickColor]
+  )
+  const handleHueChange = useCallback(
+    (next: ColorFormats.HSVA): void => {
+      pickColor({ ...hsvaRef.current, h: next.h })
+    },
+    [pickColor]
+  )
+  const handleAlphaChange = useCallback(
+    (next: ColorFormats.HSVA): void => {
+      pickAlpha({ ...hsvaRef.current, a: next.a })
+    },
+    [pickAlpha]
+  )
+
+  /** A palette swatch or an eyedropper pick: a DISCRETE action — one undo
+   *  entry (the None/hex-Enter semantics), not a gesture scrub. */
+  const pickHex = (hex: string): void => {
+    const parsed = tinycolor2(hex)
+    if (!parsed.isValid()) return
+    const hsv = parsed.toHsv()
+    setHsva({ h: hsv.h / 360, s: hsv.s, v: hsv.v, a: clamp01(opacity) })
+    setPaletteOpen(false)
+    onCommit(isFill ? { fill: parsed.toHexString() } : { stroke: parsed.toHexString() })
+  }
+
+  const pickFromEyeDropper = async (): Promise<void> => {
+    try {
+      const result = await openEyeDropper()
+      if (result?.sRGBHex !== undefined) pickHex(result.sRGBHex)
+    } catch {
+      // The EyeDropper API rejects when the user cancels (Escape) — nothing
+      // to do (the InputColor kit swallows the same rejection).
+    }
+  }
+
+  // Scrub end (mantine useMove flips `active`): close the transient window.
+  // The requestAnimationFrame safety net covers the recorded stray-rAF
+  // race — the last pointermove's rAF callback can dispatch AFTER this
+  // close and re-open the window; rAF callbacks run in schedule order
+  // (the stray was scheduled first), so a second close next frame
+  // re-closes it. endGesture is a no-op when no window is open.
+  const handlePartActive = useCallback((active: boolean): void => {
+    if (active) return
+    latestRef.current.onGestureEnd()
+    requestAnimationFrame(() => latestRef.current.onGestureEnd())
+  }, [])
+
+  const previewColor = tinycolor2.fromRatio(hsva)
+
+  return (
+    <div className="flex w-[360px] flex-col gap-3">
+      {/* 6.13 parity — the kit's live preview strip (checkerboard so alpha
+          reads) + hex readout + eyedropper (InputColor's pattern). */}
+      <div className="flex items-center gap-2">
+        <div
+          className="h-8 flex-1 overflow-hidden rounded"
+          style={{
+            background:
+              'url("/assets/checkerboard.svg") 0px 0px/16px 16px repeat',
+          }}
+        >
+          <div
+            className="h-full w-full"
+            style={{ background: previewColor.toRgbString() }}
+          />
+        </div>
+        <span className="font-mono text-xs text-stone-950 dark:text-stone-200">
+          {previewColor.toHexString()}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="h-8 w-8 shrink-0"
+          aria-label={EYEDROPPER_ARIA}
+          disabled={!supported}
+          onClick={() => {
+            void pickFromEyeDropper()
+          }}
+        >
+          <IconColorPicker />
+        </Button>
+      </div>
+      <ColorArea value={hsva} onChange={handleAreaChange} onActive={handlePartActive} />
+      <HueSlider value={hsva} onChange={handleHueChange} onActive={handlePartActive} />
+      <AlphaSlider value={hsva} onChange={handleAlphaChange} onActive={handlePartActive} />
+      {/* 6.13 parity — the kit's swatch palette (colors.json; ColorSwatches
+          is i18n-free, so the §10-entry-17 ban does not reach it). */}
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full"
+        aria-expanded={paletteOpen}
+        onClick={() => setPaletteOpen((open) => !open)}
+      >
+        {PALETTE_LABEL}
+      </Button>
+      {paletteOpen && (
+        <ColorSwatches colors={colors} onClick={pickHex} className="max-h-56" />
+      )}
     </div>
   )
 }
