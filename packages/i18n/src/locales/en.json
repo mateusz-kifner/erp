@@ -407,5 +407,171 @@
     "show_help": "Show / hide this help",
     "typing_note": "Shortcuts never fire while you are typing in a field.",
     "scoped_note": "Some pages (the SVG editor) define their own canvas-scoped shortcuts — V/R/C/L tools, arrows, Ctrl+Z, +/-/0."
+  },
+  "welcome": {
+    "button_label": "Welcome guide",
+    "title": "Welcome to BlueVoid ERP",
+    "subtitle": "A guided tour of every page — how the app fits together and what each section does.",
+    "sections_label": "Guide sections",
+    "skip": "Skip tour",
+    "previous": "Previous",
+    "next": "Next",
+    "open_page": "Open page",
+    "overview": {
+      "title": "How BlueVoid ERP fits together",
+      "body": "BlueVoid ERP is an order-driven workspace: customers place orders, orders carry products and assigned workers, and the rest of the app — tasks, calendar, expenses, email, chat — hangs off that core.",
+      "points": [
+        "Signing in: Discord or an email magic link when the operator enables them; in demo mode a one-click demo sign-in goes straight in, and the database reseeds itself every 24 hours.",
+        "Roles gate the surface — employees see the working sections; managers additionally get users and global properties; the debug toggle in Settings reveals the extra nav entries.",
+        "The left rail navigates sections; the header carries global search (Ctrl+K or /), the notifications bell, live chat and settings.",
+        "Opening a record spawns a workspace pane on the right — records open side by side as tabs, like a desktop.",
+        "Keyboard shortcuts cover the obvious actions: Alt+1…Alt+0 jump between sections, Alt+N creates, ? opens the cheat-sheet.",
+        "The interface is bilingual (English / Polski) — switch the language in Settings."
+      ]
+    },
+    "sections": {
+      "tasks": {
+        "title": "Tasks",
+        "description": "The home page — /erp lands here. Your orders as a work queue: a grid with search, completion-date sorting and pagination; selecting a row opens its task view — properties, linked emails and order spreadsheets — in the workspace.",
+        "actions": [
+          "Search orders by name or notes",
+          "Sort by completion date (ascending / descending)",
+          "Select a row to open the task view with its properties, emails and spreadsheets",
+          "Jump to the full order page from the task view"
+        ]
+      },
+      "customers": {
+        "title": "Customers",
+        "description": "The customer registry: a paginated list; selecting a customer opens its full record — contact details, address and notes — in the workspace pane.",
+        "actions": [
+          "Browse and page through the customer list",
+          "Add a customer with the + button (or Alt+N)",
+          "Select a customer to edit its record inline",
+          "Manage the customer's address"
+        ]
+      },
+      "orders": {
+        "title": "Orders",
+        "description": "The order book — the heart of the app. A spreadsheet grid of all orders, plus a detail workspace with four views (properties, customer contact, production, linked emails) alongside any order spreadsheets.",
+        "actions": [
+          "Work the order grid spreadsheet-style",
+          "Create an order with the add action",
+          "Follow an order through its statuses — planned, accepted, in production, wrapped, sent (or rejected / archived)",
+          "Switch between the properties, contact, production and email views"
+        ]
+      },
+      "products": {
+        "title": "Products",
+        "description": "The product catalogue — the items you sell and produce, each with colors and sizes. Orders reference products, and the warehouse view lists the same records as stock.",
+        "actions": [
+          "Browse the product list",
+          "Add a product with the + button (or Alt+N)",
+          "Edit a product's details, colors and sizes"
+        ]
+      },
+      "expenses": {
+        "title": "Expenses",
+        "description": "Cost tracking: expense records with a name, a total cost and line items (name + amount), edited in the workspace pane.",
+        "actions": [
+          "Browse the expense list",
+          "Add an expense with the + button (or Alt+N)",
+          "Edit an expense's line items and total"
+        ]
+      },
+      "calendar": {
+        "title": "Calendar",
+        "description": "A read-only view of order completion dates: a month or week grid, filtered to your orders or everyone's. Click a day's order to open it (right-click opens the other view — order or task).",
+        "actions": [
+          "Switch between month and week views",
+          "Move between periods (previous / next / today)",
+          "Toggle between your orders and all orders",
+          "Click an order cell to open the order or its task"
+        ]
+      },
+      "chat": {
+        "title": "Live chat",
+        "description": "Real-time messaging over server-sent events: a conversation list, threads with presence dots, optimistic sends that reconcile live, and direct-message / group creation.",
+        "actions": [
+          "Pick a conversation and read the thread",
+          "Send a message — it arrives live for everyone online",
+          "Start a new conversation or DM with the + button (or Alt+N)",
+          "See who is online"
+        ]
+      },
+      "email": {
+        "title": "Email",
+        "description": "A full email client: folders (INBOX, Starred, Sent, Drafts, Archive, Trash plus synced folders), a threaded reading pane, compose with attachments, and manual IMAP sync from the sidebar.",
+        "actions": [
+          "Browse folders and unread counts",
+          "Read messages, follow threads, toggle read / star",
+          "Compose, reply and attach files — drafts autosave while you type",
+          "Sync the mailbox from the sidebar panel",
+          "Manage IMAP credentials (and Google connect when the operator enables it) in Settings"
+        ]
+      },
+      "settings": {
+        "title": "Settings",
+        "description": "Your account and app options: sign out, language, theme, email credentials, manager links (users, global properties) and per-section preference flags (navigation, calendar, misc). The debug toggle also reveals the component test pages.",
+        "actions": [
+          "Switch language and theme",
+          "Open email credentials (IMAP / Google connect)",
+          "Tune navigation and calendar defaults",
+          "Sign out"
+        ]
+      },
+      "svg_editor": {
+        "title": "SVG editor",
+        "description": "A local-files SVG editor: draw rectangles, circles and lines; move, scale and rotate with snapping and guides; style fill, stroke and opacity; manage layers and z-order; resize the canvas; download the result. Your work autosaves as a local draft.",
+        "actions": [
+          "Pick tools — V select, R rectangle, C circle, L line",
+          "Edit geometry numerically; snap and guides while dragging",
+          "Style fill, stroke and opacity; reorder layers",
+          "New, open and download SVG files"
+        ]
+      },
+      "warehouse": {
+        "title": "Warehouse",
+        "description": "The stock overview: the same product records as the catalogue, listed with their full column set for a quick inventory read.",
+        "actions": [
+          "Search and scan product names",
+          "Expand a row for the full product record"
+        ]
+      },
+      "users": {
+        "title": "Users",
+        "description": "Staff accounts (manager gate): the people orders get assigned to and you can chat with. Linked from Settings, and in the nav rail when debug mode is on.",
+        "actions": [
+          "Browse the user list",
+          "Add a user with the + button (or Alt+N)",
+          "Edit a user's details and role"
+        ]
+      },
+      "global_properties": {
+        "title": "Global properties",
+        "description": "Shared setting data (manager gate): categorized reference records used across the app. Reached from the Settings page.",
+        "actions": [
+          "Browse the records by category",
+          "Add a record with the + button",
+          "Edit a record's values"
+        ]
+      },
+      "sign_in": {
+        "title": "Signing in",
+        "description": "The auth page offers Discord sign-in and an email magic link when the operator enables them. In demo mode a one-click demo sign-in goes straight in — no email needed. After signing out you land on the project root page.",
+        "actions": [
+          "Continue with Discord (when enabled)",
+          "Request an email magic link",
+          "Use the one-click demo sign-in in demo mode"
+        ]
+      },
+      "barcode": {
+        "title": "Barcode scanner",
+        "description": "A webcam barcode reader — a hidden surface with no nav entry, reachable by direct URL (/erp/barcode/scanner), like the legacy app. Point the camera at a code and it is validated on screen.",
+        "actions": [
+          "Open /erp/barcode/scanner directly",
+          "Scan with the webcam — results validate on screen"
+        ]
+      }
+    }
   }
 }

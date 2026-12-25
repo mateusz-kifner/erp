@@ -407,5 +407,171 @@
     "show_help": "Pokaż / ukryj tę pomoc",
     "typing_note": "Skróty nie działają podczas pisania w polu.",
     "scoped_note": "Niektóre strony (edytor SVG) mają własne skróty w obszarze płótna — narzędzia V/R/C/L, strzałki, Ctrl+Z, +/-/0."
+  },
+  "welcome": {
+    "button_label": "Samouczek",
+    "title": "Witamy w BlueVoid ERP",
+    "subtitle": "Interaktywny przewodnik po każdej stronie — jak działa aplikacja i co robi każda sekcja.",
+    "sections_label": "Sekcje przewodnika",
+    "skip": "Pomiń przewodnik",
+    "previous": "Wstecz",
+    "next": "Dalej",
+    "open_page": "Otwórz stronę",
+    "overview": {
+      "title": "Jak działa BlueVoid ERP",
+      "body": "BlueVoid ERP to oparte na zamówieniach środowisko pracy: klienci składają zamówienia, zamówienia niosą produkty i przypisane osoby, a reszta aplikacji — zadania, kalendarz, wydatki, e-mail, czat — opiera się na tej podstawie.",
+      "points": [
+        "Logowanie: Discord lub magiczny link e-mail, gdy operator je włączy; w trybie demo jedno kliknięcie wpuszcza Cię do środka, a baza danych odświeża się sama co 24 godziny.",
+        "Role ograniczają widoczność — pracownicy widzą sekcje robocze; managerowie dodatkowo użytkowników i właściwości globalne; przełącznik debugowania w Ustawieniach odsłania dodatkowe pozycje nawigacji.",
+        "Lewa szyna nawiguje po sekcjach; nagłówek niesie globalne wyszukiwanie (Ctrl+K lub /), dzwonek powiadomień, czat na żywo i ustawienia.",
+        "Otwarcie rekordu tworzy panel roboczy po prawej — rekordy otwierają się obok siebie jako karty, niczym w pulpicie.",
+        "Skróty klawiszowe pokrywają oczywiste akcje: Alt+1…Alt+0 przeskakuje między sekcjami, Alt+N tworzy, ? otwiera pomoc klawiszową.",
+        "Interfejs jest dwujęzyczny (polski / angielski) — język przełączysz w Ustawieniach."
+      ]
+    },
+    "sections": {
+      "tasks": {
+        "title": "Zadania",
+        "description": "Strona główna — /erp trafia tu domyślnie. Twoje zamówienia jako kolejka pracy: siatka z wyszukiwarką, sortowaniem po dacie zakończenia i stronicowaniem; wybór wiersza otwiera w panelu roboczym widok zadania — właściwości, powiązane e-maile i arkusze zamówienia.",
+        "actions": [
+          "Szukaj zamówień po nazwie lub notatkach",
+          "Sortuj po dacie zakończenia (rosnąco / malejąco)",
+          "Wybierz wiersz, aby otworzyć widok zadania z właściwościami, e-mailami i arkuszami",
+          "Przeskocz do pełnej strony zamówienia z widoku zadania"
+        ]
+      },
+      "customers": {
+        "title": "Klienci",
+        "description": "Rejestr klientów: stronicowana lista; wybór klienta otwiera w panelu roboczym jego pełny rekord — dane kontaktowe, adres i notatki.",
+        "actions": [
+          "Przeglądaj listę klientów i stronicuj ją",
+          "Dodaj klienta przyciskiem + (lub Alt+N)",
+          "Wybierz klienta, aby edytować jego rekord bezpośrednio",
+          "Zarządzaj adresem klienta"
+        ]
+      },
+      "orders": {
+        "title": "Zamówienia",
+        "description": "Księga zamówień — serce aplikacji. Siatka arkusza ze wszystkimi zamówieniami oraz panel szczegółów z czterema widokami (właściwości, kontakt do klienta, produkcja, powiązane e-maile) i arkuszami zamówienia.",
+        "actions": [
+          "Pracuj na siatce zamówień niczym w arkuszu",
+          "Utwórz zamówienie akcją dodawania",
+          "Prowadź zamówienie przez jego statusy — Planowane, Zaakceptowane, W produkcji, Zapakowane, Wysłane (lub Odrzucone / Archiwizowane)",
+          "Przełączaj się między widokami właściwości, kontaktu, produkcji i e-maili"
+        ]
+      },
+      "products": {
+        "title": "Produkty",
+        "description": "Katalog produktów — rzeczy, które sprzedajesz i produkujesz, każdy z kolorami i rozmiarami. Zamówienia odwołują się do produktów, a widok magazynu wyświetla te same rekordy jako stany magazynowe.",
+        "actions": [
+          "Przeglądaj listę produktów",
+          "Dodaj produkt przyciskiem + (lub Alt+N)",
+          "Edytuj szczegóły, kolory i rozmiary produktu"
+        ]
+      },
+      "expenses": {
+        "title": "Wydatki",
+        "description": "Ewidencja kosztów: rekordy wydatków z nazwą, łącznym kosztem i pozycjami (nazwa + kwota), edytowane w panelu roboczym.",
+        "actions": [
+          "Przeglądaj listę wydatków",
+          "Dodaj wydatek przyciskiem + (lub Alt+N)",
+          "Edytuj pozycje i kwotę łączną wydatku"
+        ]
+      },
+      "calendar": {
+        "title": "Kalendarz",
+        "description": "Widok tylko do odczytu dat zakończenia zamówień: siatka miesięczna lub tygodniowa, filtrowana do Twoich zamówień lub wszystkich. Kliknięcie zamówienia w dniu otwiera je (prawy przycisk myszy otwiera drugi widok — zamówienie lub zadanie).",
+        "actions": [
+          "Przełączaj między widokiem miesiąca i tygodnia",
+          "Przechodź między okresami (wstecz / dalej / dziś)",
+          "Przełączaj między swoimi zamówieniami a wszystkimi",
+          "Kliknij pole zamówienia, aby otworzyć zamówienie lub jego zadanie"
+        ]
+      },
+      "chat": {
+        "title": "Czaty",
+        "description": "Wiadomości w czasie rzeczywistym przez server-sent events: lista rozmów, wątki z kropkami dostępności, wysyłka optymistyczna uzgadniana na żywo oraz tworzenie rozmów prywatnych i grupowych.",
+        "actions": [
+          "Wybierz rozmowę i przeczytaj wątek",
+          "Wyślij wiadomość — trafia na żywo do wszystkich online",
+          "Rozpocznij nową rozmowę lub DM przyciskiem + (lub Alt+N)",
+          "Sprawdź, kto jest online"
+        ]
+      },
+      "email": {
+        "title": "E-maile",
+        "description": "Pełny klient e-mail: foldery (INBOX, Gwiazdki, Wysłane, Szkice, Archiwum, Kosz plus zsynchronizowane foldery), wątkowany panel odczytu, tworzenie wiadomości z załącznikami i ręczna synchronizacja IMAP z panelu bocznego.",
+        "actions": [
+          "Przeglądaj foldery i liczniki nieprzeczytanych",
+          "Czytaj wiadomości, podążaj za wątkami, przełączaj przeczytane / gwiazdki",
+          "Twórz, odpowiadaj i dodawaj załączniki — szkice zapisują się automatycznie podczas pisania",
+          "Synchronizuj skrzynkę z panelu bocznego",
+          "Zarządzaj poświadczeniami IMAP (i połączeniem z Google, gdy operator je włączy) w Ustawieniach"
+        ]
+      },
+      "settings": {
+        "title": "Ustawienia",
+        "description": "Twoje konto i opcje aplikacji: wylogowanie, język, motyw, poświadczenia e-mail, linki managera (użytkownicy, właściwości globalne) oraz preferencje sekcji (nawigacja, kalendarz, różne). Przełącznik debugowania odsłania też strony testowe komponentów.",
+        "actions": [
+          "Przełączaj język i motyw",
+          "Otwórz poświadczenia e-mail (IMAP / połączenie z Google)",
+          "Dostosuj domyślne ustawienia nawigacji i kalendarza",
+          "Wyloguj się"
+        ]
+      },
+      "svg_editor": {
+        "title": "Edytor SVG",
+        "description": "Edytor SVG działający na lokalnych plikach: rysuj prostokąty, koła i linie; przenieś, przeskaluj i obróć z przyciąganiem i prowadnicami; stylizuj wypełnienie, obrys i krycie; zarządzaj warstwami i kolejnością; zmieniaj rozmiar płótna; pobierz gotowy plik. Praca zapisuje się automatycznie jako lokalny szkic.",
+        "actions": [
+          "Wybieraj narzędzia — V zaznaczanie, R prostokąt, C koło, L linia",
+          "Edytuj geometrię liczbowo; przyciąganie i prowadnice podczas przeciągania",
+          "Stylizuj wypełnienie, obrys i krycie; zmieniaj kolejność warstw",
+          "Twórz, otwieraj i pobieraj pliki SVG"
+        ]
+      },
+      "warehouse": {
+        "title": "Magazyn",
+        "description": "Przegląd stanów: te same rekordy produktów co w katalogu, wylistowane z pełnym zestawem kolumn do szybkiego odczytu inwentarza.",
+        "actions": [
+          "Szukaj i przeglądaj nazwy produktów",
+          "Rozwiń wiersz, aby zobaczyć pełny rekord produktu"
+        ]
+      },
+      "users": {
+        "title": "Pracownicy",
+        "description": "Konta pracowników (brama managera): osoby, do których przypisywane są zamówienia i z którymi możesz rozmawiać na czatach. Linki w Ustawieniach oraz na szynie nawigacji, gdy włączony jest tryb debugowania.",
+        "actions": [
+          "Przeglądaj listę użytkowników",
+          "Dodaj użytkownika przyciskiem + (lub Alt+N)",
+          "Edytuj dane i rolę użytkownika"
+        ]
+      },
+      "global_properties": {
+        "title": "Właściwości globalne",
+        "description": "Wspólne dane ustawień (brama managera): kategoryzowane rekordy referencyjne używane w całej aplikacji. Dostęp ze strony Ustawienia.",
+        "actions": [
+          "Przeglądaj rekordy według kategorii",
+          "Dodaj rekord przyciskiem +",
+          "Edytuj wartości rekordu"
+        ]
+      },
+      "sign_in": {
+        "title": "Logowanie",
+        "description": "Strona logowania oferuje Discorda i magiczny link e-mail, gdy operator je włączy. W trybie demo jedno kliknięcie wpuszcza Cię do środka — bez e-maila. Po wylogowaniu trafiaasz na stronę główną projektu.",
+        "actions": [
+          "Kontynuuj z Discordem (gdy włączone)",
+          "Poproś o magiczny link e-mail",
+          "Użyj jedno kliknięcia demo logowania w trybie demo"
+        ]
+      },
+      "barcode": {
+        "title": "Skaner kodów",
+        "description": "Czytnik kodów kreskowych z kamery — ukryta strona bez pozycji w nawigacji, dostępna tylko pod bezpośrednim adresem URL (/erp/barcode/scanner), jak w starej aplikacji. Skieruj kamerę na kod, a zostanie on sprawdzony na ekranie.",
+        "actions": [
+          "Otwórz bezpośrednio /erp/barcode/scanner",
+          "Skanuj kamerą — wyniki są sprawdzane na ekranie"
+        ]
+      }
+    }
   }
 }
