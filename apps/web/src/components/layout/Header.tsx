@@ -20,7 +20,11 @@
 // - 6.6 addition: a help-circle button (the welcome guide's manual entry)
 //   joins the action cluster between the notifications bell and the
 //   settings gear — styled like its neighbours. The legacy Header had no
-//   help affordance (recorded deviation).
+//   help affordance (recorded deviation). DESKTOP-ONLY (`hidden
+//   md:inline-flex`, recorded): at 390px the cluster with the fifth button
+//   measures 444/390 — the settings gear clips; hidden, it returns to the
+//   baseline 392/390 (the gear fits). Mobile re-opens the guide through
+//   the Settings entry, which keeps every device covered.
 import { useTranslation } from "@bluevoid/i18n"
 import Button, { buttonVariants } from "@/components/ui/Button"
 import { useWelcomeGuide } from "@/components/welcome/WelcomeGuideProvider"
@@ -106,7 +110,7 @@ const Header = () => {
             size="icon"
             onClick={openGuide}
             aria-label={t.welcome.button_label}
-            className="rounded-full border-stone-800 bg-stone-800 hover:bg-stone-700 hover:text-stone-50"
+            className="hidden rounded-full border-stone-800 bg-stone-800 hover:bg-stone-700 hover:text-stone-50 md:inline-flex"
           >
             <IconHelpCircle className="stroke-gray-200" />
           </Button>
