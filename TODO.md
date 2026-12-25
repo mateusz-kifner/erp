@@ -25,7 +25,7 @@
 > The user said there is a papercut bug on a page but no more info was provided. Each subtask analyzes ONE page (or tight page group) of the running apps/web app with that limited information, attempts to find a bug, verifies the candidate bug is real and not expected behavior, then fixes it. Mark [x] when the hunt is done and any confirmed papercut is fixed; append "(clean)" when a thorough hunt found no real bug. Commit and push every fix.
 
 - [x] PC1 Layout components: Navigation, sidebar, header, app shell, theme controls (fixed: theme toggle now persists — mantine useLocalStorage function-updater path was storage-writing inside the setState updater and canceling itself under dev StrictMode; svg-editor nav brand row resolved by route segment instead of the mismatched `svgEditor` key, both trees for the theme fix)
-- [ ] PC2 Landing/root page (routes/index.tsx)
+- [x] PC2 Landing/root page (routes/index.tsx) (fixed: root ran no theme-init and sits outside the /auth + /erp themed shells, so it painted the light `:root` palette for every visitor — a dark-theme user landing here via the sign-in callback (`callbackURL=/`) got a white page while /auth and /erp rendered dark; added the sibling shells' `user-theme` init effect. Out of scope, recorded not built: the "Project ready!" scaffold copy and the absent enter-ERP link are an unbuilt landing page (missing feature); 404/ErrorPage shares the missing theme-init)
 - [ ] PC3 Sign-in page (auth/signin)
 - [ ] PC4 Auth utility pages (auth/error, auth/verify-request, auth/signin-redirect)
 - [ ] PC5 ERP dashboard (erp/index)

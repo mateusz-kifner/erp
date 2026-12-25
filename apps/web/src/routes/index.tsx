@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 import { LOCALES, useLocale, useTranslation } from "@bluevoid/i18n"
 
@@ -19,6 +20,18 @@ function App() {
   // locale (persisted in the bluevoid-locale cookie, <html lang> included).
   const t = useTranslation()
   const { locale, setLocale } = useLocale()
+
+  // Initialize theme (legacy `_app.tsx` effect — the copies in routes/auth.tsx
+  // and routes/erp.tsx). The root route sits outside both themed shells and
+  // ran no init at all, so it rendered the light `:root` palette for every
+  // visitor: a dark-theme user signed in (the magic-link callback lands on
+  // `/`) got a white page while /auth and /erp rendered dark. Same read of
+  // the stored `user-theme` flag as the sibling shells.
+  useEffect(() => {
+    const theme = localStorage.getItem("user-theme")
+    const htmlElement = document.querySelector("html")
+    htmlElement?.classList.add(theme === "0" ? "light" : "dark")
+  }, [])
 
   return (
     <div className="flex min-h-svh p-6">
