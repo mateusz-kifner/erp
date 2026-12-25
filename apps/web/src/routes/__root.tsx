@@ -27,6 +27,21 @@ export const Route = createRootRoute({
         rel: "stylesheet",
         href: appCss,
       },
+      // PWA installability (TODO Step 5): the manifest is the whole contract —
+      // Chrome/Edge install promotion no longer requires a service worker
+      // (dropped in 108/112), and iOS "Add to Home Screen" reads the manifest
+      // + apple-touch-icon. No service worker is registered on purpose: the
+      // app is DB-backed with live SSE events, so an offline cache needs
+      // product decisions the operator has not made (see
+      // docs/step5-pwa-adjudication.md).
+      {
+        rel: "manifest",
+        href: "/manifest.json",
+      },
+      {
+        rel: "apple-touch-icon",
+        href: "/bluevoid-192x192.png",
+      },
     ],
   }),
   // Stage F: the app-level error surfaces — the ported counterparts of
