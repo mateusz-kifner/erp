@@ -27,17 +27,29 @@
 // mounted below as `events`) and the engine seam wiring: `sync` now
 // passes the fan-out registry (./registry.ts) as the engine's onEvent,
 // the mount point S9's handoff reserved ("registry mounts on onEvent").
+//
+// Step 6.4 stage S11 (§7 row S11) adds the Google OAuth backend wiring:
+// `createImapClient` became async and speaks XOAUTH2 for oauth2
+// credentials (the §5.2 imapflow `auth.accessToken` path — imapflow
+// 1.0.164 runs AUTHENTICATE XOAUTH2 when given an access token, §1.4),
+// resolving the token through the S6 access-provider seam (production
+// registers the decrypting `getAccessToken` over `email_oauth_tokens`
+// from apps/web/src/server/router.ts); and the flag-gated
+// `email.google.status` procedure mounts below as `google`
+// (./oauth/procedures.ts — §5.1 gate 3).
 import { getDb } from "@bluevoid/db";
 import { users } from "@bluevoid/user/schema";
 import { employeeProcedure, router } from "@bluevoid/trpc";
 
 import IMAPService from "./imap";
 import { syncMailbox, SYNC_CONNECT_TIMEOUT_MS } from "./imap/sync";
+import { googleOauthRouter } from "./oauth/procedures";
 import { sendComposedEmail } from "./send";
 import { toPublicEmailCredential } from "./serializer";
 import { emailSyncStates } from "./schema";
 import { emailEventsRouter } from "./events";
 import { emailEventHub } from "./registry";
+import { getSmtpAccessTokenProvider } from "./smtp";
 
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
@@ -70,23 +82,64 @@ async function getImapAuth(currentUserId: string, credentialId: number) {
   return auth;
 }
 
-function createImapClient(
+/**
+ * The per-call IMAP client factory (the legacy per-call lifecycle —
+ * every IMAPService function connects/logouts its own client).
+ *
+ * S11 (plan §5.2/§5.3 step 3): oauth2 credentials speak XOAUTH2 —
+ * imapflow 1.0.164 runs `AUTHENTICATE XOAUTH2` when `auth.accessToken`
+ * is set (§1.4, verified in the dist; the wire proof in
+ * ./oauth/xoauth2.test.ts). The token resolves through the S6
+ * access-provider seam (the same provider the SMTP transport and the
+ * Sent APPEND consume — S6's handoff: "used for BOTH"): with no
+ * provider registered (the flag-off wiring posture) or no token, the
+ * factory fails LOUD with PRECONDITION_FAILED — never a silent
+ * empty-password login (the S6 design rule). Password credentials keep
+ * the byte-identical legacy shape.
+ *
+ * Async since S11 (the token resolution); every caller is an async
+ * procedure handler. Exported for the XOAUTH2 wire test.
+ */
+export async function createImapClient(
   auth: EmailCredential,
   timeouts?: { connectionTimeout?: number; greetingTimeout?: number },
 ) {
-  return new ImapFlow({
+  const options = {
     host: auth.host ?? "",
     port: auth.port ?? 993,
-    auth: {
-      user: auth.user ?? "",
-      pass: auth.password ?? "",
-    },
     secure: auth.secure ?? true,
     logger: Logger,
     // S9: the sync procedure bounds its connect phase (no socket
     // timeout — see ./imap/sync.ts); every legacy caller keeps the
     // unbounded shape.
     ...timeouts,
+  };
+
+  if (auth.authType === "oauth2") {
+    const provider = getSmtpAccessTokenProvider();
+    if (!provider) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message:
+          "Google OAuth is not enabled on this server — no access-token provider is registered",
+      });
+    }
+    const accessToken = await provider(auth.id);
+    if (!accessToken) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: `No Google access token for ${auth.user ?? "credential"} — reconnect the Google account in settings`,
+      });
+    }
+    return new ImapFlow({
+      ...options,
+      auth: { user: auth.user ?? "", accessToken },
+    });
+  }
+
+  return new ImapFlow({
+    ...options,
+    auth: { user: auth.user ?? "", pass: auth.password ?? "" },
   });
 }
 
@@ -115,7 +168,7 @@ export const emailRouter = router({
       const currentUserId = ctx.session.user.id;
       const auth = await getImapAuth(currentUserId, input);
 
-      const client = createImapClient(auth);
+      const client = await createImapClient(auth);
       return await IMAPService.fetchFolders(client);
     }),
 
@@ -125,7 +178,7 @@ export const emailRouter = router({
       const currentUserId = ctx.session.user.id;
       const auth = await getImapAuth(currentUserId, input);
 
-      const client = createImapClient(auth);
+      const client = await createImapClient(auth);
       return await IMAPService.fetchFolderTree(client);
     }),
 
@@ -143,7 +196,7 @@ export const emailRouter = router({
       const currentUserId = ctx.session.user.id;
       const auth = await getImapAuth(currentUserId, emailClientId);
 
-      const client = createImapClient(auth);
+      const client = await createImapClient(auth);
       return await IMAPService.fetchEmails(client, mailbox, take, skip);
     }),
 
@@ -160,7 +213,7 @@ export const emailRouter = router({
       const currentUserId = ctx.session.user.id;
       const auth = await getImapAuth(currentUserId, emailClientId);
 
-      const client = createImapClient(auth);
+      const client = await createImapClient(auth);
       // const mail = await fetchEmailByUid(client, emailId.toString(), mailbox);
       const mail = await IMAPService.downloadEmailByUid(
         client,
@@ -183,7 +236,7 @@ export const emailRouter = router({
       const currentUserId = ctx.session.user.id;
       const auth = await getImapAuth(currentUserId, emailClientId);
 
-      const client = createImapClient(auth);
+      const client = await createImapClient(auth);
       const mail = await IMAPService.transferEmailToDbByUId(
         client,
         emailId.toString(),
@@ -207,7 +260,7 @@ export const emailRouter = router({
       const currentUserId = ctx.session.user.id;
       const auth = await getImapAuth(currentUserId, emailClientId);
 
-      const client = createImapClient(auth);
+      const client = await createImapClient(auth);
       return await IMAPService.emailSearch(
         client,
         mailbox,
@@ -248,7 +301,7 @@ export const emailRouter = router({
     .mutation(async ({ ctx, input }) => {
       const auth = await getImapAuth(ctx.session.user.id, input.credentialId);
 
-      const client = createImapClient(auth, {
+      const client = await createImapClient(auth, {
         connectionTimeout: SYNC_CONNECT_TIMEOUT_MS,
         greetingTimeout: SYNC_CONNECT_TIMEOUT_MS,
       });
@@ -286,6 +339,19 @@ export const emailRouter = router({
       // null = never synced (the engine upserts the row on first sync).
       return row ?? null;
     }),
+
+  // -------------------------------------------------------------------------
+  // Step 6.4 S11 — the Google OAuth surface (plan §5.1 gate 3, §7 row
+  // S11 "flag-gated procedures"). `google.status` reports one assigned
+  // credential's connection state for the settings UI (S15) — flag-gated
+  // (FORBIDDEN when the wiring is off, before any DB work) and scoped
+  // through the caller's assignments (NOT_FOUND for foreign/unknown ids,
+  // the S2 existence-hiding rule). The procedure lives in
+  // ./oauth/procedures.ts; the token store it reads selects `expiresAt`
+  // only — no token material exists in any browser-facing payload.
+  // -------------------------------------------------------------------------
+
+  google: googleOauthRouter,
 
   // -------------------------------------------------------------------------
   // Step 6.4 S10 — the live-events surface (plan §6.2 "SSE push", §7

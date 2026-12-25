@@ -172,3 +172,16 @@ export const subscribeEmailEventsZodSchema = z
 export type SubscribeEmailEventsInput = z.infer<
   typeof subscribeEmailEventsZodSchema
 >;
+
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S11 — the Google OAuth status input (plan §5.1 gate 3,
+// §7 row S11 "flag-gated procedures"). The credential to inspect —
+// scoped through the caller's assignments server-side (NOT_FOUND for
+// foreign/unknown ids, the S2 existence-hiding rule). Plain-object
+// boundary (unknown keys strip — the schema's established rule).
+// ---------------------------------------------------------------------------
+
+export const googleStatusZodSchema = z.object({
+  credentialId: z.number().int().positive(),
+});
+export type GoogleStatusInput = z.infer<typeof googleStatusZodSchema>;

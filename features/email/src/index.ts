@@ -25,6 +25,31 @@ export {
   registerSmtpAccessTokenProvider,
   type SmtpAccessTokenProvider,
 } from "./smtp";
+// Step 6.4 S11: the Google OAuth backend (§5) — the token store
+// (getAccessToken is the production access-provider implementation the
+// apps/web root router registers into the S6 seam above, gated on the
+// full wiring) plus the pure protocol/route helpers the
+// /api/email/google/{start,callback} route shells consume. The
+// envelope crypto (./oauth/crypto.ts), the token-endpoint functions and
+// the status resolver are deliberately NOT exported: the encrypted-at-
+// rest detail and the exchange internals stay inside the package.
+export {
+  getAccessToken,
+  completeGoogleConnect,
+  type GoogleConnectResult,
+  type GoogleConnectFailureReason,
+} from "./oauth/store";
+export {
+  GOOGLE_OAUTH_STATE_COOKIE,
+  GOOGLE_OAUTH_STATE_TTL_SECONDS,
+  GOOGLE_OAUTH_SETTINGS_PATH,
+  isGoogleOAuthEnabled,
+  buildGoogleConsentUrl,
+  generateOAuthState,
+  classifyGoogleCallbackError,
+  stateCookieHeader,
+  parseCookieValue,
+} from "./oauth/google";
 // Step 6.4 S10: the live-events surface — the SSE fan-out registry +
 // push queue (server-side; the chat stage-B/C export pattern). The
 // client hook (apps/web useEmailEvents) consumes the SyncEvent TYPE via
