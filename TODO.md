@@ -52,4 +52,4 @@
 - [ ] PC26 Settings dev pages (settings/editable, settings/shadcn, settings/tests)
 - [ ] PC27 Email area (email index, mailboxes, message view)
 - [ ] PC28 SVG editor (erp/svg-editor — runs after the 6.14 stages land)
-- [ ] PC29 Carryover sweep: verified-real findings recorded by earlier PC stages as out of their scope (PC2: 404/ErrorPage missing theme-init; PC4: sign-in non-demo card 30rem overflow; PC5: header gear clips at 375px; plus anything later stages defer) — fix what is proven real, else mark (clean)
+- [ ] PC29 Carryover sweep: verified-real findings recorded by earlier PC stages as out of their scope (PC2: 404/ErrorPage missing theme-init; PC4: sign-in non-demo card 30rem overflow; PC5: header gear clips at 375px; PC6: collapsed nav rail clips the portaled 32rem panel leaving stray controls — verify intended design vs real papercut; plus anything later stages defer) — fix what is proven real, else mark (clean)
