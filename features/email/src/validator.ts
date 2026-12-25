@@ -142,3 +142,33 @@ export const syncMailboxZodSchema = z.object({
   mailbox: z.string().min(1).max(255).default("INBOX"),
 });
 export type SyncMailboxInput = z.infer<typeof syncMailboxZodSchema>;
+
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S10 — the email events subscription input (plan §6.2:
+// "`email.events.subscribe` subscription (input `{ credentialId? }`)").
+// `lastEventId` is the SSE resume cursor: the tRPC HTTP layer injects
+// it into the RAW input BEFORE parsing, from the `Last-Event-ID` header
+// or the `lastEventId` query param (stage-B report §2.0/§4) — hence
+// `.prefault({})`: the initial connect sends no input at all, and on
+// resume the injected value must survive into the parse. Chat
+// precedent: `subscribeEventsZodSchema` (features/chat/src/
+// validator.ts).
+// ---------------------------------------------------------------------------
+
+export const subscribeEmailEventsZodSchema = z
+  .object({
+    // Scope filter: when present, only this credential's events flow —
+    // validated against the caller's assignments (NOT_FOUND for
+    // foreign/unknown ids, the S2 existence-hiding rule). Absent =
+    // every credential assigned to the caller (the server filters at
+    // publish time either way). Positive ints only: ids are serial
+    // positives; anything else could never be assigned.
+    credentialId: z.number().int().positive().optional(),
+    // The tracked new-mail id (an `email_messages.id`) the client last
+    // saw — the SSE `Last-Event-ID` resume cursor.
+    lastEventId: z.string().optional(),
+  })
+  .prefault({});
+export type SubscribeEmailEventsInput = z.infer<
+  typeof subscribeEmailEventsZodSchema
+>;

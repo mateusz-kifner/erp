@@ -21,6 +21,12 @@
 // concern (this feature owns the credentials + the SMTP layer), unlike
 // the S2–S5 message-store procedures on emailMessageRouter. See
 // ./send.ts for the pipeline and ./smtp.ts for the transport.
+//
+// Step 6.4 stage S10 (same §7 table, row S10) adds the live-events
+// surface — the `email.events.subscribe` SSE subscription (./events.ts,
+// mounted below as `events`) and the engine seam wiring: `sync` now
+// passes the fan-out registry (./registry.ts) as the engine's onEvent,
+// the mount point S9's handoff reserved ("registry mounts on onEvent").
 import { getDb } from "@bluevoid/db";
 import { users } from "@bluevoid/user/schema";
 import { employeeProcedure, router } from "@bluevoid/trpc";
@@ -30,6 +36,8 @@ import { syncMailbox, SYNC_CONNECT_TIMEOUT_MS } from "./imap/sync";
 import { sendComposedEmail } from "./send";
 import { toPublicEmailCredential } from "./serializer";
 import { emailSyncStates } from "./schema";
+import { emailEventsRouter } from "./events";
+import { emailEventHub } from "./registry";
 
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
@@ -244,7 +252,17 @@ export const emailRouter = router({
         connectionTimeout: SYNC_CONNECT_TIMEOUT_MS,
         greetingTimeout: SYNC_CONNECT_TIMEOUT_MS,
       });
-      return syncMailbox(client, input.credentialId, input.mailbox);
+      return syncMailbox(client, input.credentialId, input.mailbox, {
+        // S10: the engine's event seam mounts the SSE fan-out registry
+        // (S9's handoff: "registry mounts on onEvent"). Fire-and-forget
+        // by design — `publish` is serialized and best-effort (delivery
+        // problems are logged inside the hub, never thrown), so a sync
+        // run can never fail on delivery, and the emit order reaches
+        // subscribers in run order.
+        onEvent: (event) => {
+          void emailEventHub.publish(event);
+        },
+      });
     }),
 
   syncStatus: employeeProcedure
@@ -268,4 +286,16 @@ export const emailRouter = router({
       // null = never synced (the engine upserts the row on first sync).
       return row ?? null;
     }),
+
+  // -------------------------------------------------------------------------
+  // Step 6.4 S10 — the live-events surface (plan §6.2 "SSE push", §7
+  // row S10). `events.subscribe` is the SSE firehose over the step-4
+  // transport: new-mail events (tracked, Last-Event-ID resume) + the
+  // engine's sync progress/status events, fanned out through
+  // ./registry.ts from the `sync` mutation's onEvent seam above. The
+  // subscription generator + replay query live in ./events.ts (the
+  // plan's Touches column names this file split).
+  // -------------------------------------------------------------------------
+
+  events: emailEventsRouter,
 });

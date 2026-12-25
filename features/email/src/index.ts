@@ -25,6 +25,20 @@ export {
   registerSmtpAccessTokenProvider,
   type SmtpAccessTokenProvider,
 } from "./smtp";
+// Step 6.4 S10: the live-events surface — the SSE fan-out registry +
+// push queue (server-side; the chat stage-B/C export pattern). The
+// client hook (apps/web useEmailEvents) consumes the SyncEvent TYPE via
+// `import type` — erased at build, so the server-only root export stays
+// server-only in the bundle.
+export {
+  emailEventHub,
+  createEmailEventHub,
+  type EmailEventHub,
+  type EmailEventHubDeps,
+  type EmailEventRegistration,
+} from "./registry";
+export { createEventQueue, type EventQueue } from "./queue";
+export type { SyncEvent } from "./imap/sync";
 // Step 6.4 S3: the best-effort IMAP STORE/MOVE implementation the
 // email-message flag mutations invoke through the serverOps seam
 // (registered once from the root router aggregation).
