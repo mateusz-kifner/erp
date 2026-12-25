@@ -1,9 +1,16 @@
 // Offline unit tests for the threading key derivation (step 6.4 S2;
 // plan §3.1 thread_key, §9 S5 normalization bar: Re:/Fw:/Od:/case/
-// whitespace). Pure functions — no DB, no network.
+// whitespace) and the reply-header rule (S5 handoff, moved here from
+// features/email/src/send.test.ts in S7 when buildReplyHeaders joined
+// this module). Pure functions — no DB, no network.
 import { describe, expect, it } from "vitest";
 
-import { deriveThreadKey, firstReference, normalizeSubject } from "./threading";
+import {
+  buildReplyHeaders,
+  deriveThreadKey,
+  firstReference,
+  normalizeSubject,
+} from "./threading";
 
 describe("normalizeSubject", () => {
   it("strips a single EN reply prefix and case-folds", () => {
@@ -104,5 +111,64 @@ describe("deriveThreadKey", () => {
   it("returns null when there is nothing to group on", () => {
     expect(deriveThreadKey({})).toBeNull();
     expect(deriveThreadKey({ subject: "   " })).toBeNull();
+  });
+
+  it("keys a draft (no Message-ID) on its normalized subject — the S7 draft shape", () => {
+    // The seeded draft's exact branch: a draft carries no Message-ID
+    // until send assigns one (§4.4), so its pre-send key is the
+    // normalized subject (the seed computes it through this module).
+    expect(
+      deriveThreadKey({ messageId: null, subject: "Kubiki z logo — robocza odpowiedź" }),
+    ).toBe("kubiki z logo — robocza odpowiedź");
+  });
+});
+
+describe("buildReplyHeaders — the S5 handoff rule", () => {
+  it("References = target chain + target's Message-ID, oldest first", () => {
+    const headers = buildReplyHeaders({
+      messageId: "<reply@example.invalid>",
+      messageReferences: "<root@example.invalid> <first-reply@example.invalid>",
+    });
+    expect(headers.inReplyTo).toBe("<reply@example.invalid>");
+    expect(headers.references).toEqual([
+      "<root@example.invalid>",
+      "<first-reply@example.invalid>",
+      "<reply@example.invalid>",
+    ]);
+  });
+
+  it("a root message (no references) contributes just its own ID", () => {
+    const headers = buildReplyHeaders({
+      messageId: "<root@example.invalid>",
+      messageReferences: null,
+    });
+    expect(headers.inReplyTo).toBe("<root@example.invalid>");
+    expect(headers.references).toEqual(["<root@example.invalid>"]);
+  });
+
+  it("deduplicates a target whose chain already carries its own ID", () => {
+    const headers = buildReplyHeaders({
+      messageId: "<root@example.invalid>",
+      messageReferences: "<root@example.invalid>",
+    });
+    expect(headers.references).toEqual(["<root@example.invalid>"]);
+  });
+
+  it("a target WITHOUT a Message-ID contributes no In-Reply-To, keeps its chain", () => {
+    const headers = buildReplyHeaders({
+      messageId: null,
+      messageReferences: "<root@example.invalid>",
+    });
+    expect(headers.inReplyTo).toBeNull();
+    expect(headers.references).toEqual(["<root@example.invalid>"]);
+  });
+
+  it("an ID-less, chain-less target yields empty headers (subject key downstream)", () => {
+    const headers = buildReplyHeaders({
+      messageId: null,
+      messageReferences: null,
+    });
+    expect(headers.inReplyTo).toBeNull();
+    expect(headers.references).toEqual([]);
   });
 });

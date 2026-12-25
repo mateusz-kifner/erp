@@ -35,7 +35,10 @@ import {
   type EmailMessage,
 } from "@bluevoid/email-message";
 import { email_messages } from "@bluevoid/email-message/schema";
-import { deriveThreadKey } from "@bluevoid/email-message/threading";
+import {
+  buildReplyHeaders,
+  deriveThreadKey,
+} from "@bluevoid/email-message/threading";
 import { users } from "@bluevoid/user/schema";
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray } from "drizzle-orm";
@@ -56,32 +59,6 @@ import {
  * (recorded — degenerate configs still get a well-formed, unique ID).
  */
 const MESSAGE_ID_FALLBACK_DOMAIN = "bluevoid.local";
-
-/** The target-row slice buildReplyHeaders needs. */
-export interface ReplyTargetHeaders {
-  messageId: string | null;
-  messageReferences: string | null;
-}
-
-/**
- * The reply threading headers, per the S5 handoff rule: References =
- * the target's chain + the target's own Message-ID (oldest first,
- * deduplicated — a malformed target whose chain already carries its own
- * ID does not get it twice); In-Reply-To = the target's Message-ID. A
- * target WITHOUT a Message-ID contributes no In-Reply-To and keeps only
- * its chain (recorded — the thread then groups via the chain or falls
- * back to the subject key downstream).
- */
-export function buildReplyHeaders(target: ReplyTargetHeaders): {
-  inReplyTo: string | null;
-  references: string[];
-} {
-  const chain = (target.messageReferences ?? "").split(/\s+/).filter(Boolean);
-  const references = [...chain];
-  const own = target.messageId;
-  if (own && !references.includes(own)) references.push(own);
-  return { inReplyTo: own ?? null, references };
-}
 
 /**
  * A fresh `<uuid@domain>` Message-ID. The domain comes from the From

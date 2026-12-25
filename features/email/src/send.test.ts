@@ -1,67 +1,16 @@
 // Offline unit tests for the step 6.4 S6 send pipeline's pure parts
-// (docs/step6-email-modernization-plan.md §7 row S6): the S5-handoff
-// reply-header rule, the Message-ID generation, and the zod compose
-// boundary (the "validation denials" half of the stage proof). The
+// (docs/step6-email-modernization-plan.md §7 row S6): the Message-ID
+// generation and the zod compose boundary (the "validation denials"
+// half of the stage proof). The reply-header rule's tests moved to
+// ./threading.test.ts in S7 (buildReplyHeaders now lives in
+// @bluevoid/email-message/threading — the draft path shares it). The
 // full pipeline (SMTP send + Sent persistence) is proven by the gated
 // integration suite (./router.send.integration.test.ts) — these tests
 // need no DB and no transport.
 import { describe, expect, it } from "vitest";
 
-import {
-  buildReplyHeaders,
-  generateMessageId,
-} from "./send";
+import { generateMessageId } from "./send";
 import { sendEmailZodSchema } from "./validator";
-
-describe("buildReplyHeaders — the S5 handoff rule", () => {
-  it("References = target chain + target's Message-ID, oldest first", () => {
-    const headers = buildReplyHeaders({
-      messageId: "<reply@example.invalid>",
-      messageReferences: "<root@example.invalid> <first-reply@example.invalid>",
-    });
-    expect(headers.inReplyTo).toBe("<reply@example.invalid>");
-    expect(headers.references).toEqual([
-      "<root@example.invalid>",
-      "<first-reply@example.invalid>",
-      "<reply@example.invalid>",
-    ]);
-  });
-
-  it("a root message (no references) contributes just its own ID", () => {
-    const headers = buildReplyHeaders({
-      messageId: "<root@example.invalid>",
-      messageReferences: null,
-    });
-    expect(headers.inReplyTo).toBe("<root@example.invalid>");
-    expect(headers.references).toEqual(["<root@example.invalid>"]);
-  });
-
-  it("deduplicates a target whose chain already carries its own ID", () => {
-    const headers = buildReplyHeaders({
-      messageId: "<root@example.invalid>",
-      messageReferences: "<root@example.invalid>",
-    });
-    expect(headers.references).toEqual(["<root@example.invalid>"]);
-  });
-
-  it("a target WITHOUT a Message-ID contributes no In-Reply-To, keeps its chain", () => {
-    const headers = buildReplyHeaders({
-      messageId: null,
-      messageReferences: "<root@example.invalid>",
-    });
-    expect(headers.inReplyTo).toBeNull();
-    expect(headers.references).toEqual(["<root@example.invalid>"]);
-  });
-
-  it("an ID-less, chain-less target yields empty headers (subject key downstream)", () => {
-    const headers = buildReplyHeaders({
-      messageId: null,
-      messageReferences: null,
-    });
-    expect(headers.inReplyTo).toBeNull();
-    expect(headers.references).toEqual([]);
-  });
-});
 
 describe("generateMessageId", () => {
   it("produces a well-formed <uuid@domain> ID from the From address", () => {

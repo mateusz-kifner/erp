@@ -15,7 +15,9 @@
 //
 // Kept dependency-free (no drizzle, no mailparser) so every stage that
 // computes thread columns — transfer/sync (S9), compose send (S6), the
-// thread query (S5) — shares one tested module.
+// thread query (S5), draft save (S7) — shares one tested module. It also
+// hosts the reply-header rule (buildReplyHeaders, moved here from
+// features/email/src/send.ts in S7 so the draft path shares it too).
 
 /**
  * Reply/forward subject prefixes to strip when normalizing, per plan
@@ -85,4 +87,37 @@ export function deriveThreadKey(input: ThreadKeyInput): string | null {
     input.messageId ??
     normalizeSubject(input.subject)
   );
+}
+
+/** The target-row slice buildReplyHeaders needs. */
+export interface ReplyTargetHeaders {
+  messageId: string | null;
+  messageReferences: string | null;
+}
+
+/**
+ * The reply threading headers, per the S5 handoff rule: References =
+ * the target's chain + the target's own Message-ID (oldest first,
+ * deduplicated — a malformed target whose chain already carries its own
+ * ID does not get it twice); In-Reply-To = the target's Message-ID. A
+ * target WITHOUT a Message-ID contributes no In-Reply-To and keeps only
+ * its chain (recorded — the thread then groups via the chain or falls
+ * back to the subject key downstream).
+ *
+ * Step 6.4 S7 moved this here from features/email/src/send.ts: the
+ * draft-save path (email-message) applies the SAME rule when storing a
+ * reply draft's threading columns (§4.4: "In-Reply-To/References
+ * carried into the new row's thread columns"), and the dependency runs
+ * email → email-message, so the shared home is this module. The send
+ * pipeline (features/email/src/send.ts) imports it from here.
+ */
+export function buildReplyHeaders(target: ReplyTargetHeaders): {
+  inReplyTo: string | null;
+  references: string[];
+} {
+  const chain = (target.messageReferences ?? "").split(/\s+/).filter(Boolean);
+  const references = [...chain];
+  const own = target.messageId;
+  if (own && !references.includes(own)) references.push(own);
+  return { inReplyTo: own ?? null, references };
 }
