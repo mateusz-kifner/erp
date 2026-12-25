@@ -44,6 +44,7 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { LOCALES, type Locale, useLocale, useTranslation } from "@bluevoid/i18n"
 import {
   IconBug,
+  IconHelpCircle,
   IconLogout,
   IconMail,
   IconMoonStars,
@@ -61,6 +62,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/Select"
+import { useWelcomeGuide } from "@/components/welcome/WelcomeGuideProvider"
 import { useUserContext } from "@/context/userContext"
 import { useLoaded } from "@/hooks/useLoaded"
 import { useFlag } from "@/hooks/useFlag"
@@ -85,6 +87,9 @@ function SettingsPage({ config }: SettingsPageProps) {
   const t = useTranslation()
   const { locale, setLocale } = useLocale()
   const { debug, toggleDebug, toggleTheme, theme } = useUserContext()
+  // 6.6: the welcome guide's second manual entry (the Header button is the
+  // first; the first-run trigger lives in the provider).
+  const { open: openGuide } = useWelcomeGuide()
 
   const { flags: rootFlags, toggle: rootToggle } = useFlag("root")
 
@@ -163,6 +168,13 @@ function SettingsPage({ config }: SettingsPageProps) {
             leftSection={theme === 1 ? <IconSun /> : <IconMoonStars />}
           >
             {theme === 1 ? t.light_theme : t.dark_theme}
+          </Button>
+
+          <Button
+            onClick={openGuide}
+            leftSection={<IconHelpCircle />}
+          >
+            {t.welcome.button_label}
           </Button>
 
           <Button

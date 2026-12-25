@@ -7,6 +7,7 @@ import { Toaster } from "sonner"
 
 import LayoutERP from "@/components/layout/LayoutERP"
 import { TooltipProvider } from "@/components/ui/Tooltip"
+import { WelcomeGuideProvider } from "@/components/welcome/WelcomeGuideProvider"
 import { UserContextProvider } from "@/context/userContext"
 import { ShortcutsProvider } from "@/lib/shortcuts/ShortcutsProvider"
 
@@ -30,6 +31,9 @@ import "@/lib/dayjs"
  * - 6.9 (operator-requested 2026-12-25): the app-wide keyboard shortcut
  *   layer (`@/lib/shortcuts`) mounts around the LayoutERP branch — the
  *   full-chrome ERP shell. The no-ui popups get no bindings (recorded).
+ * - 6.6 (TODO 6.6): the guided welcome (`@/components/welcome`) mounts on
+ *   the same full-chrome branch — the first-run trigger + the Header /
+ *   Settings re-open entries live there (recorded in the provider).
  * - The legacy `_app` effects (zoom_level flag → html font-size, stored
  *   theme → html light/dark class) run here; the `preload` class removal
  *   was dropped (no ported CSS depends on it).
@@ -99,8 +103,12 @@ function ErpLayout() {
           // 6.9: the app-wide shortcut layer mounts on the FULL chrome only —
           // the ?no-ui=1 focused-window popups carry no Navigation/Header and
           // get no bindings (useAppShortcut no-ops without a provider).
+          // 6.6: the guided welcome mounts alongside it (same full-chrome
+          // posture — the first-run trigger + the Header/Settings entries).
           <ShortcutsProvider>
-            <LayoutERP>{content}</LayoutERP>
+            <WelcomeGuideProvider>
+              <LayoutERP>{content}</LayoutERP>
+            </WelcomeGuideProvider>
           </ShortcutsProvider>
         )}
         <Toaster />

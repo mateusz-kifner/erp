@@ -17,7 +17,13 @@
 //   computed #HeaderTabs width) is a faithful port; this restores the
 //   legacy LayoutERP structure (fixed h-14 bar + `pt-14` main) that
 //   stage A had stubbed out with a slim in-main strip.
+// - 6.6 addition: a help-circle button (the welcome guide's manual entry)
+//   joins the action cluster between the notifications bell and the
+//   settings gear — styled like its neighbours. The legacy Header had no
+//   help affordance (recorded deviation).
+import { useTranslation } from "@bluevoid/i18n"
 import Button, { buttonVariants } from "@/components/ui/Button"
+import { useWelcomeGuide } from "@/components/welcome/WelcomeGuideProvider"
 import { useUserContext } from "@/context/userContext"
 import { useIsMobile } from "@/hooks/useIsMobile"
 import { cn } from "@/utils/cn"
@@ -25,6 +31,7 @@ import { useElementSize } from "@mantine/hooks"
 import {
   IconChevronsDown,
   IconChevronsUp,
+  IconHelpCircle,
   IconMenu2,
   IconMessageCircle2,
   IconSettings,
@@ -38,6 +45,10 @@ const Header = () => {
   const { ref, width: actionButtonsWidth } = useElementSize()
   const { setMobileOpen } = useUserContext()
   const isMobile = useIsMobile()
+  // 6.6: the welcome guide's manual entry (the first-run trigger + the
+  // Settings button are the other two; the provider no-ops without chrome).
+  const { open: openGuide } = useWelcomeGuide()
+  const t = useTranslation()
 
   const [tabsOpen, setTabsOpen] = useState(false)
 
@@ -89,6 +100,16 @@ const Header = () => {
             <IconMessageCircle2 className="stroke-gray-200" />
           </Link>
           <Notifications />
+
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={openGuide}
+            aria-label={t.welcome.button_label}
+            className="rounded-full border-stone-800 bg-stone-800 hover:bg-stone-700 hover:text-stone-50"
+          >
+            <IconHelpCircle className="stroke-gray-200" />
+          </Button>
 
           <Link
             to={"/erp/settings"}
