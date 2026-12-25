@@ -43,11 +43,19 @@ export const UserContextProvider = ({ children }: { children: ReactNode }) => {
       value={{
         theme,
         debug,
+        // Plain value, NOT a function updater: mantine 7.12's useLocalStorage
+        // writes to storage INSIDE the updater it hands to setState, and React's
+        // dev StrictMode double-invokes updaters with the threaded current value
+        // — the second pass flipped the value back (0→1→0), so the stored theme
+        // never changed while the class below flipped: the toggle looked live but
+        // reload reverted (and the button label stayed stale). The value branch
+        // writes storage once, outside the updater.
         toggleTheme: () => {
-          setTheme((val) => (val === 0 ? 1 : 0))
+          const next = theme === 0 ? 1 : 0
+          setTheme(next)
           const htmlElement = document.querySelector("html") as HTMLHtmlElement
           htmlElement.classList.remove("light", "dark")
-          htmlElement.classList.add(theme === 1 ? "light" : "dark")
+          htmlElement.classList.add(next === 0 ? "light" : "dark")
         },
         toggleDebug: () => setDebug((val) => !val),
         mobileOpen,

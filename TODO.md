@@ -24,7 +24,7 @@
 
 > The user said there is a papercut bug on a page but no more info was provided. Each subtask analyzes ONE page (or tight page group) of the running apps/web app with that limited information, attempts to find a bug, verifies the candidate bug is real and not expected behavior, then fixes it. Mark [x] when the hunt is done and any confirmed papercut is fixed; append "(clean)" when a thorough hunt found no real bug. Commit and push every fix.
 
-- [ ] PC1 Layout components: Navigation, sidebar, header, app shell, theme controls
+- [x] PC1 Layout components: Navigation, sidebar, header, app shell, theme controls (fixed: theme toggle now persists — mantine useLocalStorage function-updater path was storage-writing inside the setState updater and canceling itself under dev StrictMode; svg-editor nav brand row resolved by route segment instead of the mismatched `svgEditor` key, both trees for the theme fix)
 - [ ] PC2 Landing/root page (routes/index.tsx)
 - [ ] PC3 Sign-in page (auth/signin)
 - [ ] PC4 Auth utility pages (auth/error, auth/verify-request, auth/signin-redirect)
