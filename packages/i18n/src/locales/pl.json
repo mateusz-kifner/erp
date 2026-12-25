@@ -336,6 +336,66 @@
       "clear": "Wyczyść zaznaczenie / kursor"
     }
   },
+  "emailSettings": {
+    "title": "Poświadczenia e-mail",
+    "demo_note": "Tryb demo — poświadczenia są tylko do odczytu.",
+    "form": {
+      "host": "Host",
+      "port": "Port",
+      "protocol": "Protokół",
+      "user": "Użytkownik",
+      "password": "Hasło",
+      "secure": "Bezpieczny (IMAP przez TLS)",
+      "smtp_host": "Host SMTP",
+      "smtp_port": "Port SMTP",
+      "smtp_secure": "Bezpieczny SMTP",
+      "signature": "Stopka",
+      "signature_hint": "Dodawana do wiadomości wychodzących."
+    },
+    "table": {
+      "host": "Host",
+      "port": "Port",
+      "user": "Użytkownik",
+      "auth": "Uwierzytelnianie",
+      "smtp": "SMTP",
+      "signature": "Stopka",
+      "password": "Hasło",
+      "actions": "Akcje",
+      "auth_password": "Hasło",
+      "auth_oauth2": "Google",
+      "password_set": "Ustawione",
+      "password_not_set": "Nie ustawione",
+      "smtp_no_tls": "brak TLS",
+      "delete": "Usuń poświadczenie",
+      "empty": "Brak poświadczeń e-mail"
+    },
+    "google": {
+      "title": "Google (Gmail)",
+      "connect": "Połącz z Google",
+      "connected": "Połączono",
+      "not_connected": "Nie połączono",
+      "expires": "Token wygasa",
+      "help": "Instrukcja konfiguracji",
+      "help_step_1": "Utwórz projekt w Google Cloud.",
+      "help_step_2": "Włącz API Gmail.",
+      "help_step_3": "Skonfiguruj ekran zgody OAuth (External) i dodaj siebie jako użytkownika testowego.",
+      "help_step_4": "Utwórz identyfikator klienta OAuth (Web application) z URI przekierowania <app-origin>/api/email/google/callback.",
+      "help_step_5": "Ustaw EMAIL_GOOGLE_OAUTH=true wraz z GOOGLE_CLIENT_ID i GOOGLE_CLIENT_SECRET, a potem zrestartuj serwer.",
+      "help_step_6": "Kliknij „Połącz z Google”."
+    },
+    "toasts": {
+      "connected": "Konto Google połączone",
+      "disabled": "Google OAuth nie jest włączony na tym serwerze",
+      "invalid_state": "Nie udało się zweryfikować logowania Google — spróbuj ponownie",
+      "missing_code": "Logowanie Google nie zwróciło kodu autoryzacji",
+      "exchange_failed": "Wymiana tokenów Google nie powiodła się — spróbuj ponownie",
+      "no_email": "Google nie zwróciło adresu e-mail tego konta",
+      "denied": "Logowanie Google zostało anulowane",
+      "error": "Logowanie Google nie powiodło się",
+      "create_failed": "Nie udało się utworzyć poświadczenia",
+      "delete_failed": "Nie udało się usunąć poświadczenia"
+    }
+  },
   "svg_editor": "Edytor SVG",
   "shortcuts": {
     "title": "Skróty klawiszowe",

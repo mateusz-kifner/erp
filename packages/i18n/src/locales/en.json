@@ -336,6 +336,66 @@
       "clear": "Clear selection / cursor"
     }
   },
+  "emailSettings": {
+    "title": "Email credentials",
+    "demo_note": "Demo mode — credentials are read-only.",
+    "form": {
+      "host": "Host",
+      "port": "Port",
+      "protocol": "Protocol",
+      "user": "User",
+      "password": "Password",
+      "secure": "Secure (IMAP over TLS)",
+      "smtp_host": "SMTP host",
+      "smtp_port": "SMTP port",
+      "smtp_secure": "SMTP secure",
+      "signature": "Signature",
+      "signature_hint": "Appended to outgoing messages."
+    },
+    "table": {
+      "host": "Host",
+      "port": "Port",
+      "user": "User",
+      "auth": "Auth",
+      "smtp": "SMTP",
+      "signature": "Signature",
+      "password": "Password",
+      "actions": "Actions",
+      "auth_password": "Password",
+      "auth_oauth2": "Google",
+      "password_set": "Set",
+      "password_not_set": "Not set",
+      "smtp_no_tls": "no TLS",
+      "delete": "Delete credential",
+      "empty": "No email credentials yet"
+    },
+    "google": {
+      "title": "Google (Gmail)",
+      "connect": "Connect Google",
+      "connected": "Connected",
+      "not_connected": "Not connected",
+      "expires": "Token expires",
+      "help": "Setup help",
+      "help_step_1": "Create a Google Cloud project.",
+      "help_step_2": "Enable the Gmail API.",
+      "help_step_3": "Configure the OAuth consent screen (External) and add yourself as a test user.",
+      "help_step_4": "Create an OAuth client ID (Web application) with the redirect URI <app-origin>/api/email/google/callback.",
+      "help_step_5": "Set EMAIL_GOOGLE_OAUTH=true together with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, then restart the server.",
+      "help_step_6": "Click \"Connect Google\"."
+    },
+    "toasts": {
+      "connected": "Google account connected",
+      "disabled": "Google OAuth is not enabled on this server",
+      "invalid_state": "Google sign-in could not be verified — please try again",
+      "missing_code": "Google sign-in returned no authorization code",
+      "exchange_failed": "Google token exchange failed — please try again",
+      "no_email": "Google returned no email address for this account",
+      "denied": "Google sign-in was cancelled",
+      "error": "Google sign-in failed",
+      "create_failed": "The credential could not be created",
+      "delete_failed": "The credential could not be deleted"
+    }
+  },
   "svg_editor": "SVG editor",
   "shortcuts": {
     "title": "Keyboard shortcuts",
