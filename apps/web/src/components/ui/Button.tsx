@@ -26,6 +26,13 @@ const buttonVariants = cva(
         lg: "h-11 rounded-md px-8 text-lg",
         xl: "h-14 rounded-md px-10 text-xl",
         icon: "h-10 w-10",
+        // 6.5 B1 (additive — upstream vega dimensions, Tailwind 4 size-*):
+        // registry components compose against these (AttachmentAction
+        // defaults to icon-xs). Existing sizes are untouched — the test
+        // pins buttonVariants for them.
+        "icon-xs": "size-6",
+        "icon-sm": "size-8",
+        "icon-lg": "size-10",
       },
     },
     defaultVariants: {
@@ -55,17 +62,27 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>((props, ref) => {
     children,
     ...moreProps
   } = props
-  const Comp = asChild ? Slot : "button"
+  const classes = cn(buttonVariants({ variant, size, className }))
+  // 6.5 C1 (the S15 residual, fix sketch in step6-email-s15-report.md §5):
+  // the section guards below are a BUTTON-PATH-ONLY feature. Under
+  // `asChild`, Radix's Slot clones a single child element — the guards'
+  // `false` placeholders break that contract (React.Children.only throws,
+  // crashing the page via the error boundary; verified pre-fix by
+  // Button.test.tsx). So the asChild path passes `children` straight to
+  // Slot (the sections are ignored there — documented in the test).
+  if (asChild) {
+    return (
+      <Slot className={classes} ref={ref} {...moreProps}>
+        {children}
+      </Slot>
+    )
+  }
   return (
-    <Comp
-      className={cn(buttonVariants({ variant, size, className }))}
-      ref={ref}
-      {...moreProps}
-    >
+    <button className={classes} ref={ref} {...moreProps}>
       {!!leftSection && leftSection}
       {children}
       {!!rightSection && rightSection}
-    </Comp>
+    </button>
   )
 })
 Button.displayName = "Button"

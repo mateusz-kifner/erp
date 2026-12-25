@@ -62,7 +62,7 @@ import { IconPlus, IconTrashX } from "@tabler/icons-react"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 
-import Button, { buttonVariants } from "@/components/ui/Button"
+import Button from "@/components/ui/Button"
 import { Checkbox } from "@/components/ui/Checkbox"
 import { Input } from "@/components/ui/Input"
 import { Label } from "@/components/ui/Label"
@@ -77,7 +77,6 @@ import { Textarea } from "@/components/ui/Textarea"
 import dayjs from "@/lib/dayjs"
 import { trpc } from "@/lib/trpc"
 import type { ClientConfig } from "@/server/config"
-import { cn } from "@/utils/cn"
 
 import { googleOAuthToast } from "./googleOAuthResult"
 
@@ -402,22 +401,19 @@ function EmailCredentialsPage({
                 {t.emailSettings.google.title}
               </h2>
               <div>
-                {/* A plain anchor on purpose: the S11 start route must
-                    handle the navigation server-side (state cookie +
-                    302 to Google) — no client router interception.
-                    Styled with the shared buttonVariants so it reads as
-                    the app's buttons. NOT <Button asChild>: the ported
-                    Button renders its left/right sections as extra
-                    children ({!!leftSection && …}{children}{…}), which
-                    Radix Slot's React.Children.only rejects — a latent
-                    Button bug recorded as an S15 residual (the anchor
-                    keeps the fix local to this page). */}
-                <a
-                  href="/api/email/google/start"
-                  className={cn(buttonVariants())}
-                >
-                  {t.emailSettings.google.connect}
-                </a>
+                {/* The S11 start route must handle the navigation
+                    server-side (state cookie + 302 to Google) — a plain
+                    anchor, no client router interception. 6.5 B1: rendered
+                    through <Button asChild> now that the ported Button's
+                    asChild path is fixed (the S15 residual — the section
+                    guards used to break Slot's single-child contract; the
+                    S15 closeout kept this a plain anchor + buttonVariants
+                    as a local workaround, retired here). */}
+                <Button asChild>
+                  <a href="/api/email/google/start">
+                    {t.emailSettings.google.connect}
+                  </a>
+                </Button>
               </div>
               <details className="text-sm">
                 <summary className="cursor-pointer text-muted-foreground hover:underline">
