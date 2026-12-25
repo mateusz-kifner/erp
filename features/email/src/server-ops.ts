@@ -3,6 +3,13 @@
 // implementation of the best-effort STORE/MOVE ops that the
 // email-message flag mutations (setSeen/setStarred/bulkAction) invoke.
 //
+// Step 6.4 stage S4 (§7 row S4) extends the delegate with the folder
+// lifecycle: `moveMessages` now runs the provision-then-MOVE composite
+// (./imap/move.ts — best-effort RFC 6154 special-use CREATE when the
+// destination is a DB-side system folder), and the new `deleteMessages`
+// op carries the permanent-delete purge (UID DELETE + EXPUNGE,
+// uid_validity-guarded).
+//
 // DEPENDENCY INVERSION (recorded decision): the workspace dependency
 // runs @bluevoid/email → @bluevoid/email-message (transfer.ts imports
 // the message schema), so the message feature can never import this one
@@ -32,10 +39,10 @@ import {
 } from "@bluevoid/email-message/serverOps";
 import { email_credentials } from "./schema";
 import {
-  moveMessagesOnTargets,
   SERVER_OP_TIMEOUT_MS,
   storeFlagsOnTargets,
 } from "./imap/flags";
+import { deleteMessagesOnTargets, moveMessagesToFolder } from "./imap/move";
 
 /**
  * Runs `work` on a connected client for one IMAP account user. Never
@@ -130,7 +137,17 @@ export function createEmailMessageServerOps(): EmailMessageServerOps {
     ): Promise<void> {
       for (const [clientUser, userTargets] of byAccountUser(targets)) {
         await runForAccountUser(clientUser, (client) =>
-          moveMessagesOnTargets(client, userTargets, destination),
+          // S4: provision-then-MOVE — special-use destination folders
+          // (Trash/Archive/Drafts/Sent) are created best-effort when
+          // the server does not have them yet (./imap/move.ts).
+          moveMessagesToFolder(client, userTargets, destination),
+        );
+      }
+    },
+    async deleteMessages(targets: EmailServerOpTarget[]): Promise<void> {
+      for (const [clientUser, userTargets] of byAccountUser(targets)) {
+        await runForAccountUser(clientUser, (client) =>
+          deleteMessagesOnTargets(client, userTargets),
         );
       }
     },
@@ -138,10 +155,10 @@ export function createEmailMessageServerOps(): EmailMessageServerOps {
 }
 
 /**
- * Mount the IMAP server-ops implementation into the email-message
- * flag mutations. Called once from the root router aggregation
- * (apps/web/src/server/router.ts); idempotent (replaces any previous
- * registration).
+ * Mount the IMAP server-ops implementation into the email-message flag
+ * mutations and folder lifecycle (S2–S4). Called once from the root
+ * router aggregation (apps/web/src/server/router.ts); idempotent
+ * (replaces any previous registration).
  */
 export function registerEmailMessageImapServerOps(): void {
   registerEmailMessageServerOps(createEmailMessageServerOps());
