@@ -10,6 +10,7 @@ import {
   deriveThreadKey,
   firstReference,
   normalizeSubject,
+  stripSubjectPrefixes,
 } from "./threading";
 
 describe("normalizeSubject", () => {
@@ -50,6 +51,42 @@ describe("normalizeSubject", () => {
 
   it("does not strip a prefix-looking word without the colon", () => {
     expect(normalizeSubject("Revenue report")).toBe("revenue report");
+  });
+});
+
+describe("stripSubjectPrefixes — the S13 compose prefill rule", () => {
+  it("strips prefixes but keeps case and inner whitespace (display-safe)", () => {
+    expect(stripSubjectPrefixes("Re: Order Confirmation")).toBe(
+      "Order Confirmation",
+    );
+    expect(stripSubjectPrefixes("  Weekly    report\t2026 ")).toBe(
+      "Weekly    report\t2026",
+    );
+  });
+
+  it("strips stacked and localized prefixes", () => {
+    expect(stripSubjectPrefixes("Re: Fwd: Order Confirmation")).toBe(
+      "Order Confirmation",
+    );
+    expect(stripSubjectPrefixes("Odp: Zamówienie")).toBe("Zamówienie");
+    expect(stripSubjectPrefixes("AW: Angebot")).toBe("Angebot");
+  });
+
+  it("leaves prefix-less subjects intact", () => {
+    expect(stripSubjectPrefixes("Order Confirmation")).toBe(
+      "Order Confirmation",
+    );
+  });
+
+  it("returns null for empty-ish input", () => {
+    expect(stripSubjectPrefixes(null)).toBeNull();
+    expect(stripSubjectPrefixes(undefined)).toBeNull();
+    expect(stripSubjectPrefixes("")).toBeNull();
+    expect(stripSubjectPrefixes("   ")).toBeNull();
+  });
+
+  it("does not strip a prefix-looking word without the colon", () => {
+    expect(stripSubjectPrefixes("Revenue report")).toBe("Revenue report");
   });
 });
 

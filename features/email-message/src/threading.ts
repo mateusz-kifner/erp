@@ -39,6 +39,25 @@ const SUBJECT_PREFIX =
 export function normalizeSubject(
   subject: string | null | undefined,
 ): string | null {
+  const stripped = stripSubjectPrefixes(subject);
+  if (stripped === null) return null;
+  const out = stripped.replace(/\s+/g, " ").trim().toLowerCase();
+  return out === "" ? null : out;
+}
+
+/**
+ * Strip reply/forward prefixes (repeatedly) for DISPLAY — the compose
+ * prefill's "never double-prefix" rule (S13, plan §4.4: the subject gets
+ * a LOCALIZED Re:/Fwd: prefix, so an existing prefix in the target must
+ * come off first). Unlike {@link normalizeSubject} this keeps case and
+ * internal whitespace — the result is shown to a human, not used as a
+ * grouping key. `null` for null/empty-ish input. A prefix-looking word
+ * without the colon-space shape ("Re:", "Revenue") is left intact — the
+ * same rule {@link normalizeSubject} follows.
+ */
+export function stripSubjectPrefixes(
+  subject: string | null | undefined,
+): string | null {
   if (subject === null || subject === undefined) return null;
   let out = subject.trim();
   let previous: string;
@@ -46,7 +65,7 @@ export function normalizeSubject(
     previous = out;
     out = out.replace(SUBJECT_PREFIX, "");
   } while (out !== previous);
-  out = out.replace(/\s+/g, " ").trim().toLowerCase();
+  out = out.trim();
   return out === "" ? null : out;
 }
 
