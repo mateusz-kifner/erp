@@ -195,6 +195,42 @@
     "create": "Create",
     "unavailable": "Conversation unavailable"
   },
+  "emailClient": {
+    "folders": {
+      "title": "Folders",
+      "inbox": "Inbox",
+      "starred": "Starred",
+      "sent": "Sent",
+      "drafts": "Drafts",
+      "archive": "Archive",
+      "trash": "Trash",
+      "other": "Other folders"
+    },
+    "list": {
+      "search_placeholder": "Search mail…",
+      "empty": "No messages in this folder",
+      "empty_search": "No messages match your search",
+      "empty_starred": "No starred messages",
+      "no_subject": "(No subject)",
+      "load_more": "Load more",
+      "error": "Could not load messages",
+      "retry": "Retry",
+      "has_attachment": "Has attachment",
+      "starred_flag": "Starred",
+      "open_folders": "Open folders"
+    },
+    "reading": {
+      "select_prompt": "Select a message to read it here",
+      "not_found": "Message not found",
+      "back_to_list": "Back to the list",
+      "attachments": "Attachments",
+      "unknown_file": "attachment",
+      "download": "Download attachment",
+      "no_body": "No content",
+      "attach_to_order": "Attach to order",
+      "select_order": "Select an order to attach this email to"
+    }
+  },
   "svg_editor": "SVG editor",
   "shortcuts": {
     "title": "Keyboard shortcuts",

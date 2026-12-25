@@ -195,6 +195,42 @@
     "create": "Utwórz",
     "unavailable": "Rozmowa niedostępna"
   },
+  "emailClient": {
+    "folders": {
+      "title": "Foldery",
+      "inbox": "Odebrane",
+      "starred": "Gwiazdkowane",
+      "sent": "Wysłane",
+      "drafts": "Robocze",
+      "archive": "Archiwum",
+      "trash": "Kosz",
+      "other": "Inne foldery"
+    },
+    "list": {
+      "search_placeholder": "Szukaj poczty…",
+      "empty": "Brak wiadomości w tym folderze",
+      "empty_search": "Brak wyników wyszukiwania",
+      "empty_starred": "Brak wiadomości oznaczonych gwiazdką",
+      "no_subject": "(Brak tematu)",
+      "load_more": "Wczytaj więcej",
+      "error": "Nie udało się wczytać wiadomości",
+      "retry": "Ponów",
+      "has_attachment": "Ma załącznik",
+      "starred_flag": "Oznaczone gwiazdką",
+      "open_folders": "Otwórz foldery"
+    },
+    "reading": {
+      "select_prompt": "Wybierz wiadomość, aby przeczytać ją tutaj",
+      "not_found": "Nie znaleziono wiadomości",
+      "back_to_list": "Wróć do listy",
+      "attachments": "Załączniki",
+      "unknown_file": "załącznik",
+      "download": "Pobierz załącznik",
+      "no_body": "Brak treści",
+      "attach_to_order": "Dołącz do zamówienia",
+      "select_order": "Wybierz zamówienie, do którego chcesz dołączyć ten email"
+    }
+  },
   "svg_editor": "Edytor SVG",
   "shortcuts": {
     "title": "Skróty klawiszowe",
