@@ -191,7 +191,10 @@ export function Toolbar({
       <div
         role="toolbar"
         aria-label={TOOLBAR_ARIA_LABEL}
-        className="flex items-center gap-1 border-b bg-card px-2 py-1.5"
+        // flex-wrap (S11 a11y/responsive row): the file cluster (+3 buttons)
+        // overflows narrow viewports — the clusters wrap instead of pushing
+        // out of the bar (mobile stacking below lg is the page's job, §5.2).
+        className="flex flex-wrap items-center gap-1 border-b bg-card px-2 py-1.5"
       >
         {tools.map((tool) => {
           const Icon = TOOL_ICONS[tool.id] ?? FALLBACK_TOOL_ICON

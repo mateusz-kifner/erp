@@ -550,3 +550,29 @@ describe("SvgEditorPage: New button (S11 × S10 controller)", () => {
     expect(localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull()
   })
 })
+
+// ---------------------------------------------------------------------------
+// S11 a11y/responsive row (§5.4): the announcement regions mount with the
+// page (visually hidden, a11y-tree only) and the toolbar wraps on narrow
+// viewports (the file cluster +3 buttons overflows without flex-wrap).
+// ---------------------------------------------------------------------------
+
+describe("SvgEditorPage: a11y mount (S11)", () => {
+  it("mounts the two sr-only aria-live regions (§5.4)", () => {
+    const { container } = render(<SvgEditorPage />)
+    // sonner is mocked in this file — these are exactly the Announcer's.
+    const regions = container.querySelectorAll('[aria-live="polite"]')
+    expect(regions).toHaveLength(2)
+    for (const region of regions) {
+      expect((region as HTMLElement).className).toContain("sr-only")
+    }
+    // Initial tool is the select tool (Announcer's template).
+    expect(regions[1]?.textContent).toBe("Select tool")
+  })
+
+  it("the toolbar root carries flex-wrap (narrow-viewport wrap)", () => {
+    const { container } = render(<SvgEditorPage />)
+    const toolbar = container.querySelector('[role="toolbar"]')
+    expect(toolbar?.className).toContain("flex-wrap")
+  })
+})

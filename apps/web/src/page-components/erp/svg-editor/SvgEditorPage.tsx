@@ -4,7 +4,8 @@
 // properties panel, then the canvas-size controls — the §5.2 order).
 // S11: the file cluster (§5.2 [new][open][download]) is wired HERE — the
 // page owner composes the persistence controller (S10 handoff note 1) with
-// file-io (open/download, §4.1/§4.2).
+// file-io (open/download, §4.1/§4.2) — and the §5.4 Announcer regions
+// mount beside the toolbar (visually hidden, a11y tree only).
 //
 // PAGE OWNER (§3.4 rule 1 / S6 handoff note 1): the editor instance (store
 // facade + tool registry) is created HERE with useState factories — never
@@ -35,6 +36,7 @@ import {
   createEditorStore,
 } from "@bluevoid/svg-editor"
 
+import { Announcer } from "./Announcer"
 import { CanvasSizeControls } from "./CanvasSizeControls"
 import { useDraftPersistence } from "./draft-persistence"
 import { useFileIo } from "./file-io"
@@ -71,6 +73,9 @@ export function SvgEditorPage() {
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] flex-col">
+      {/* §5.4 announcement regions — sr-only, mounted before anything can
+          change so the live regions exist from first paint. */}
+      <Announcer facade={facade} registry={registry} />
       <Toolbar
         facade={facade}
         registry={registry}
