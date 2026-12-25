@@ -153,7 +153,10 @@ function Navigation() {
               <PopoverTrigger
                 ref={mainNavigationTriggerRef}
                 className={cn(
-                  "flex min-w-40 items-center gap-3 rounded-full px-4 py-1",
+                  "flex min-w-40 items-center gap-3 rounded-full py-1",
+                  // collapsed rail is only 5.5rem wide and shares its row with
+                  // the toggle button, so the icon sits flush left there
+                  mobileOpen ? "px-4" : "px-0",
                   hasChildren ? "hover:bg-white/15" : "cursor-default"
                 )}
               >
@@ -193,31 +196,6 @@ function Navigation() {
               </PopoverContent>
             </Popover>
 
-            {hasChildren && (
-              <button
-                type="button"
-                className={cn(
-                  buttonVariants({ size: "icon", variant: "outline" }),
-                  "rounded-full border-none bg-black/40 hover:bg-black/60 hover:text-stone-50"
-                )}
-                onClick={() => {
-                  setMobileOpen((v) => !v)
-                  if (isMobile) {
-                    document.querySelector("body")?.focus()
-                  }
-                }}
-              >
-                {mobileOpen ? (
-                  isMobile ? (
-                    <IconX className="stroke-gray-200" />
-                  ) : (
-                    <IconArrowLeft className="stroke-gray-200" />
-                  )
-                ) : (
-                  <IconArrowRight className="stroke-gray-200" />
-                )}
-              </button>
-            )}
           </div>
 
           <div
@@ -257,6 +235,35 @@ function Navigation() {
         </Button>
       )} */}
         </div>
+        {/* Anchored to the container's right edge: the collapsed panel is only
+            5.5rem wide, so a button laid out inside the 32rem header would sit
+            outside the visible (overflow-hidden) area and disappear on collapse.
+            Following the container edge keeps it visible in every state. */}
+        {hasChildren && (
+          <button
+            type="button"
+            className={cn(
+              buttonVariants({ size: "icon", variant: "outline" }),
+              "absolute top-2 right-0 z-50 rounded-full border-none bg-black/40 hover:bg-black/60 hover:text-stone-50"
+            )}
+            onClick={() => {
+              setMobileOpen((v) => !v)
+              if (isMobile) {
+                document.querySelector("body")?.focus()
+              }
+            }}
+          >
+            {mobileOpen ? (
+              isMobile ? (
+                <IconX className="stroke-gray-200" />
+              ) : (
+                <IconArrowLeft className="stroke-gray-200" />
+              )
+            ) : (
+              <IconArrowRight className="stroke-gray-200" />
+            )}
+          </button>
+        )}
         <div
           className={
             mobileOpen && hasChildren
