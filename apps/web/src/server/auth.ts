@@ -99,6 +99,11 @@ function createAuth() {
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
+    // Extra trusted origins (BETTER_AUTH_TRUSTED_ORIGINS, comma-separated;
+    // wildcard patterns allowed). Additive — better-auth always trusts the
+    // BETTER_AUTH_URL origin. Without it, requests from other hosts (LAN IPs,
+    // preview hostnames) fail the origin check with 403 "Invalid origin".
+    trustedOrigins: env.BETTER_AUTH_TRUSTED_ORIGINS,
     database: drizzleAdapter(getDb(), {
       provider: "pg",
       schema: {

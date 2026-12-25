@@ -60,6 +60,17 @@ const serverEnvSchema = z.object({
 })
 
 export const env = {
+  // Optional extra trusted origins for Better Auth (comma-separated; entries
+  // may use better-auth's wildcard patterns, e.g. "http://192.168.*.*:*").
+  // Additive to the BETTER_AUTH_URL origin, which better-auth always trusts.
+  // Needed when the app is served from hosts other than BETTER_AUTH_URL
+  // (LAN IPs, preview hostnames) — otherwise better-auth's origin check
+  // rejects those requests with "Invalid origin" (403 on every POST auth
+  // endpoint).
+  BETTER_AUTH_TRUSTED_ORIGINS: (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean),
   ...serverEnvSchema.parse({
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
