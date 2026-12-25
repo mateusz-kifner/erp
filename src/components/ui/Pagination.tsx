@@ -80,12 +80,16 @@ function Pagination({
         type="button"
         className={cn(
           "inline-flex h-9 w-9 items-center justify-center rounded-md",
-          active === totalPages
+          // >= not ===: a zero-page range (a search matching nothing) made
+          // the old equality test leave Next ENABLED with no pages to advance
+          // to; >= also disables it when the range shrinks below the active
+          // page. Same fault fixed in the apps/web copy (TODO PC5).
+          active >= totalPages
             ? "text-stone-500"
             : "text-blue-600 hover:bg-black hover:bg-opacity-30 hover:text-blue-600",
         )}
         onClick={() => setPage(active + 1)}
-        disabled={active === totalPages}
+        disabled={active >= totalPages}
       >
         <span className="sr-only">Next</span>
         <IconChevronRight />
