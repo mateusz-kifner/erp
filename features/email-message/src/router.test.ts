@@ -1,10 +1,11 @@
 // Offline unit tests for the email-message router surface (step 6.4
-// stages S2 + S3). No database: the procedure mounting (createCaller
+// stages S2 + S3 + S4). No database: the procedure mounting (createCaller
 // shape, chat precedent) and the zod input boundaries (defaults,
 // limits, cursor shape, search-required-query; S3: the flag-mutation
-// inputs and the bulkAction op/mailbox coupling). The DB-backed
-// behavior proofs (keyset pagination, scoping, counts; S3: mutations,
-// bulk batch behavior, scope denial) live in the *.integration.test.ts
+// inputs and the bulkAction op/mailbox coupling; S4: the folder
+// lifecycle inputs). The DB-backed behavior proofs (keyset pagination,
+// scoping, counts; S3: mutations, bulk batch behavior, scope denial;
+// S4: lifecycle CRUD, FK-order purge) live in the *.integration.test.ts
 // files, gated on DATABASE_URL — the repo's DB-skip convention
 // (features/email imap.test.ts precedent, plan §7).
 import { describe, expect, it } from "vitest";
@@ -14,6 +15,9 @@ import {
   bulkActionZodSchema,
   emailListCursorZodSchema,
   listEmailMessagesZodSchema,
+  moveMessageZodSchema,
+  permanentDeleteZodSchema,
+  restoreZodSchema,
   searchEmailMessagesZodSchema,
   setSeenZodSchema,
   setStarredZodSchema,
@@ -47,6 +51,12 @@ describe("emailMessageRouter surface", () => {
     expect(typeof caller.setSeen).toBe("function");
     expect(typeof caller.setStarred).toBe("function");
     expect(typeof caller.bulkAction).toBe("function");
+  });
+
+  it("mounts the step 6.4 S4 folder lifecycle", () => {
+    expect(typeof caller.moveMessage).toBe("function");
+    expect(typeof caller.restore).toBe("function");
+    expect(typeof caller.permanentDelete).toBe("function");
   });
 });
 
@@ -170,5 +180,49 @@ describe("bulkActionZodSchema", () => {
     expect(() =>
       bulkActionZodSchema.parse({ op: "seen", ids: [1], mailbox: "INBOX" }),
     ).toThrow();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Step 6.4 S4 — folder lifecycle input boundaries.
+// ---------------------------------------------------------------------------
+
+describe("moveMessageZodSchema / restoreZodSchema / permanentDeleteZodSchema", () => {
+  it("moveMessage requires an integer id and a bounded mailbox", () => {
+    expect(moveMessageZodSchema.parse({ id: 7, mailbox: "Archive" })).toEqual({
+      id: 7,
+      mailbox: "Archive",
+    });
+    // Any IMAP path is accepted (the system-folder semantics live in the
+    // service/delegate, not the boundary).
+    expect(
+      moveMessageZodSchema.parse({ id: 7, mailbox: "Projects/2026" }).mailbox,
+    ).toBe("Projects/2026");
+    expect(() => moveMessageZodSchema.parse({ id: 7 })).toThrow();
+    expect(() => moveMessageZodSchema.parse({ id: 7, mailbox: "" })).toThrow();
+    expect(() =>
+      moveMessageZodSchema.parse({ id: 7, mailbox: "x".repeat(256) }),
+    ).toThrow();
+    expect(() =>
+      moveMessageZodSchema.parse({ id: 1.5, mailbox: "Trash" }),
+    ).toThrow();
+  });
+
+  it("restore requires only an integer id", () => {
+    expect(restoreZodSchema.parse({ id: 7 })).toEqual({ id: 7 });
+    expect(() => restoreZodSchema.parse({})).toThrow();
+    expect(() => restoreZodSchema.parse({ id: "7" })).toThrow();
+    expect(() => restoreZodSchema.parse({ id: 1.5 })).toThrow();
+  });
+
+  it("permanentDelete reuses the bulk 1..500 ids cap", () => {
+    expect(permanentDeleteZodSchema.parse({ ids: [1, 2] }).ids).toEqual([1, 2]);
+    expect(() => permanentDeleteZodSchema.parse({ ids: [] })).toThrow();
+    expect(() =>
+      permanentDeleteZodSchema.parse({
+        ids: Array.from({ length: 501 }, (_, i) => i + 1),
+      }),
+    ).toThrow();
+    expect(() => permanentDeleteZodSchema.parse({ ids: [1.5] })).toThrow();
   });
 });

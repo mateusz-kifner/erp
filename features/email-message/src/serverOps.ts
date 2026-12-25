@@ -1,5 +1,8 @@
 // Step 6.4 stage S3 (docs/step6-email-modernization-plan.md §9 row S3):
-// the best-effort IMAP server-op seam for the flag mutations.
+// the best-effort IMAP server-op seam for the flag mutations — extended
+// by stage S4 (§7 row S4) with `deleteMessages` (the permanent-delete
+// purge) and the S4 contract note on `moveMessages` (the delegate
+// provisions special-use destination folders best-effort).
 //
 // WHY A DELEGATE (recorded decision): the plan places the wire ops in
 // `features/email/src/imap/flags.ts` and the procedures
@@ -50,7 +53,7 @@ export interface EmailFlagChanges {
 }
 
 /**
- * The injected best-effort server ops. Both are fire-and-log: the
+ * The injected best-effort server ops. All are fire-and-log: the
  * registration is expected to swallow (and log) every failure so the
  * calling mutation never sees it.
  */
@@ -60,11 +63,24 @@ export interface EmailMessageServerOps {
     targets: EmailServerOpTarget[],
     changes: EmailFlagChanges,
   ): Promise<void>;
-  /** IMAP MOVE over the targets into `destination` (the new folder). */
+  /**
+   * IMAP MOVE over the targets into `destination` (the new folder).
+   * Step 6.4 S4 (plan §7 row S4): the delegate is responsible for
+   * provisioning the destination when it corresponds to a DB-side
+   * system folder (best-effort RFC 6154 special-use CREATE); the seam
+   * contract itself is unchanged (targets + destination).
+   */
   moveMessages?(
     targets: EmailServerOpTarget[],
     destination: string,
   ): Promise<void>;
+  /**
+   * Step 6.4 S4: IMAP DELETE + EXPUNGE — the permanent-delete purge
+   * (plan §3.2) over the targets. Each target's `mailbox` is the folder
+   * the message lives in (the service collects targets BEFORE the DB
+   * rows are deleted), uid_validity-guarded like every wire op.
+   */
+  deleteMessages?(targets: EmailServerOpTarget[]): Promise<void>;
 }
 
 let registered: EmailMessageServerOps | null = null;

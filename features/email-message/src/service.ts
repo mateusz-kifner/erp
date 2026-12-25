@@ -527,6 +527,110 @@ async function bulkAction(
   return { updated: updated.length };
 }
 
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S4 — folder lifecycle (plan §7 row S4, §3.2): the
+// dedicated moveMessage/restore/permanentDelete procedures. Moves ride
+// the S3 mutateMessages core (DB mailbox update + best-effort MOVE
+// carrying the SOURCE mailbox; special-use provisioning for system-
+// folder destinations is the delegate's job — server-ops.ts). Permanent
+// delete is the purge: FK-ordered row removal (§3.2, the stage-D
+// hygiene note) + best-effort IMAP DELETE+EXPUNGE through the same
+// seam. The DB mutation stays the contract in all three.
+// ---------------------------------------------------------------------------
+
+/** The folder restore returns a message to (plan §3.2 Trash semantics). */
+const RESTORE_TARGET_MAILBOX = "INBOX";
+
+/**
+ * `moveMessage(id, mailbox)` — the dedicated single-message move
+ * (plan §7 row S4: Archive/Trash/Sent/any IMAP path). Same core as the
+ * S3 bulk move: rows already in the destination are filtered out of
+ * the server MOVE (the DB update is then a no-op value), and the MOVE
+ * target carries the SOURCE mailbox collected pre-update.
+ */
+async function moveMessage(
+  id: number,
+  mailbox: string,
+  clientUsers: string[],
+): Promise<EmailMessage> {
+  const [row] = await mutateMessages({
+    ids: [id],
+    clientUsers,
+    moveTo: mailbox,
+  });
+  if (!row) throw messageNotFound();
+  return row;
+}
+
+/**
+ * `restore(id)` — move a message back to INBOX (the Trash view's
+ * "restore" action). Recorded decision: the destination is INBOX
+ * regardless of the current folder — a stricter Trash-only check would
+ * add a failure mode the UI never hits (it only offers restore from
+ * Trash), and the move is otherwise identical to moveMessage.
+ */
+async function restore(id: number, clientUsers: string[]): Promise<EmailMessage> {
+  return moveMessage(id, RESTORE_TARGET_MAILBOX, clientUsers);
+}
+
+export interface PermanentDeleteResult {
+  /** Rows resolved + deleted (unique; duplicates in `ids` collapse). */
+  deleted: number;
+}
+
+/**
+ * `permanentDelete(ids)` — the purge (plan §3.2): DB rows + join rows
+ * in FK order (the stage-D hygiene note — the same order the legacy
+ * deleteById uses), then best-effort IMAP DELETE+EXPUNGE for the
+ * uid-bearing rows. Referenced `files` rows are NOT deleted (the legacy
+ * deleteById keeps them too — a file row may back other records;
+ * recorded). Partial batch: unresolvable ids silently excluded
+ * (existence hiding); zero resolved → NOT_FOUND. Sequential statements,
+ * no transaction — the shape the legacy deleteById already uses.
+ */
+async function permanentDelete(
+  ids: number[],
+  clientUsers: string[],
+): Promise<PermanentDeleteResult> {
+  if (clientUsers.length === 0) throw messageNotFound();
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(email_messages)
+    .where(
+      and(
+        inArray(email_messages.id, ids),
+        inArray(email_messages.clientUser, clientUsers),
+      ),
+    );
+  if (rows.length === 0) throw messageNotFound();
+  const resolvedIds = rows.map((row) => row.id);
+  // Targets collected BEFORE the delete — the wire op needs the SOURCE
+  // mailbox (uid_validity-guarded, plan §3.1).
+  const targets = toServerOpTargets(rows);
+
+  // FK order (plan §3.2, stage-D hygiene note): join rows first, then
+  // the messages themselves.
+  await db
+    .delete(orders_to_email_messages)
+    .where(inArray(orders_to_email_messages.emailMessageId, resolvedIds));
+  await db
+    .delete(email_messages_to_files)
+    .where(inArray(email_messages_to_files.emailMessageId, resolvedIds));
+  const deleted = await db
+    .delete(email_messages)
+    .where(inArray(email_messages.id, resolvedIds))
+    .returning({ id: email_messages.id });
+
+  // Best-effort IMAP purge — the DB delete already committed (source of
+  // truth, §8 risk 4); a server failure is logged, never propagated.
+  if (targets.length > 0) {
+    await applyServerOps((ops) => ops.deleteMessages?.(targets));
+  }
+
+  return { deleted: deleted.length };
+}
+
 const emailMessageService = {
   getById,
   getManyByIds,
@@ -542,6 +646,10 @@ const emailMessageService = {
   setSeen,
   setStarred,
   bulkAction,
+  // Step 6.4 S4 (folder lifecycle).
+  moveMessage,
+  restore,
+  permanentDelete,
 };
 
 export default emailMessageService;

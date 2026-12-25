@@ -125,3 +125,31 @@ export type BulkActionOp =
   | "trash"
   | "move";
 export type BulkActionInput = z.infer<typeof bulkActionZodSchema>;
+
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S4 — folder lifecycle (plan §7 row S4:
+// `email.moveMessage(id, folder)`, `email.permanentDelete(ids)`,
+// `email.restore(id)`). The move destination field is named `mailbox`
+// — the column and the S3 bulk-move op use the same name and bounds —
+// although the plan's shorthand says "folder".
+// ---------------------------------------------------------------------------
+
+export const moveMessageZodSchema = z.object({
+  id: z.number().int(),
+  // Any IMAP folder path or a DB-side system folder name (plan §3.2);
+  // the same bounds as the S3 bulk move destination.
+  mailbox: z.string().min(1).max(255),
+});
+export type MoveMessageInput = z.infer<typeof moveMessageZodSchema>;
+
+export const restoreZodSchema = z.object({
+  id: z.number().int(),
+});
+export type RestoreInput = z.infer<typeof restoreZodSchema>;
+
+// Same 1..500 cap as the bulk ops — permanent delete is a bulk purge
+// with the same existence-hiding partial-batch semantics.
+export const permanentDeleteZodSchema = z.object({
+  ids: bulkIdsZodSchema,
+});
+export type PermanentDeleteInput = z.infer<typeof permanentDeleteZodSchema>;

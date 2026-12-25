@@ -17,6 +17,11 @@
 // `setSeen`, `setStarred` and `bulkAction` (seen/unseen/star/unstar/
 // trash/move) — on this same surface, with the best-effort IMAP
 // STORE/MOVE counterpart injected through ./serverOps.ts.
+//
+// Step 6.4 stage S4 (same §7 table, row S4) adds the folder lifecycle —
+// `moveMessage`, `restore` and `permanentDelete` — on the same surface
+// and seam (S4 extends the seam with `deleteMessages`; the delegate
+// provisions special-use destination folders best-effort).
 import { email_messages } from "./schema";
 import {
   updateEmailMessageZodSchema,
@@ -26,6 +31,9 @@ import {
   setSeenZodSchema,
   setStarredZodSchema,
   bulkActionZodSchema,
+  moveMessageZodSchema,
+  restoreZodSchema,
+  permanentDeleteZodSchema,
 } from "./validator";
 import {
   createProcedureOldSearch,
@@ -199,6 +207,52 @@ export const emailMessageRouter = router({
         input.op,
         clientUsers,
         "mailbox" in input ? input.mailbox : undefined,
+      );
+    }),
+
+  // -------------------------------------------------------------------------
+  // Step 6.4 S4 — folder lifecycle (plan §7 row S4): the dedicated
+  // moveMessage/restore/permanentDelete procedures on the same surface
+  // and seam as S3. Moves provision special-use server folders
+  // best-effort (the delegate's job — @bluevoid/email server-ops);
+  // permanent delete purges DB rows + join rows (FK order) and fires
+  // the best-effort IMAP DELETE+EXPUNGE counterpart.
+  // -------------------------------------------------------------------------
+
+  moveMessage: employeeProcedure
+    .input(moveMessageZodSchema)
+    .mutation(async ({ ctx, input }) => {
+      const clientUsers =
+        await emailMessageService.getAccessibleClientUsers(
+          ctx.session.user.id,
+        );
+      return await emailMessageService.moveMessage(
+        input.id,
+        input.mailbox,
+        clientUsers,
+      );
+    }),
+
+  restore: employeeProcedure
+    .input(restoreZodSchema)
+    .mutation(async ({ ctx, input }) => {
+      const clientUsers =
+        await emailMessageService.getAccessibleClientUsers(
+          ctx.session.user.id,
+        );
+      return await emailMessageService.restore(input.id, clientUsers);
+    }),
+
+  permanentDelete: employeeProcedure
+    .input(permanentDeleteZodSchema)
+    .mutation(async ({ ctx, input }) => {
+      const clientUsers =
+        await emailMessageService.getAccessibleClientUsers(
+          ctx.session.user.id,
+        );
+      return await emailMessageService.permanentDelete(
+        input.ids,
+        clientUsers,
       );
     }),
 });
