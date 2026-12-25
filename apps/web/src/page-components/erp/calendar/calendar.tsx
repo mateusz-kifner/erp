@@ -8,7 +8,9 @@
 // router). Changes vs legacy: `useRouter` -> TanStack navigation is NOT
 // needed here (no navigation); imports repointed to the new app's trpc /
 // i18n / flag modules.
+import { useTranslation } from "@bluevoid/i18n"
 import Button from "@/components/ui/Button"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup"
 import type { OrderWithoutRelations } from "@bluevoid/order"
 import { trpc } from "@/lib/trpc"
 import { cn } from "@/utils/cn"
@@ -27,6 +29,7 @@ import { useFlag } from "@/hooks/useFlag"
 
 // TODO: fix corners in month table
 function CalendarView() {
+  const t = useTranslation()
   const { flags } = useFlag("calendar")
 
   const [currentMonth, setCurrentMonth] = useState(dayjs())
@@ -68,31 +71,38 @@ function CalendarView() {
   return (
     <div className="flex flex-grow flex-col gap-2">
       <div className="flex gap-3">
-        <div className="flex gap-0">
-          <Button
-            size="icon"
-            variant="outline"
-            className={cn("rounded-r-none", mode === "month" && "bg-sky-700/25")}
-            onClick={() => {
-              setMode("month")
-            }}
-          >
+        {/* 6.5 B5 (plan C6): the hand-rolled month/week button pair
+            becomes a ToggleGroup (registry radix-vega — landed in B1):
+            type="single" brings the radio semantics + roving focus, and
+            the items gain accessible names (the new month_view/
+            week_view i18n keys, en+pl in the same commit). spacing={0}
+            + variant="outline" reproduce the old joined segmented look
+            (the primitive's data-spacing=0 handling: no gap, joined
+            borders, outer rounded corners, shadow-xs). Recorded deltas
+            (plan §7.5/§8 risk 3): the active state bg-sky-700/25 → the
+            token data-[state=on]:bg-muted; the icon-only items are
+            pinned to w-10 px-0 (the old Button icon square — h-10 w-10;
+            the toggle's default height h-10 is unchanged). The dataMode
+            (user/all) pair below is NOT part of the plan's adjudication
+            — left as-is (residual observation, stage report). */}
+        <ToggleGroup
+          type="single"
+          value={mode}
+          onValueChange={(val) => {
+            // type="single" fires "" when the selected item is clicked
+            // again — the mode never leaves month|week, so ignore it.
+            if (val === "month" || val === "week") setMode(val)
+          }}
+          variant="outline"
+          spacing={0}
+        >
+          <ToggleGroupItem value="month" aria-label={t.month_view} className="w-10 px-0">
             <IconCalendarMonth />
-          </Button>
-          <Button
-            size="icon"
-            variant="outline"
-            className={cn(
-              "rounded-l-none border-l-none",
-              mode === "week" && "bg-sky-700/25",
-            )}
-            onClick={() => {
-              setMode("week")
-            }}
-          >
+          </ToggleGroupItem>
+          <ToggleGroupItem value="week" aria-label={t.week_view} className="w-10 px-0">
             <IconCalendarWeek />
-          </Button>
-        </div>
+          </ToggleGroupItem>
+        </ToggleGroup>
         <div className="flex gap-0">
           <Button
             size="icon"

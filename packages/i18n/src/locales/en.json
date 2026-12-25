@@ -96,6 +96,8 @@
   "archive": "Archive",
   "unarchive": "Unarchive",
   "search": "Search",
+  "month_view": "Month view",
+  "week_view": "Week view",
   "username": "Username",
   "password": "Password",
   "error_sign_in": "Username or password is incorrect!!!",

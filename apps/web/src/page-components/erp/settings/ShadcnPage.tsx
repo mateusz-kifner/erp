@@ -36,10 +36,14 @@ const TestAlertDialog = lazy(
 const TestAspectRatio = lazy(
   () => import("@/page-components/erp/settings/shadcn/TestAspectRatio"),
 )
+const TestAttachment = lazy(
+  () => import("@/page-components/erp/settings/shadcn/TestAttachment"),
+)
 const TestBadge = lazy(() => import("@/page-components/erp/settings/shadcn/TestBadge"))
 const TestButton = lazy(
   () => import("@/page-components/erp/settings/shadcn/TestButton"),
 )
+const TestBubble = lazy(() => import("@/page-components/erp/settings/shadcn/TestBubble"))
 
 const TestCard = lazy(() => import("@/page-components/erp/settings/shadcn/TestCard"))
 const TestCarousel = lazy(
@@ -75,6 +79,7 @@ const TestHoverCard = lazy(
 const TestInput = lazy(
   () => import("@/page-components/erp/settings/shadcn/TestInput"),
 )
+const TestKbd = lazy(() => import("@/page-components/erp/settings/shadcn/TestKbd"))
 const TestLabel = lazy(
   () => import("@/page-components/erp/settings/shadcn/TestLabel"),
 )
@@ -129,6 +134,9 @@ const TestTextarea = lazy(
 const TestToggle = lazy(
   () => import("@/page-components/erp/settings/shadcn/TestToggle"),
 )
+const TestToggleGroup = lazy(
+  () => import("@/page-components/erp/settings/shadcn/TestToggleGroup"),
+)
 const TestTooltip = lazy(
   () => import("@/page-components/erp/settings/shadcn/TestTooltip"),
 )
@@ -158,6 +166,10 @@ const UIElements: {
     Element: TestAspectRatio,
   },
   {
+    title: "Attachment",
+    Element: TestAttachment,
+  },
+  {
     title: "Badge",
     Element: TestBadge,
   },
@@ -165,6 +177,10 @@ const UIElements: {
     title: "Button",
     Element: TestButton,
     className: "flex-col",
+  },
+  {
+    title: "Bubble",
+    Element: TestBubble,
   },
   {
     title: "Card",
@@ -219,6 +235,10 @@ const UIElements: {
     title: "Input",
     Element: TestInput,
     className: "flex-col",
+  },
+  {
+    title: "Kbd",
+    Element: TestKbd,
   },
   {
     title: "Label",
@@ -298,6 +318,11 @@ const UIElements: {
   {
     title: "Toggle",
     Element: TestToggle,
+    className: "flex-col",
+  },
+  {
+    title: "ToggleGroup",
+    Element: TestToggleGroup,
     className: "flex-col",
   },
   {

@@ -96,6 +96,8 @@
   "archive": "Archiwizowane",
   "unarchive": "Odarchiwizuj",
   "search": "Szukaj",
+  "month_view": "Widok miesiąca",
+  "week_view": "Widok tygodnia",
   "username": "Login",
   "password": "Hasło",
   "error_sign_in": "Niepoprawny login lub hasło!!!",
