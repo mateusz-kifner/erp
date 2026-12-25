@@ -153,3 +153,27 @@ export const permanentDeleteZodSchema = z.object({
   ids: bulkIdsZodSchema,
 });
 export type PermanentDeleteInput = z.infer<typeof permanentDeleteZodSchema>;
+
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S5 — threading (plan §7 row S5: the `email.thread(key)`
+// sibling query + the thread-grouped list "latest + count", §2 row 13).
+// ---------------------------------------------------------------------------
+
+export const threadZodSchema = z.object({
+  // A `thread_key` value. Bounded to the column's varchar(255); empty is
+  // rejected — per ./threading.ts a message with nothing to group on
+  // (no references, no Message-ID, no subject) never gets a key, so no
+  // valid empty key exists.
+  key: z.string().min(1).max(255),
+});
+export type ThreadInput = z.infer<typeof threadZodSchema>;
+
+// The thread-grouped list reuses the S2 flat list's input vocabulary
+// EXACTLY (mailbox default INBOX, seen/starred/query filters, limit
+// 1-100, {date, id} keyset cursor): filters apply to thread MEMBERS and
+// the remainder is grouped (recorded decision — the plan's S5 row adds
+// no thread-specific filters, and the S12 list pane needs the same
+// toolbar vocabulary over the conversation view). Same schema object,
+// not a copy — the two lists cannot drift apart.
+export const listThreadsZodSchema = listEmailMessagesZodSchema;
+export type ListThreadsInput = ListEmailMessagesInput;

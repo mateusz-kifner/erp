@@ -22,6 +22,11 @@
 // `moveMessage`, `restore` and `permanentDelete` — on the same surface
 // and seam (S4 extends the seam with `deleteMessages`; the delegate
 // provisions special-use destination folders best-effort).
+//
+// Step 6.4 stage S5 (same §7 table, row S5) adds the threading read API
+// — `thread` (the sibling query over thread_key) and `listThreads`
+// (the thread-grouped list: latest member + count per conversation).
+// Pure DB queries over the S1/S2 thread columns; no seam involvement.
 import { email_messages } from "./schema";
 import {
   updateEmailMessageZodSchema,
@@ -34,6 +39,8 @@ import {
   moveMessageZodSchema,
   restoreZodSchema,
   permanentDeleteZodSchema,
+  threadZodSchema,
+  listThreadsZodSchema,
 } from "./validator";
 import {
   createProcedureOldSearch,
@@ -254,5 +261,45 @@ export const emailMessageRouter = router({
         input.ids,
         clientUsers,
       );
+    }),
+
+  // -------------------------------------------------------------------------
+  // Step 6.4 S5 — threading (plan §7 row S5: the `email.thread(key)`
+  // sibling query + the thread-grouped list "latest + count"). Read-only
+  // queries over the S1/S2 thread columns (threading.ts's key rule —
+  // S5 inherits it); same employeeProcedure gate + credential scoping as
+  // every other procedure here.
+  // -------------------------------------------------------------------------
+
+  thread: employeeProcedure
+    .input(threadZodSchema)
+    .query(async ({ ctx, input }) => {
+      const clientUsers =
+        await emailMessageService.getAccessibleClientUsers(
+          ctx.session.user.id,
+        );
+      return await emailMessageService.getThread(input.key, clientUsers);
+    }),
+
+  // The plan names no shorthand for the grouped list; `listThreads` is
+  // the naming decision (recorded in the S5 commit + stage report).
+  // Input vocabulary IS the flat list's (listThreadsZodSchema aliases
+  // listEmailMessagesZodSchema).
+  listThreads: employeeProcedure
+    .input(listThreadsZodSchema)
+    .query(async ({ ctx, input }) => {
+      const clientUsers =
+        await emailMessageService.getAccessibleClientUsers(
+          ctx.session.user.id,
+        );
+      return await emailMessageService.listThreadSummaries({
+        clientUsers,
+        mailbox: input.mailbox,
+        seen: input.seen,
+        starred: input.starred,
+        query: input.query,
+        limit: input.limit,
+        cursor: input.cursor,
+      });
     }),
 });

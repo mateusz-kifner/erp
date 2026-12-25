@@ -15,6 +15,12 @@
 // the same assignment relation `getImapAuth` (features/email) walks.
 // Deliberately NO protocol filter here: these queries only read the DB
 // (the IMAP transport keeps its own protocol check); recorded.
+// Step 6.4 stage S5 (docs/step6-email-modernization-plan.md §2 row 13,
+// §7 row S5) adds the threading read API: getThread (the sibling query
+// over thread_key, conversation order) and listThreadSummaries (the
+// thread-grouped list: latest member + count + unread per conversation,
+// one window-function pass). Both inherit the S2 scoping + the S2
+// thread-key rule (./threading.ts).
 import { getDb, type DB } from "@bluevoid/db";
 import {
   email_credentials,
@@ -192,22 +198,35 @@ export interface EmailListItem {
 }
 
 /**
- * DB-backed message list. Ordering is the indexed
- * (mailbox, date DESC NULLS LAST, id DESC) keyset shape; the cursor
- * predicate keeps NULLS LAST consistent:
- * - cursor.date NOT NULL: everything "after" = date IS NULL (sorts
- *   last) OR date < cursor OR (date = cursor AND id < cursor.id);
- * - cursor.date NULL: only date IS NULL AND id < cursor.id (no
- *   non-null row can sort after a null row in this ordering).
+ * The list-item column set (S2's `EmailListItem` shape) — shared by the
+ * flat list and the S5 thread-siblings query so both surfaces return
+ * byte-identical member items. snippet/hasAttachment stay derived
+ * (plan §3.1: never stored).
  */
-async function listMessages(
-  options: ListEmailMessagesOptions,
-): Promise<{ messages: EmailListItem[]; hasMore: boolean }> {
-  const { clientUsers, mailbox, seen, starred, query, limit, cursor } =
-    options;
-  if (clientUsers.length === 0) return { messages: [], hasMore: false };
+const emailListItemSelection = {
+  id: email_messages.id,
+  subject: email_messages.subject,
+  from: email_messages.from,
+  to: email_messages.to,
+  date: email_messages.date,
+  seen: email_messages.seen,
+  starred: email_messages.starred,
+  mailbox: email_messages.mailbox,
+  messageId: email_messages.messageId,
+  messageUid: email_messages.messageUid,
+  threadKey: email_messages.threadKey,
+  snippet: sql<string | null>`substring(${email_messages.text}, 1, 240)`,
+  hasAttachment: sql<boolean>`EXISTS (SELECT 1 FROM ${email_messages_to_files} WHERE ${email_messages_to_files.emailMessageId} = ${email_messages.id})`,
+};
 
-  const db = getDb();
+/**
+ * The S2 filter vocabulary (mailbox/seen/starred/query) as scoped WHERE
+ * conditions — shared by the flat list and the S5 thread-grouped list
+ * (filters apply to thread MEMBERS; the remainder is grouped, recorded
+ * decision). The credential scoping is always the first condition.
+ */
+function buildListConditions(options: ListEmailMessagesOptions) {
+  const { clientUsers, mailbox, seen, starred, query } = options;
   const conditions = [inArray(email_messages.clientUser, clientUsers)];
   if (mailbox !== undefined)
     conditions.push(eq(email_messages.mailbox, mailbox));
@@ -224,6 +243,26 @@ async function listMessages(
     );
     if (queryCondition) conditions.push(queryCondition);
   }
+  return conditions;
+}
+
+/**
+ * DB-backed message list. Ordering is the indexed
+ * (mailbox, date DESC NULLS LAST, id DESC) keyset shape; the cursor
+ * predicate keeps NULLS LAST consistent:
+ * - cursor.date NOT NULL: everything "after" = date IS NULL (sorts
+ *   last) OR date < cursor OR (date = cursor AND id < cursor.id);
+ * - cursor.date NULL: only date IS NULL AND id < cursor.id (no
+ *   non-null row can sort after a null row in this ordering).
+ */
+async function listMessages(
+  options: ListEmailMessagesOptions,
+): Promise<{ messages: EmailListItem[]; hasMore: boolean }> {
+  const { clientUsers, limit, cursor } = options;
+  if (clientUsers.length === 0) return { messages: [], hasMore: false };
+
+  const db = getDb();
+  const conditions = buildListConditions(options);
   if (cursor) {
     // NULLS LAST consistent (see the function comment).
     const cursorCondition =
@@ -241,21 +280,7 @@ async function listMessages(
   }
 
   const rows = await db
-    .select({
-      id: email_messages.id,
-      subject: email_messages.subject,
-      from: email_messages.from,
-      to: email_messages.to,
-      date: email_messages.date,
-      seen: email_messages.seen,
-      starred: email_messages.starred,
-      mailbox: email_messages.mailbox,
-      messageId: email_messages.messageId,
-      messageUid: email_messages.messageUid,
-      threadKey: email_messages.threadKey,
-      snippet: sql<string | null>`substring(${email_messages.text}, 1, 240)`,
-      hasAttachment: sql<boolean>`EXISTS (SELECT 1 FROM ${email_messages_to_files} WHERE ${email_messages_to_files.emailMessageId} = ${email_messages.id})`,
-    })
+    .select(emailListItemSelection)
     .from(email_messages)
     .where(and(...conditions))
     .orderBy(
@@ -327,6 +352,238 @@ async function getFolderCounts(
     .from(email_messages)
     .where(inArray(email_messages.clientUser, clientUsers))
     .groupBy(email_messages.mailbox);
+}
+
+/**
+ * Drizzle's PgTimestamp.mapFromDriverValue for naive timestamps, applied
+ * verbatim: raw queries (db.execute) hand date columns back as STRINGS
+ * (the UTC wall-clock the builder wrote via toISOString), while the
+ * typed builder converts them with `new Date(value + "+0000")` — the
+ * same parse this helper applies, so listThreads' dates are identical
+ * to the S2 builder queries' (and a driver that already returns Dates
+ * passes through unchanged).
+ */
+function mapTimestamp(value: Date | string | null): Date | null {
+  if (value === null) return null;
+  if (typeof value === "string") return new Date(`${value}+0000`);
+  return value;
+}
+
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S5 — threading (plan §2 row 13, §3.1 thread_key, §7 row
+// S5: the `email.thread(key)` sibling query + the thread-grouped list
+// "latest + count"). Both inherit the S2 thread-key rule (./threading.ts
+// — firstReference ?? ownMessageId ?? normalizeSubject; S5 builds on the
+// columns S2's transfer.ts fills, it does not re-derive them) and the S2
+// credential scoping. No IMAP involvement: threads are a DB grouping.
+// ---------------------------------------------------------------------------
+
+function threadNotFound(): TRPCError {
+  // Existence hiding, the S2 getMessage rule: a foreign key (another
+  // credential's thread), an unknown key and a credential-less caller
+  // are indistinguishable.
+  return new TRPCError({ code: "NOT_FOUND", message: "thread not found" });
+}
+
+/**
+ * `thread(key)` — every accessible member of one conversation, in
+ * conversation order (date ASC NULLS LAST, id ASC — oldest first, the
+ * reading pane renders the thread like a dialogue; undated members sort
+ * last, the same NULLS LAST convention the flat list uses). Members
+ * carry the list-item shape (snippet + hasAttachment, NO full bodies —
+ * S2's payload discipline; the UI expands a sibling through the existing
+ * getMessage). The thread spans folders (no mailbox filter — the seeded
+ * 4-message thread mixes INBOX and Sent on purpose). Zero accessible
+ * members => NOT_FOUND.
+ */
+async function getThread(
+  key: string,
+  clientUsers: string[],
+): Promise<EmailListItem[]> {
+  if (clientUsers.length === 0) throw threadNotFound();
+  const db = getDb();
+  const members = await db
+    .select(emailListItemSelection)
+    .from(email_messages)
+    .where(
+      and(
+        eq(email_messages.threadKey, key),
+        inArray(email_messages.clientUser, clientUsers),
+      ),
+    )
+    .orderBy(
+      sql`${email_messages.date} ASC NULLS LAST`,
+      sql`${email_messages.id} ASC`,
+    );
+  if (members.length === 0) throw threadNotFound();
+  return members;
+}
+
+export interface ThreadSummary {
+  /**
+   * The grouping key (S2's chain). `null` only for keyless singleton
+   * groups — a message with nothing to group on forms its own group
+   * rather than vanishing from the conversation view (see the partition
+   * note in listThreadSummaries).
+   */
+  threadKey: string | null;
+  /** Members of the conversation WITHIN the query's filter scope. */
+  messageCount: number;
+  /** Unread members within the filter scope (drives the row's bold dot). */
+  unreadCount: number;
+  /** The newest member (list-item shape) — the thread row itself. */
+  latest: EmailListItem;
+}
+
+/** Same input vocabulary as the flat list (listThreadsZodSchema IS the
+ * list schema); `clientUsers` comes from getAccessibleClientUsers. */
+export type ListThreadsOptions = ListEmailMessagesOptions;
+
+/**
+ * `listThreads` — the thread-grouped list (plan §7 row S5: "list groups
+ * threads (latest + count)", §2 row 13's minimal bar). One row per
+ * conversation: the newest member + member count + unread count.
+ *
+ * Shape of the query: one window-function pass. Members are filtered
+ * FIRST (the S2 vocabulary — filter, then group the remainder), each
+ * member is ranked inside its thread partition, and only rank 1
+ * (the latest member) survives as a group row. Keyset pagination then
+ * applies to the GROUP positions (the cursor filters AFTER the ranking
+ * — filtering before would re-surface threads whose newer member was
+ * already shown on an earlier page).
+ *
+ * Partition note (recorded decision): `PARTITION BY thread_key IS NOT
+ * NULL, COALESCE(thread_key, id::text)` — rows WITHOUT a thread_key
+ * (nothing to group on: no references, no Message-ID, no subject) each
+ * form their OWN singleton group instead of all lumping into one
+ * pseudo-thread (plain GROUP BY / PARTITION BY thread_key treats NULLs
+ * as equal). The boolean discriminator keeps a keyless row's id from
+ * ever colliding with a real key.
+ */
+async function listThreadSummaries(
+  options: ListThreadsOptions,
+): Promise<{ threads: ThreadSummary[]; hasMore: boolean }> {
+  const { clientUsers, limit, cursor } = options;
+  if (clientUsers.length === 0) return { threads: [], hasMore: false };
+
+  const db = getDb();
+  const conditions = buildListConditions(options);
+  const where = and(...conditions);
+  if (!where) return { threads: [], hasMore: false }; // unreachable: clientUsers non-empty
+
+  // NULL-key singletons (see the function comment).
+  const partition = sql`${email_messages.threadKey} IS NOT NULL, COALESCE(${email_messages.threadKey}, ${email_messages.id}::text)`;
+
+  // The cursor filters GROUP positions (post-ranking), same NULLS LAST
+  // shape as the flat list's — but against the `ranked` alias, since
+  // email_messages is not in the outer scope. The date goes as an ISO
+  // string: the builder converts cursor Dates via PgTimestamp.
+  // mapToDriverValue (toISOString) and porscher cannot bind Date
+  // instances in raw templates; Postgres drops the "Z" when casting the
+  // parameter to the naive timestamp column — the exact comparison the
+  // S2 builder already proves.
+  const rankedCursor = cursor
+    ? cursor.date === null
+      ? sql`AND ranked.date IS NULL AND ranked.id < ${cursor.id}`
+      : sql`AND (ranked.date IS NULL OR ranked.date < ${cursor.date.toISOString()} OR (ranked.date = ${cursor.date.toISOString()} AND ranked.id < ${cursor.id}))`
+    : sql``;
+
+  // Raw SQL (the seed.ts countTable precedent for db.execute's shape):
+  // window functions + a derived-table cursor have no drizzle-builder
+  // equivalent. Every dynamic value is a bound parameter (drizzle
+  // fragments for the conditions/columns, ${} for the cursor/limit);
+  // table/column names are static schema identifiers.
+  //
+  // Two driver-shape facts this query must handle (found by the gated
+  // tests, verified against the installed drizzle 0.45.4 + porscher):
+  // 1. node-postgres/porscher return bigint as a STRING — the window
+  //    counts are cast to int IN SQL (`count(*)::int OVER w` is a syntax
+  //    error; the cast wraps the whole window call).
+  // 2. Raw queries arrive with date columns as STRINGS ("YYYY-MM-DD
+  //    HH:MM:SS.fff" — the UTC wall-clock drizzle's toISOString wrote),
+  //    while the typed builder compensates via PgTimestamp.
+  //    mapFromDriverValue. mapTimestamp below applies that exact same
+  //    conversion, so listThreads returns the same Date values the S2
+  //    builder queries do.
+  const rows = (await db.execute(sql`
+    SELECT ranked.*
+    FROM (
+      SELECT
+        email_messages.id,
+        email_messages.subject,
+        email_messages."from",
+        email_messages."to",
+        email_messages.date,
+        email_messages.seen,
+        email_messages.starred,
+        email_messages.mailbox,
+        email_messages.message_id,
+        email_messages.message_uid,
+        email_messages.thread_key,
+        substring(email_messages.text, 1, 240) AS snippet,
+        EXISTS (
+          SELECT 1
+          FROM email_messages_to_files
+          WHERE email_messages_to_files.email_messages_id = email_messages.id
+        ) AS has_attachment,
+        (count(*) OVER w)::int AS message_count,
+        (count(*) FILTER (WHERE NOT email_messages.seen) OVER w)::int AS unread_count,
+        row_number() OVER (
+          w
+          ORDER BY email_messages.date DESC NULLS LAST,
+                   email_messages.id DESC
+        ) AS rn
+      FROM email_messages
+      WHERE ${where}
+      WINDOW w AS (PARTITION BY ${partition})
+    ) ranked
+    WHERE ranked.rn = 1
+    ${rankedCursor}
+    ORDER BY ranked.date DESC NULLS LAST, ranked.id DESC
+    LIMIT ${limit + 1}
+  `)) as unknown as Array<{
+    id: number;
+    subject: string | null;
+    from: string | null;
+    to: string | null;
+    date: Date | string | null;
+    seen: boolean;
+    starred: boolean;
+    mailbox: string | null;
+    message_id: string | null;
+    message_uid: number | null;
+    thread_key: string | null;
+    snippet: string | null;
+    has_attachment: boolean;
+    message_count: number;
+    unread_count: number;
+  }>;
+
+  // Chat precedent (features/chat router): fetch limit+1, the extra row
+  // only answers hasMore.
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const threads: ThreadSummary[] = page.map((row) => ({
+    threadKey: row.thread_key,
+    messageCount: row.message_count,
+    unreadCount: row.unread_count,
+    latest: {
+      id: row.id,
+      subject: row.subject,
+      from: row.from,
+      to: row.to,
+      date: mapTimestamp(row.date),
+      seen: row.seen,
+      starred: row.starred,
+      mailbox: row.mailbox,
+      messageId: row.message_id,
+      messageUid: row.message_uid,
+      threadKey: row.thread_key,
+      snippet: row.snippet,
+      hasAttachment: row.has_attachment,
+    },
+  }));
+  return { threads, hasMore };
 }
 
 // ---------------------------------------------------------------------------
@@ -650,6 +907,9 @@ const emailMessageService = {
   moveMessage,
   restore,
   permanentDelete,
+  // Step 6.4 S5 (threading).
+  getThread,
+  listThreadSummaries,
 };
 
 export default emailMessageService;

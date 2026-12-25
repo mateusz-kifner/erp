@@ -15,12 +15,14 @@ import {
   bulkActionZodSchema,
   emailListCursorZodSchema,
   listEmailMessagesZodSchema,
+  listThreadsZodSchema,
   moveMessageZodSchema,
   permanentDeleteZodSchema,
   restoreZodSchema,
   searchEmailMessagesZodSchema,
   setSeenZodSchema,
   setStarredZodSchema,
+  threadZodSchema,
 } from "./validator";
 
 // createCaller never runs the procedure bodies — building the caller
@@ -57,6 +59,11 @@ describe("emailMessageRouter surface", () => {
     expect(typeof caller.moveMessage).toBe("function");
     expect(typeof caller.restore).toBe("function");
     expect(typeof caller.permanentDelete).toBe("function");
+  });
+
+  it("mounts the step 6.4 S5 threading read API", () => {
+    expect(typeof caller.thread).toBe("function");
+    expect(typeof caller.listThreads).toBe("function");
   });
 });
 
@@ -224,5 +231,36 @@ describe("moveMessageZodSchema / restoreZodSchema / permanentDeleteZodSchema", (
       }),
     ).toThrow();
     expect(() => permanentDeleteZodSchema.parse({ ids: [1.5] })).toThrow();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Step 6.4 S5 — threading input boundaries (plan §7 row S5).
+// ---------------------------------------------------------------------------
+
+describe("threadZodSchema", () => {
+  it("requires a bounded non-empty thread key", () => {
+    expect(threadZodSchema.parse({ key: "<order@fake.local>" })).toEqual({
+      key: "<order@fake.local>",
+    });
+    // The column is varchar(255) — the boundary matches.
+    expect(threadZodSchema.parse({ key: "x".repeat(255) }).key).toHaveLength(
+      255,
+    );
+    expect(() => threadZodSchema.parse({ key: "" })).toThrow();
+    expect(() => threadZodSchema.parse({ key: "x".repeat(256) })).toThrow();
+    expect(() => threadZodSchema.parse({})).toThrow();
+    expect(() => threadZodSchema.parse({ key: 7 })).toThrow();
+  });
+});
+
+describe("listThreadsZodSchema", () => {
+  it("IS the flat list schema — the same input vocabulary, no drift", () => {
+    // Same object, not a copy (validator.ts decision): the grouped list
+    // and the flat list can never diverge in bounds/defaults.
+    expect(listThreadsZodSchema).toBe(listEmailMessagesZodSchema);
+    const parsed = listThreadsZodSchema.parse({});
+    expect(parsed.mailbox).toBe("INBOX");
+    expect(parsed.limit).toBe(50);
   });
 });
