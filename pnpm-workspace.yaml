@@ -3,6 +3,78 @@ packages:
   - "packages/*"
   - "features/*"
 
+# Minimum package age (operator request, TODO 6.10b): pnpm refuses any
+# package version published less than 7 days ago — supply-chain hygiene,
+# so a freshly-published (possibly compromised) version never enters the
+# graph before it has matured. Unit is MINUTES (pnpm 12 setting, read
+# from pnpm-workspace.yaml — .npmrc only carries auth/registry/TLS/proxy
+# keys there), so 7 days = 10080; verified read back via
+# `pnpm config get minimumReleaseAge` → 10080 on pnpm 12.30.1.
+# pnpm's built-in default is 1440 (24h) and non-strict; setting this
+# explicitly also flips minimumReleaseAgeStrict to true, i.e. resolution
+# FAILS (ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION) when nothing in the
+# requested range is mature enough, instead of silently installing a
+# too-new version.
+#
+# MEASURED (not assumed) on 12.30.1: the check is NOT limited to fresh
+# resolutions — with trustLockfile at its default false, every
+# `pnpm install` (frozen or not) re-applies the floor to EVERY lockfile
+# entry in a supply-chain verification pass and fails the install on
+# violations. A bare floor therefore broke the frozen install over 36
+# too-young entries (resolved 2026-12-18..21, before the floor existed);
+# they are grandfathered below via minimumReleaseAgeExclude so the
+# existing lockfile keeps installing while the floor binds every other
+# resolution.
+minimumReleaseAge: 10080
+
+# Grandfathered exceptions for the CURRENT lockfile only: 36 entries were
+# resolved and committed 2026-12-18..2026-12-21 (steps 2–6 of this
+# migration), so they are younger than 7 days when the floor switched on.
+# They are pinned name@version — the exact entries pnpm's lockfile
+# verification flagged (ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION) — reviewed
+# and battery-tested at those versions; they age past the cutoff on their
+# own. The floor still applies to every other resolution. Listed entries
+# are NOT standing exemptions for other versions (no wildcards); the list
+# below is the complete set pnpm flagged, collected over two verification
+# rounds (the error output truncates at 20 entries per run).
+minimumReleaseAgeExclude:
+  - '@babel/core@7.29.21'
+  - '@babel/generator@7.29.21'
+  - '@babel/parser@7.29.21'
+  - '@base-ui/react@1.10.0'
+  - '@base-ui/utils@0.6.0'
+  - '@better-auth/core@1.7.31'
+  - '@better-auth/drizzle-adapter@1.7.31'
+  - '@better-auth/kysely-adapter@1.7.31'
+  - '@better-auth/memory-adapter@1.7.31'
+  - '@better-auth/mongo-adapter@1.7.31'
+  - '@better-auth/prisma-adapter@1.7.31'
+  - '@better-auth/telemetry@1.7.31'
+  - '@cacheable/memory@2.2.2'
+  - '@cacheable/utils@2.5.2'
+  - '@svgdotjs/svg.js@3.2.12'
+  - '@tabler/icons-react@3.60.0'
+  - '@tabler/icons@3.60.0'
+  - '@tanstack/query-core@5.108.9'
+  - '@tanstack/react-query@5.108.9'
+  - '@trpc/client@11.37.2'
+  - '@trpc/react-query@11.37.2'
+  - '@trpc/server@11.37.2'
+  - 'argparse@3.0.5'
+  - 'better-auth@1.7.31'
+  - 'cacheable@2.6.0'
+  - 'eslint-plugin-import-x@4.20.4'
+  - 'file-entry-cache@11.1.7'
+  - 'flat-cache@6.1.25'
+  - 'markdown-it@15.1.1'
+  - 'minimatch@11.0.19'
+  - 'nodemailer@10.6.8'
+  - 'react-hook-form@7.94.0'
+  - 'srvx@1.0.11'
+  - 'systeminformation@5.33.36'
+  - 'tinyexec@1.6.0'
+  - 'ws@8.23.4'
+
 # Feature schemas reference each other's tables both ways (FKs and
 # relations mirror the legacy schema, e.g. orders ↔ spreadsheets,
 # files ↔ email_messages, users ↔ email_credentials), so the workspace
