@@ -217,7 +217,8 @@
       "retry": "Ponów",
       "has_attachment": "Ma załącznik",
       "starred_flag": "Oznaczone gwiazdką",
-      "open_folders": "Otwórz foldery"
+      "open_folders": "Otwórz foldery",
+      "new_mail": "Nowa poczta"
     },
     "reading": {
       "select_prompt": "Wybierz wiadomość, aby przeczytać ją tutaj",
@@ -287,6 +288,52 @@
         "h5": "Nagłówek 5",
         "h6": "Nagłówek 6"
       }
+    },
+    "bulk": {
+      "toolbar": "Akcje zbiorcze",
+      "selected": "zaznaczono",
+      "select_message": "Zaznacz wiadomość",
+      "mark_read": "Oznacz jako przeczytaną",
+      "mark_unread": "Oznacz jako nieprzeczytaną",
+      "star": "Oznacz gwiazdką",
+      "unstar": "Usuń gwiazdkę",
+      "archive": "Archiwizuj",
+      "trash": "Przenieś do kosza",
+      "move_to": "Przenieś do…",
+      "clear_selection": "Wyczyść zaznaczenie",
+      "action_failed": "Nie udało się wykonać akcji"
+    },
+    "sync": {
+      "sync": "Synchronizuj",
+      "syncing": "Synchronizowanie…",
+      "last_synced": "Ostatnia synchronizacja",
+      "never_synced": "Jeszcze nie synchronizowano",
+      "failed": "Synchronizacja nie powiodła się",
+      "retry": "Ponów",
+      "progress": "Postęp synchronizacji",
+      "reconnecting": "Ponowne łączenie…"
+    },
+    "thread": {
+      "view": "Widok wątków",
+      "count": "wiadomości w wątku",
+      "conversation": "Konwersacja"
+    },
+    "shortcuts": {
+      "section": "E-mail",
+      "down": "Następna wiadomość",
+      "up": "Poprzednia wiadomość",
+      "open": "Otwórz wiadomość",
+      "back": "Wróć do listy",
+      "toggle_select": "Zaznacz / odznacz wiadomość",
+      "archive": "Archiwizuj",
+      "star": "Gwiazdka / bez gwiazdki",
+      "trash": "Przenieś do kosza",
+      "reply": "Odpowiedz",
+      "reply_all": "Odpowiedz wszystkim",
+      "forward": "Przekaż",
+      "compose": "Nowa wiadomość",
+      "search": "Szukaj w poczcie",
+      "clear": "Wyczyść zaznaczenie / kursor"
     }
   },
   "svg_editor": "Edytor SVG",

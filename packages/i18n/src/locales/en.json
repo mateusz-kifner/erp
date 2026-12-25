@@ -217,7 +217,8 @@
       "retry": "Retry",
       "has_attachment": "Has attachment",
       "starred_flag": "Starred",
-      "open_folders": "Open folders"
+      "open_folders": "Open folders",
+      "new_mail": "New mail"
     },
     "reading": {
       "select_prompt": "Select a message to read it here",
@@ -287,6 +288,52 @@
         "h5": "Heading 5",
         "h6": "Heading 6"
       }
+    },
+    "bulk": {
+      "toolbar": "Bulk actions",
+      "selected": "selected",
+      "select_message": "Select message",
+      "mark_read": "Mark read",
+      "mark_unread": "Mark unread",
+      "star": "Star",
+      "unstar": "Unstar",
+      "archive": "Archive",
+      "trash": "Move to trash",
+      "move_to": "Move to…",
+      "clear_selection": "Clear selection",
+      "action_failed": "The action could not be completed"
+    },
+    "sync": {
+      "sync": "Sync",
+      "syncing": "Syncing…",
+      "last_synced": "Last synced",
+      "never_synced": "Not synced yet",
+      "failed": "Sync failed",
+      "retry": "Retry",
+      "progress": "Sync progress",
+      "reconnecting": "Reconnecting…"
+    },
+    "thread": {
+      "view": "Threaded view",
+      "count": "messages in this thread",
+      "conversation": "Conversation"
+    },
+    "shortcuts": {
+      "section": "Email",
+      "down": "Next message",
+      "up": "Previous message",
+      "open": "Open message",
+      "back": "Back to the list",
+      "toggle_select": "Select / deselect message",
+      "archive": "Archive",
+      "star": "Star / unstar",
+      "trash": "Move to trash",
+      "reply": "Reply",
+      "reply_all": "Reply all",
+      "forward": "Forward",
+      "compose": "Compose",
+      "search": "Search mail",
+      "clear": "Clear selection / cursor"
     }
   },
   "svg_editor": "SVG editor",
