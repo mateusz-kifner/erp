@@ -51,6 +51,32 @@ const MAX_BODY_LENGTH = 1_000_000;
  */
 const MAX_TO_ADDRESSES = 10;
 
+/**
+ * Attachment count cap — best judgment (recorded, the plan specifies
+ * none): mirrors MAX_TO_ADDRESSES in this same boundary (a compose v1
+ * sends to at most 10 recipients and attaches at most 10 files). The
+ * TOTAL-SIZE cap is not zod-enforceable (it sums the `files.size`
+ * columns — ./attachments.ts owns it, with its own typed denial).
+ */
+const MAX_SEND_ATTACHMENTS = 10;
+
+/**
+ * S8 (plan §7 row S8): one compose attachment reference — a `files`
+ * row (uploaded via the existing /api/upload pipeline) plus its
+ * download token. The token is the capability ./attachments.ts checks
+ * against the file row (the /api/files route's gate — recorded there);
+ * unknown ids and mismatches are indistinguishable NOT_FOUND. Plain
+ * object boundary (unknown keys strip — the schema's established rule).
+ */
+export const sendAttachmentRefZodSchema = z.object({
+  fileId: z.number().int().positive(),
+  // Omitted/empty for public files (empty token, the /api/files
+  // route's rule); exact match required otherwise. Bounded to the
+  // token column's width.
+  token: z.string().max(32).optional(),
+});
+export type SendAttachmentRef = z.infer<typeof sendAttachmentRefZodSchema>;
+
 export const sendEmailZodSchema = z
   .object({
     credentialId: z.number().int(),
@@ -81,6 +107,16 @@ export const sendEmailZodSchema = z
     // replyToMessageId, the sent reply inherits the draft's stored
     // threading columns (the §4.4 carry rule's other half).
     draftId: z.number().int().positive().optional(),
+    // S8 compose attachments (§7 row S8: "wire `files` rows into send";
+    // §2 row 3: sent attachments are files rows referenced by the sent
+    // row). References to already-uploaded files — the server resolves
+    // them under the download token gate, enforces the total-size cap
+    // and reads the buffers (./attachments.ts). The Sent row's join
+    // rows are written from the resolved ids after the SMTP send.
+    attachments: z
+      .array(sendAttachmentRefZodSchema)
+      .max(MAX_SEND_ATTACHMENTS)
+      .optional(),
   })
   .refine(
     (value) =>

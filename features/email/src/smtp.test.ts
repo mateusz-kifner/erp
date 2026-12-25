@@ -326,6 +326,12 @@ describe("sendSmtpMessage — injected fake transport factory", () => {
 
     expect(sent[0]?.attachments).toHaveLength(1);
     expect(sent[0]?.attachments?.[0]).toMatchObject({ filename: "wycena.pdf" });
+    // S8: the descriptor is the RESOLVED files row (./attachments.ts) —
+    // filename/content/contentType all ride through untouched.
+    expect(sent[0]?.attachments?.[0]).toMatchObject({
+      content: Buffer.from("pdf-bytes"),
+      contentType: "application/pdf",
+    });
   });
 
   it("throws the actionable no-smtp-config error when nothing is configured (and never builds a transport)", async () => {
@@ -379,5 +385,42 @@ describe("buildRawMessage — the APPEND raw build", () => {
     // multipart/alternative — both body alternatives present.
     expect(rawText).toContain("Plain body");
     expect(rawText).toContain("HTML body");
+  });
+
+  // S8 (docs/step6-email-modernization-plan.md §4.4 + §7 row S8): the
+  // MailComposer raw build — the APPEND copy's MIME composition — must
+  // carry the attachments. buildRawMessage feeds toSendMailOptions into
+  // MailComposer, so the descriptors ./attachments.ts resolves ride
+  // both builds (sendMail + APPEND) from the same message.
+  it("composes attachments into the MIME: multipart/mixed, filenames, content types, base64 payloads (§4.4)", async () => {
+    const pdf = Buffer.from("%PDF-1.4 s8 mime proof");
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const raw = await buildRawMessage(
+      message({
+        attachments: [
+          {
+            filename: "wycena-kampania-wiosna.pdf",
+            content: pdf,
+            contentType: "application/pdf",
+          },
+          { filename: "pixel.png", content: png, contentType: "image/png" },
+        ],
+      }),
+    );
+    const rawText = raw.toString("utf8");
+    // The body alternatives + attachments => multipart/mixed wrapping
+    // the multipart/alternative.
+    expect(rawText).toContain("multipart/mixed");
+    expect(rawText).toContain("multipart/alternative");
+    // Both attachments: filename (Content-Disposition), content type
+    // and the base64-encoded payload (short buffers stay unwrapped).
+    expect(rawText).toContain("wycena-kampania-wiosna.pdf");
+    expect(rawText).toContain("pixel.png");
+    expect(rawText).toContain("application/pdf");
+    expect(rawText).toContain("image/png");
+    expect(rawText).toContain(pdf.toString("base64"));
+    expect(rawText).toContain(png.toString("base64"));
+    // The headers still ride the composed message.
+    expect(rawText).toContain("Message-ID: <s6-test@example.invalid>");
   });
 });

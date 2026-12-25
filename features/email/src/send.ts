@@ -2,10 +2,13 @@
 // §3.2 Sent semantics, §4.4 compose): the send pipeline behind the
 // `email.send` procedure.
 //
-// Order of operations (recorded): authorize the credential => derive
-// the threading headers (S5 handoff rule) => generate the Message-ID +
-// thread_key via the shared threading module => SMTP send FIRST =>
-// persist the Sent row => best-effort IMAP APPEND. SMTP goes first
+// Order of operations (recorded): authorize the credential => resolve
+// the S8 attachment references (./attachments.ts — token capability,
+// total-size cap, bytes; every denial lands BEFORE the SMTP send) =>
+// derive the threading headers (S5 handoff rule) => generate the
+// Message-ID + thread_key via the shared threading module => SMTP send
+// FIRST => persist the Sent row + its attachment join rows =>
+// best-effort IMAP APPEND. SMTP goes first
 // because a Sent row for a message that was never delivered would be a
 // lie; the insert is sequential (no transaction — the legacy shape).
 //
@@ -19,13 +22,14 @@
 //   sync/transfer and on compose send"). A new message carries its own
 //   Message-ID key; a reply carries the first-reference key.
 //
-// Scope boundaries (recorded): attachments-by-file-id are S8 (§7 row
-// S8 — "wire `files` rows into send"); the transport carries attachments
-// from day one (./smtp.ts) and the input accepts them, but the procedure
-// does not expose attachment input yet. Draft consumption IS S7 (§7 row
-// S7: "send consumes+deletes draft"; §4.4: "sending deletes the draft
-// row") — the `draftId` input resolves + validates the draft BEFORE the
-// SMTP send, the sent reply inherits the draft's stored threading when
+// Scope boundaries (recorded): attachments-by-file-id ARE S8 (landed:
+// ./attachments.ts resolves the payload's references under the download
+// token gate, the total-size cap and the bytes; the Sent row's join
+// rows are written from the resolved ids — plan §7 row S8, §2 row 3).
+// Draft consumption IS S7 (§7 row S7: "send consumes+deletes draft";
+// §4.4: "sending deletes the draft row") — the `draftId` input resolves
+// + validates the draft BEFORE the SMTP send, the sent reply inherits
+// the draft's stored threading when
 // no explicit replyToMessageId is given, and the draft row is deleted
 // after the Sent row persists (best-effort: delivery + the Sent row are
 // the committed contract; a failed cleanup leaves a stale draft the user
@@ -39,7 +43,10 @@ import {
   emailMessageService,
   type EmailMessage,
 } from "@bluevoid/email-message";
-import { email_messages } from "@bluevoid/email-message/schema";
+import {
+  email_messages,
+  email_messages_to_files,
+} from "@bluevoid/email-message/schema";
 import {
   buildReplyHeaders,
   deriveThreadKey,
@@ -48,8 +55,8 @@ import { users } from "@bluevoid/user/schema";
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray } from "drizzle-orm";
 import Logger from "js-logger";
-import type { SendMailOptions } from "nodemailer";
 
+import { resolveSendAttachments, type SendAttachmentRef } from "./attachments";
 import { appendRawMessageToSentFolder } from "./imap/append";
 import {
   buildRawMessage,
@@ -95,8 +102,15 @@ export interface SendComposedEmailInput {
    * the sent reply inherits the draft's stored threading columns.
    */
   draftId?: number | null;
-  /** S8 wires `files` rows into these buffers; carried by the transport already. */
-  attachments?: NonNullable<SendMailOptions["attachments"]>;
+  /**
+   * S8 compose attachments (plan §7 row S8, §2 row 3): references to
+   * files rows already uploaded via /api/upload. Resolved by
+   * ./attachments.ts under the download token gate BEFORE the SMTP
+   * send (every denial leaves nothing sent); the resolved buffers ride
+   * the transport and the resolved ids become the Sent row's join rows
+   * (the getMessage attachment surface).
+   */
+  attachments?: SendAttachmentRef[];
 }
 
 /**
@@ -138,6 +152,14 @@ export async function sendComposedEmail(
       code: "NOT_FOUND",
       message: "emailCredentials not found",
     });
+
+  // 1b. S8 attachment references (plan §7 row S8). Resolved BEFORE
+  //     anything else can go out: the token capability check, the
+  //     total-size cap and the byte reads all fail here — a denied or
+  //     unreadable attachment leaves no message sent and no Sent row
+  //     (recorded in ./attachments.ts). Empty/absent => null (the
+  //     no-attachment send stays byte-identical to S6/S7).
+  const resolvedAttachments = await resolveSendAttachments(attachments);
 
   // 2. Reply headers (S5 handoff rule) + S7 draft resolution. Both the
   //    reply target and the draft resolve under the caller's credential
@@ -216,7 +238,8 @@ export async function sendComposedEmail(
     references,
     messageId,
     date,
-    ...(attachments ? { attachments } : {}),
+    // S8: the resolved wire buffers (descriptors in reference order).
+    ...(resolvedAttachments ? { attachments: resolvedAttachments.attachments } : {}),
   };
 
   // 4. SMTP send FIRST (recorded above). Not-configured =>
@@ -270,6 +293,26 @@ export async function sendComposedEmail(
       `[email-send] Could not persist the Sent row for message ${messageId}`,
     );
 
+  // 5a. S8 attachment join rows (plan §2 row 3: "sent attachments
+  //     stored as files rows referenced by the sent email_messages
+  //     row"; §7 row S8: "into sent-row join rows"). This is the whole
+  //     persistence half of the stage: the S2 read API renders them
+  //     (getMessageWithAttachments — the seeded quote-PDF's exact
+  //     shape) and the list's hasAttachment is an EXISTS over this join.
+  //     HARD insert (recorded): the Sent row + its joins are one logical
+  //     record — an incomplete one would render the sent message without
+  //     its attachments and invite a duplicate send; the failure window
+  //     is exotic (same DB, adjacent statement, FKs already satisfied).
+  //     Sequential, no transaction — the legacy shape (S6).
+  if (resolvedAttachments) {
+    await db.insert(email_messages_to_files).values(
+      resolvedAttachments.fileIds.map((fileId) => ({
+        emailMessageId: sent.id,
+        fileId,
+      })),
+    );
+  }
+
   // 5b. S7 draft consumption (§4.4: "sending deletes the draft row").
   //     Best-effort on purpose: delivery + the committed Sent row are
   //     the contract — a failed cleanup leaves a stale draft the user
@@ -286,7 +329,8 @@ export async function sendComposedEmail(
   //    send — the DB row + SMTP delivery are the contract). The raw
   //    build uses the SAME options (recorded in ./smtp.ts: boundaries
   //    may differ between the two builds, harmless for the server-side
-  //    copy).
+  //    copy) — so the S8 attachments ride the APPEND copy too (the
+  //    MailComposer MIME shape is proven in smtp.test.ts).
   try {
     const raw = await buildRawMessage(message);
     await appendRawMessageToSentFolder(credential, raw, date);

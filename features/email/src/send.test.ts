@@ -133,4 +133,72 @@ describe("sendEmailZodSchema — the compose boundary", () => {
       sendEmailZodSchema.safeParse({ ...valid, draftId: 1.5 }).success,
     ).toBe(false);
   });
+
+  // -------------------------------------------------------------------------
+  // S8 (docs/step6-email-modernization-plan.md §7 row S8): the compose
+  // attachment boundary — references to already-uploaded files. The
+  // server-side resolution (token capability, total-size cap, buffers)
+  // lives in ./attachments.ts; these tests pin the payload shape.
+  // -------------------------------------------------------------------------
+
+  describe("S8 attachment references", () => {
+    it("accepts references with and without a token, and no attachments at all", () => {
+      expect(
+        sendEmailZodSchema.safeParse({
+          ...valid,
+          attachments: [
+            { fileId: 12, token: "seed-token-gated" },
+            { fileId: 13 }, // public file (empty token) — token optional
+          ],
+        }).success,
+      ).toBe(true);
+      expect(sendEmailZodSchema.safeParse(valid).success).toBe(true);
+    });
+
+    it("rejects more references than the cap (10 — mirrors MAX_TO_ADDRESSES)", () => {
+      const many = Array.from({ length: 11 }, (_, i) => ({ fileId: i + 1 }));
+      expect(
+        sendEmailZodSchema.safeParse({ ...valid, attachments: many }).success,
+      ).toBe(false);
+      // The cap itself parses.
+      expect(
+        sendEmailZodSchema.safeParse({
+          ...valid,
+          attachments: many.slice(0, 10),
+        }).success,
+      ).toBe(true);
+    });
+
+    it("rejects non-positive / non-integer fileIds and over-width tokens", () => {
+      expect(
+        sendEmailZodSchema.safeParse({
+          ...valid,
+          attachments: [{ fileId: 0 }],
+        }).success,
+      ).toBe(false);
+      expect(
+        sendEmailZodSchema.safeParse({
+          ...valid,
+          attachments: [{ fileId: 1.5 }],
+        }).success,
+      ).toBe(false);
+      expect(
+        sendEmailZodSchema.safeParse({
+          ...valid,
+          attachments: [{ fileId: 1, token: "x".repeat(33) }],
+        }).success,
+      ).toBe(false);
+    });
+
+    it("strips unknown keys inside a reference (plain-object boundary)", () => {
+      const result = sendEmailZodSchema.safeParse({
+        ...valid,
+        attachments: [{ fileId: 1, size: 999, evil: true }],
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.attachments?.[0]).toEqual({ fileId: 1 });
+      }
+    });
+  });
 });
