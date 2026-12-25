@@ -59,7 +59,16 @@ function ExpenseEditable(props: ExpenseEditableProps) {
       toast("Nie udało się zapisać zmian");
     },
   });
-  const { mutateAsync: deleteById } = trpc.expense.deleteById.useMutation();
+  // TODO PC9: the delete rejection died in `.catch(console.log)` below, so a
+  // failed delete (the row already gone — stale cache after a delete
+  // elsewhere, measured: 500 from deleteById) gave no signal at all: the
+  // dialog closed and the user stayed on the detail page. Same silent-fault
+  // class as the update mutation above, fixed in PC8.
+  const { mutateAsync: deleteById } = trpc.expense.deleteById.useMutation({
+    onError: () => {
+      toast("Nie udało się usunąć wydatek");
+    },
+  });
 
   const apiUpdate = (key: Key, val: any) => {
     if (!isLoaded) return;

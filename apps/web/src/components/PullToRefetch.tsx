@@ -58,9 +58,14 @@ function PullToRefresh(props: PullToRefreshProps) {
 
   return (
     <div className={cn("relative flex h-full grow flex-col", className)}>
+      {/* TODO PC9: at rest this indicator is opacity 0 but kept pointer
+          events, leaving an invisible 48x8px dead zone (z-10) over the
+          middle of the list's search input — a center click on the field
+          hit the overlay and never focused it (measured). The spinner is
+          purely visual; it must never eat clicks. */}
       <animated.div
         style={{ height: yValue, opacity: opacityValue }}
-        className="absolute top-3 left-1/2 z-10 -translate-x-1/2"
+        className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2"
       >
         <div className="rounded-full bg-card p-2">
           <IconLoader2 size={32} className={cn("animate-spin")} />
