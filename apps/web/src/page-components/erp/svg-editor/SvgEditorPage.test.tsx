@@ -8,7 +8,18 @@
 // autosave hook — these tests add (a) STORAGE HYGIENE (the hook flushes a
 // pending write on unmount, so one test's draft must never leak into the
 // next test's mount-restore) and (b) the page-level restore/persist proofs.
-import { act, cleanup, fireEvent, render } from "@testing-library/react"
+//
+// S11 addition (file I/O wiring, §4.1/§4.2 + §7-S11): open → parse → the
+// REAL canvas renders the imported document; the §4.2 skip-count and error
+// toasts; and the New button's atomic clear (canvas + draft key — the S10
+// controller flow through the toolbar button).
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   DRAFT_STORAGE_KEY,
@@ -21,7 +32,7 @@ import { toast } from "sonner"
 import { SvgEditorPage } from "./SvgEditorPage"
 
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }))
 
 afterEach(() => {
@@ -404,5 +415,138 @@ describe("SvgEditorPage: draft persistence wiring (S10)", () => {
       width: 100,
       height: 50,
     })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// S11 — file I/O wiring at the PAGE level (§4.1/§4.2 + §7-S11): the hidden
+// input feeds the REAL parser through file-io into the REAL canvas; the
+// skip-count and error toasts are the §4.2 contract; the New button runs
+// the S10 controller flow (canvas + draft key cleared together).
+// ---------------------------------------------------------------------------
+
+describe("SvgEditorPage: file I/O wiring (S11)", () => {
+  /** The fixture the unit tests use — opacity import, transform, path `d`. */
+  const FIXTURE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+  <rect x="10" y="20" width="100" height="50" fill="#ff0000" fill-opacity="0.5" transform="translate(5, 5)"/>
+  <path d="M0 0 C 10 20 30 40 50 60" fill="none" stroke="#123456"/>
+</svg>`
+
+  /** Feed a file through the hidden input (jsdom has no FileList setter —
+   *  the files property is defined for the change event, Toolbar recipe). */
+  function pickFile(container: HTMLElement, name: string, text: string): void {
+    const input = container.querySelector<HTMLInputElement>(
+      'input[type="file"]'
+    ) as HTMLInputElement
+    Object.defineProperty(input, "files", {
+      value: [new File([text], name, { type: "image/svg+xml" })],
+      configurable: true,
+    })
+    fireEvent.change(input)
+  }
+
+  it("open → parse → the REAL canvas renders the imported document", async () => {
+    const { container } = render(<SvgEditorPage />)
+    const svgEl = container.querySelector(CANVAS_SELECTOR) as SVGSVGElement
+
+    pickFile(container, "fixture.svg", FIXTURE_SVG)
+
+    // FileReader is async — waitFor polls the committed store → bridge →
+    // renderer chain (real timers; the writer's debounce is untouched).
+    await waitFor(() => {
+      expect(svgEl.querySelectorAll("[data-editor-shapes] > *")).toHaveLength(2)
+    })
+    // The canvas element itself follows the imported size (§4.2 viewBox).
+    expect(svgEl.getAttribute("width")).toBe("400")
+    expect(svgEl.getAttribute("height")).toBe("300")
+    const rect = svgEl.querySelector("[data-editor-shapes] rect")
+    expect(rect?.getAttribute("fill")).toBe("#ff0000")
+    expect(rect?.getAttribute("fill-opacity")).toBe("0.5")
+    // §2.1.8 — the path's d lands in the renderer VERBATIM.
+    const path = svgEl.querySelector("[data-editor-shapes] path")
+    expect(path?.getAttribute("d")).toBe("M0 0 C 10 20 30 40 50 60")
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it("unsupported kinds → the §4.2 counted skip toast; supported shapes import", async () => {
+    const { container } = render(<SvgEditorPage />)
+    const svgEl = container.querySelector(CANVAS_SELECTOR) as SVGSVGElement
+
+    pickFile(
+      container,
+      "skips.svg",
+      `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+        <rect x="0" y="0" width="10" height="10"/>
+        <text x="0" y="10">hello</text>
+        <image href="data:image/png;base64,AAAA"/>
+      </svg>`
+    )
+
+    await waitFor(() => {
+      expect(toast.warning).toHaveBeenCalledWith(
+        "2 elements skipped (unsupported in v1)"
+      )
+    })
+    expect(svgEl.querySelectorAll("[data-editor-shapes] > *")).toHaveLength(1)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("malformed file → ONE error toast; the document stays untouched", async () => {
+    const { container } = render(<SvgEditorPage />)
+    const svgEl = container.querySelector(CANVAS_SELECTOR) as SVGSVGElement
+
+    pickFile(container, "broken.svg", "<svg><rect></svg>")
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith("Could not open the SVG file")
+    })
+    // Default document, zero shapes — nothing imported (§4.2).
+    expect(svgEl.querySelectorAll("[data-editor-shapes] > *")).toHaveLength(0)
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+})
+
+// Fake-timer block: the New flow's debounce cancel + key removal are
+// deterministic only with the writer's timers under test control (the S10
+// recipe — setTimeout/clearTimeout only).
+describe("SvgEditorPage: New button (S11 × S10 controller)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("clears the canvas AND the draft key in one atomic flow", () => {
+    const { container } = render(<SvgEditorPage />)
+    const svgEl = container.querySelector(CANVAS_SELECTOR) as SVGSVGElement
+    stubIdentityCtm(svgEl)
+
+    // Draw a rect → the debounce writes the draft.
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Rectangle"]')
+        ?.click()
+    })
+    firePointer(svgEl, "pointerdown", { clientX: 100, clientY: 100 })
+    firePointer(svgEl, "pointermove", { clientX: 200, clientY: 150 })
+    firePointer(svgEl, "pointerup", { clientX: 200, clientY: 150 })
+    vi.advanceTimersByTime(500)
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).not.toBeNull()
+
+    // New → the persistence controller's newDocument() (S10 handoff note
+    // 1): fresh default document + NO draft left behind (§2.1.4).
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="New"]')
+        ?.click()
+    })
+    expect(svgEl.querySelectorAll("[data-editor-shapes] > *")).toHaveLength(0)
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull()
+    // The cancelled write never lands later either.
+    vi.advanceTimersByTime(5000)
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull()
   })
 })

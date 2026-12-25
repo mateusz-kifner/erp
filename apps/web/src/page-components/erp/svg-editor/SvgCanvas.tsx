@@ -56,6 +56,11 @@
 //   - The svg styling (white bg, zinc ring, select-none/touch-none) and the
 //     absolute bottom-right cluster position are PROVISIONAL — S7 owns the
 //     canvas-area layout and chrome.
+//   - S11: the tool context's shape-id dispenser is collision-safe
+//     (createCollisionSafeIdFactory below) — imported files and restored
+//     drafts carry their own s1..sN ids (§4.2), which a bare counter would
+//     re-hand-out (the add-shape reducer rejects duplicates SILENTLY). The
+//     open→edit flow is the S11 proof, so the fix lands with it.
 //
 // i18n: REMOVED by operator decision — hard-coded English strings, grouped
 // as constants at the top of the file (§5.3 convention).
@@ -123,6 +128,31 @@ const BUTTON_ZOOM_OUT_FACTOR = 0.8
 const selectState = (s: EditorState): EditorState => s
 
 /**
+ * Collision-safe shape-id dispenser (S11 — recorded in the header and the
+ * commit body): imported files (§4.2) and restored drafts bring their own
+ * s1..sN ids, while the bare createShapeIdFactory counter would re-hand-out
+ * "s1" on top of an existing "s1" — and the add-shape reducer rejects
+ * duplicate ids SILENTLY (a drawn shape would vanish). The dispenser skips
+ * ids taken by the LIVE document at hand-out time (event-time snapshot
+ * read — the §3.5 discipline), so drawing after open/restore is always
+ * collision-free.
+ */
+function createCollisionSafeIdFactory(facade: EditorStoreFacade): () => string {
+  const next = createShapeIdFactory()
+  return () => {
+    let id = next()
+    while (
+      facade.store
+        .getSnapshot()
+        .document.shapes.some((shape) => shape.id === id)
+    ) {
+      id = next()
+    }
+    return id
+  }
+}
+
+/**
  * One in-flight pointer gesture. The CTM inverse is cached at pointerdown —
  * ONE getScreenCTM().inverse() per gesture (the plan's §3.7 discipline);
  * pan additionally caches the gesture-start user point + view pan.
@@ -172,9 +202,10 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
     [facade]
   )
 
-  /** One ToolContext per editor instance (the id factory is session-local). */
+  /** One ToolContext per editor instance (the id dispenser is
+   *  collision-safe against imported/restored ids — see above). */
   const ctx = useMemo(
-    () => createToolContext(facade, createShapeIdFactory(), sink),
+    () => createToolContext(facade, createCollisionSafeIdFactory(facade), sink),
     [facade, sink]
   )
 

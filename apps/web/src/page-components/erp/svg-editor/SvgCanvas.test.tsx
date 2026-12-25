@@ -343,6 +343,43 @@ describe("SvgCanvas: overlays", () => {
 })
 
 // ---------------------------------------------------------------------------
+// 3b. Collision-safe id dispenser (S11 — imported/restored documents carry
+// their own s1..sN ids (§4.2); a bare counter would re-hand-out "s1" and
+// the add-shape reducer rejects duplicates SILENTLY)
+// ---------------------------------------------------------------------------
+
+describe("SvgCanvas: collision-safe shape ids (S11)", () => {
+  it("drawing over an imported s1 hands out s2, then s3 — never a duplicate", () => {
+    // The parser's import always starts at "s1" (§4.2) — the seeded shape
+    // below stands in for an imported document.
+    const { facade, svgEl } = setup({
+      tool: RECT_TOOL_ID,
+      shapes: [rectShape({ id: "s1" })],
+    })
+    stubCtm(svgEl, IDENTITY_CTM)
+
+    firePointer(svgEl, "pointerdown", { clientX: 300, clientY: 300 })
+    firePointer(svgEl, "pointermove", { clientX: 400, clientY: 350 })
+    firePointer(svgEl, "pointerup", { clientX: 400, clientY: 350 })
+
+    expect(facade.store.getSnapshot().document.shapes).toHaveLength(2)
+    // The commit landed as "s2" — visible in the shapes group, not
+    // silently dropped by the duplicate-id guard.
+    expect(shapeOf(svgEl, "s2")).not.toBeNull()
+    expect(shapeOf(svgEl, "s1")).not.toBeNull()
+    expect(shapesGroup(svgEl).childElementCount).toBe(2)
+
+    // A second draw skips the now-taken s2 → s3 (the dispenser reads the
+    // live document at hand-out time, §3.5 discipline).
+    firePointer(svgEl, "pointerdown", { clientX: 500, clientY: 100 })
+    firePointer(svgEl, "pointermove", { clientX: 550, clientY: 150 })
+    firePointer(svgEl, "pointerup", { clientX: 550, clientY: 150 })
+    expect(shapeOf(svgEl, "s3")).not.toBeNull()
+    expect(facade.store.getSnapshot().document.shapes).toHaveLength(3)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // 4. Zoom cluster (corner buttons + readout)
 // ---------------------------------------------------------------------------
 

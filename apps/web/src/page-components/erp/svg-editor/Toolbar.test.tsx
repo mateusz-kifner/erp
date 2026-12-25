@@ -4,8 +4,8 @@
 //
 // Every assertion drives the REAL editor store through the REAL bus — no
 // mocked state (the S5/S6 test discipline).
-import { act, cleanup, render } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { act, cleanup, fireEvent, render } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   createDefaultStyle,
@@ -33,8 +33,28 @@ const buttonOf = (
 
 function setup(registry: ToolRegistry = createDefaultToolRegistry()) {
   const facade = createEditorStore()
-  const utils = render(<Toolbar facade={facade} registry={registry} />)
-  return { facade, registry, container: utils.container }
+  // S11 file-cluster handlers (required props — the page wires the
+  // persistence controller + file-io).
+  const onNew = vi.fn()
+  const onOpenFile = vi.fn()
+  const onDownload = vi.fn()
+  const utils = render(
+    <Toolbar
+      facade={facade}
+      registry={registry}
+      onNew={onNew}
+      onOpenFile={onOpenFile}
+      onDownload={onDownload}
+    />
+  )
+  return {
+    facade,
+    registry,
+    onNew,
+    onOpenFile,
+    onDownload,
+    container: utils.container,
+  }
 }
 
 function rectShape(id: string) {
@@ -59,8 +79,8 @@ describe("Toolbar: registry-driven tool list", () => {
   it("renders one button per registered tool, in registry order", () => {
     const { registry, container } = setup()
     const buttons = container.querySelectorAll("[role=toolbar] button")
-    // 4 tools + undo + redo + grid + snap.
-    expect(buttons.length).toBe(registry.list().length + 4)
+    // 4 tools + undo + redo + grid + snap + new + open + download (S11).
+    expect(buttons.length).toBe(registry.list().length + 7)
     const names = [...buttons]
       .slice(0, registry.list().length)
       .map((b) => b.getAttribute("aria-label"))
@@ -76,7 +96,7 @@ describe("Toolbar: registry-driven tool list", () => {
       "Stamp"
     )
     expect(container.querySelectorAll("[role=toolbar] button").length).toBe(
-      registry.list().length + 4
+      registry.list().length + 7
     )
   })
 })
@@ -113,7 +133,13 @@ describe("Toolbar: tool switching", () => {
     const facade = createEditorStore()
     facade.commands.setTool("ghost-tool")
     const { container } = render(
-      <Toolbar facade={facade} registry={registry} />
+      <Toolbar
+        facade={facade}
+        registry={registry}
+        onNew={() => {}}
+        onOpenFile={() => {}}
+        onDownload={() => {}}
+      />
     )
     expect(facade.store.getSnapshot().activeToolId).toBe("select")
     expect(buttonOf(container, "Select").getAttribute("aria-pressed")).toBe(
@@ -127,7 +153,13 @@ describe("Toolbar: tool switching", () => {
     const facade = createEditorStore()
     facade.commands.setTool("stamp")
     const { container } = render(
-      <Toolbar facade={facade} registry={registry} />
+      <Toolbar
+        facade={facade}
+        registry={registry}
+        onNew={() => {}}
+        onOpenFile={() => {}}
+        onDownload={() => {}}
+      />
     )
     expect(facade.store.getSnapshot().activeToolId).toBe("stamp")
     expect(buttonOf(container, "Stamp").getAttribute("aria-pressed")).toBe(
@@ -200,5 +232,83 @@ describe("Toolbar: grid / snap toggles", () => {
       grid.click()
     })
     expect(facade.store.getSnapshot().view.showGrid).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 5. The file cluster (S11 — §5.2 [new][open][download]; the handlers are
+//    wired by the page: persistence controller + file-io)
+// ---------------------------------------------------------------------------
+
+describe("Toolbar: file cluster (S11)", () => {
+  it("renders New / Open / Download with accessible names + the hidden file input", () => {
+    const { container } = setup()
+    const fileInput =
+      container.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(fileInput).not.toBeNull()
+    // §4.2 local-files-only: the input is the browser seam, NOT the
+    // accessible control — out of the tab order and the a11y tree.
+    expect(fileInput?.getAttribute("accept")).toBe(".svg,image/svg+xml")
+    expect(fileInput?.getAttribute("aria-hidden")).toBe("true")
+    expect(fileInput?.tabIndex).toBe(-1)
+    expect(buttonOf(container, "New")).not.toBeNull()
+    expect(buttonOf(container, "Open")).not.toBeNull()
+    expect(buttonOf(container, "Download")).not.toBeNull()
+  })
+
+  it("New calls onNew; Download calls onDownload", () => {
+    const { container, onNew, onDownload } = setup()
+    act(() => {
+      buttonOf(container, "New").click()
+    })
+    expect(onNew).toHaveBeenCalledTimes(1)
+    act(() => {
+      buttonOf(container, "Download").click()
+    })
+    expect(onDownload).toHaveBeenCalledTimes(1)
+  })
+
+  it("Open clicks the hidden file input (the button IS the control)", () => {
+    const { container } = setup()
+    const fileInput = container.querySelector<HTMLInputElement>(
+      'input[type="file"]'
+    ) as HTMLInputElement
+    const clickSpy = vi.spyOn(fileInput, "click").mockImplementation(() => {})
+    act(() => {
+      buttonOf(container, "Open").click()
+    })
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it("a picked file reaches onOpenFile; an empty selection does not", () => {
+    const { container, onOpenFile } = setup()
+    const fileInput = container.querySelector<HTMLInputElement>(
+      'input[type="file"]'
+    ) as HTMLInputElement
+
+    // jsdom ships no way to build a FileList for a live input — the
+    // files property is defined for the change event (recorded recipe).
+    const file = new File(["<svg/>"], "picked.svg", {
+      type: "image/svg+xml",
+    })
+    Object.defineProperty(fileInput, "files", {
+      value: [file],
+      configurable: true,
+    })
+    act(() => {
+      fireEvent.change(fileInput)
+    })
+    expect(onOpenFile).toHaveBeenCalledTimes(1)
+    expect(onOpenFile).toHaveBeenCalledWith(file)
+
+    // A change with no file (the cancelled-picker shape) is ignored.
+    Object.defineProperty(fileInput, "files", {
+      value: [],
+      configurable: true,
+    })
+    act(() => {
+      fireEvent.change(fileInput)
+    })
+    expect(onOpenFile).toHaveBeenCalledTimes(1)
   })
 })

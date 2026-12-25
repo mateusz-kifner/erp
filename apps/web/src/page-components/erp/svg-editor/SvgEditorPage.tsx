@@ -2,6 +2,9 @@
 // docs/svg-editor-plan.md §5.2): toolbar on top, canvas area in the middle
 // (scroll/center), right column at the side (S9 layers panel, then the S8
 // properties panel, then the canvas-size controls — the §5.2 order).
+// S11: the file cluster (§5.2 [new][open][download]) is wired HERE — the
+// page owner composes the persistence controller (S10 handoff note 1) with
+// file-io (open/download, §4.1/§4.2).
 //
 // PAGE OWNER (§3.4 rule 1 / S6 handoff note 1): the editor instance (store
 // facade + tool registry) is created HERE with useState factories — never
@@ -26,7 +29,7 @@
 //
 // i18n: REMOVED by operator decision — hard-coded English strings only
 // (§5.3 convention); this file carries no user-facing strings.
-import { useState } from "react"
+import { useCallback, useState } from "react"
 import {
   createDefaultToolRegistry,
   createEditorStore,
@@ -34,6 +37,7 @@ import {
 
 import { CanvasSizeControls } from "./CanvasSizeControls"
 import { useDraftPersistence } from "./draft-persistence"
+import { useFileIo } from "./file-io"
 import { LayersPanel } from "./LayersPanel"
 import { PropertiesPanel } from "./PropertiesPanel"
 import { SvgCanvas } from "./SvgCanvas"
@@ -47,15 +51,33 @@ export function SvgEditorPage() {
 
   // Autosave + client-only restore (S10, §2.1.4) — mounted at the PAGE OWNER
   // (S9 handoff note 1): a subscriber beside the panels, never a fourth
-  // source of state. The controller's newDocument() is the clear-on-new
-  // signal S11's toolbar "New" button will call (S9 handoff note 3's gap —
-  // the bus's single reset() funnel gives a subscriber no new-canvas signal,
-  // so the controller owns the New flow atomically).
-  useDraftPersistence(facade)
+  // source of state. S11: the controller is CAPTURED (S10 handoff note 1) —
+  // its newDocument() is the toolbar's New signal.
+  const persistence = useDraftPersistence(facade)
+
+  // File I/O (S11, §4.1/§4.2) — one controller per facade, event-driven
+  // (no effect to mount; the hook is an identity wrapper).
+  const fileIo = useFileIo(facade)
+
+  // The New button (S10 handoff note 1 — binding): ONE atomic call through
+  // the persistence controller (reset + cancel the pending write + remove
+  // the draft key), NEVER commands.reset() directly. clearSourceName keeps
+  // §4.1's naming honest: a download after New is "drawing.svg", not the
+  // last opened file's name.
+  const handleNew = useCallback(() => {
+    fileIo.clearSourceName()
+    persistence.newDocument()
+  }, [fileIo, persistence])
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] flex-col">
-      <Toolbar facade={facade} registry={registry} />
+      <Toolbar
+        facade={facade}
+        registry={registry}
+        onNew={handleNew}
+        onOpenFile={fileIo.openFile}
+        onDownload={fileIo.download}
+      />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="flex min-h-0 min-w-0 flex-1 [align-items:safe_center] [justify-content:safe_center] overflow-auto bg-muted/40 p-6">
           <SvgCanvas facade={facade} registry={registry} />
