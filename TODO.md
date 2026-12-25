@@ -52,3 +52,4 @@
 - [ ] PC26 Settings dev pages (settings/editable, settings/shadcn, settings/tests)
 - [ ] PC27 Email area (email index, mailboxes, message view)
 - [ ] PC28 SVG editor (erp/svg-editor — runs after the 6.14 stages land)
+- [ ] PC29 Carryover sweep: verified-real findings recorded by earlier PC stages as out of their scope (PC2: 404/ErrorPage missing theme-init; plus anything later stages defer) — fix what is proven real, else mark (clean)
