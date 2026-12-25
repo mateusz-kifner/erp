@@ -43,8 +43,9 @@
 //     seam working); pointercancel routes through the pointerup path; v1 is
 //     SINGLE-pointer (the core bus already records the assumption).
 //   - Keyboard seam (§3.7): svg tabIndex=0 + onKeyDown routes to the active
-//     tool's onKeyDown FIRST; S11's global bindings (undo/redo/delete/
-//     Escape-deselect/file-io) attach AFTER this seam — recorded handoff.
+//     tool's onKeyDown FIRST; S11's global bindings (./shortcuts) attach
+//     AFTER this seam — the chain order is a recorded §3.7 WORDING CORRECTION
+//     (shortcuts-first would steal the select tool's Escape gesture-cancel).
 //   - Tool lifecycle stays in the tools: select-tool opens/closes the
 //     transient window (endGesture) itself; draw-tools commit NON-transient
 //     on pointerup. The canvas only forwards events (§3.5).
@@ -61,6 +62,11 @@
 //     drafts carry their own s1..sN ids (§4.2), which a bare counter would
 //     re-hand-out (the add-shape reducer rejects duplicates SILENTLY). The
 //     open→edit flow is the S11 proof, so the fix lands with it.
+//   - S11: the global bindings live in ./shortcuts (pure handler; this file
+//     only wires the chain + preventDefault), the typing guard is shared
+//     (the S6 local copy is gone), and the corner cluster delegates to
+//     shortcuts' zoomByStep/resetZoomView — ONE zoom implementation for
+//     the buttons and the `+`/`-`/`0` keys (behavior identical, dedup).
 //
 // i18n: REMOVED by operator decision — hard-coded English strings, grouped
 // as constants at the top of the file (§5.3 convention).
@@ -97,6 +103,14 @@ import {
 
 import { createRenderer, round3 } from "./renderer"
 import type { SvgEditorRenderer } from "./renderer"
+import {
+  handleEditorShortcut,
+  isTypingTarget,
+  resetZoomView,
+  zoomByStep,
+  ZOOM_STEP_IN_FACTOR,
+  ZOOM_STEP_OUT_FACTOR,
+} from "./shortcuts"
 import { useSvgEditorStore } from "./useSvgEditorStore"
 
 // ---------------------------------------------------------------------------
@@ -114,9 +128,6 @@ const RESET_ZOOM_LABEL = "Reset zoom"
 
 /** Wheel zoom sensitivity: exp(-deltaY · 0.001) ≈ 1.105× per 100px notch. */
 const WHEEL_ZOOM_DELTA = 0.001
-/** Corner-button zoom steps, anchored at the viewport center (recorded). */
-const BUTTON_ZOOM_IN_FACTOR = 1.25
-const BUTTON_ZOOM_OUT_FACTOR = 0.8
 
 /**
  * The bridge's state selector — module-level PURE identity (the S5 selector
@@ -268,19 +279,9 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
   // -- space tracking (window-level; pan intercepts before the tool) ----------
 
   useEffect(() => {
-    const isTypingTarget = (target: EventTarget | null): boolean => {
-      const el = target as HTMLElement | null
-      if (el === null || typeof el.tagName !== "string") return false
-      return (
-        el.tagName === "INPUT" ||
-        el.tagName === "TEXTAREA" ||
-        el.tagName === "SELECT" ||
-        el.isContentEditable === true
-      )
-    }
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.code !== "Space") return
-      if (isTypingTarget(e.target)) return
+      if (isTypingTarget(e.target)) return // shared guard (./shortcuts)
       // NO preventDefault: space on a focused button must still activate it.
       setSpaceHeld(true)
     }
@@ -377,40 +378,27 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
     registry.get(snap.activeToolId)?.onPointerUp?.(toToolEvent(g.inv, e), ctx)
   }
 
-  // -- keyboard seam (§3.7 — S11's global bindings attach AFTER this) ----------
+  // -- keyboard seam (§3.7 — tool FIRST, then S11's global bindings) -----------
 
   const handleKeyDown = (e: ReactKeyboardEvent<SVGSVGElement>): void => {
     const snap = facade.store.getSnapshot()
     const tool = registry.get(snap.activeToolId)
+    // Tool onKeyDown FIRST (recorded §3.7 wording correction): the select
+    // tool owns Escape (gesture-cancel / deselect) — a global binding
+    // running first would consume the event before the tool sees it.
     if (tool?.onKeyDown?.(e.key, ctx) === true) {
+      e.preventDefault()
+      return
+    }
+    // Global bindings (./shortcuts — pure; THIS is the only preventDefault
+    // site for the shortcut set, §2 #13).
+    if (handleEditorShortcut(facade, registry, e)) {
       e.preventDefault()
     }
   }
 
-  // -- zoom cluster --------------------------------------------------------------
-
-  /** Button zoom: viewport-center anchored (wheel stays cursor-anchored). */
-  const zoomBy = useCallback(
-    (factor: number): void => {
-      const snap = facade.store.getSnapshot()
-      const { view, document: doc } = snap
-      const center: Point = [
-        view.panX + doc.canvas.width / (2 * view.zoom),
-        view.panY + doc.canvas.height / (2 * view.zoom),
-      ]
-      const next = zoomAtPoint(view, factor, center)
-      facade.commands.setView({
-        zoom: next.zoom,
-        panX: next.panX,
-        panY: next.panY,
-      })
-    },
-    [facade]
-  )
-
-  const resetZoom = useCallback((): void => {
-    facade.commands.setView({ zoom: 1, panX: 0, panY: 0 })
-  }, [facade])
+  // -- zoom cluster (the handlers delegate to ./shortcuts — ONE zoom
+  //    implementation for the buttons and the `+`/`-`/`0` keys) --------------
 
   // -- render ---------------------------------------------------------------------
 
@@ -460,7 +448,7 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
                 size="icon"
                 className="h-7 w-7"
                 aria-label={ZOOM_IN_LABEL}
-                onClick={() => zoomBy(BUTTON_ZOOM_IN_FACTOR)}
+                onClick={() => zoomByStep(facade, ZOOM_STEP_IN_FACTOR)}
               >
                 <IconZoomIn className="h-4 w-4" />
               </Button>
@@ -474,7 +462,7 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
                 size="icon"
                 className="h-7 w-7"
                 aria-label={ZOOM_OUT_LABEL}
-                onClick={() => zoomBy(BUTTON_ZOOM_OUT_FACTOR)}
+                onClick={() => zoomByStep(facade, ZOOM_STEP_OUT_FACTOR)}
               >
                 <IconZoomOut className="h-4 w-4" />
               </Button>
@@ -488,7 +476,7 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
                 size="icon"
                 className="h-7 px-2 text-xs tabular-nums"
                 aria-label={`${RESET_ZOOM_LABEL} — ${percent}%`}
-                onClick={resetZoom}
+                onClick={() => resetZoomView(facade)}
               >
                 {percent}%
               </Button>

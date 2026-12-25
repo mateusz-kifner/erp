@@ -419,3 +419,88 @@ describe("SvgCanvas: zoom cluster", () => {
     expect(readout(container).textContent).toBe("100%")
   })
 })
+
+// ---------------------------------------------------------------------------
+// 3c. Keyboard seam (S11 — §2 #13 bindings through the canvas onKeyDown):
+// the chain is TOOL-FIRST (recorded §3.7 wording correction — the select
+// tool's Escape gesture-cancel), then ./shortcuts' global handler; the
+// handler is pure + unit-tested in shortcuts.test.ts, so the seam tests
+// only prove the WIRING (consumed → preventDefault → fireEvent false).
+// ---------------------------------------------------------------------------
+
+describe("SvgCanvas: keyboard seam (S11)", () => {
+  it("'r' switches the tool and the event is prevented", () => {
+    const { facade, svgEl } = setup()
+    // fireEvent returns false when preventDefault ran (consumed binding).
+    expect(fireEvent.keyDown(svgEl, { key: "r" })).toBe(false)
+    expect(facade.store.getSnapshot().activeToolId).toBe(RECT_TOOL_ID)
+  })
+
+  it("an unconsumed key keeps its default (fireEvent true)", () => {
+    const { svgEl } = setup()
+    expect(fireEvent.keyDown(svgEl, { key: "q" })).toBe(true)
+  })
+
+  it("Delete removes the selected shape", () => {
+    const { facade, svgEl } = setup({ shapes: [rectShape()] })
+    act(() => {
+      facade.commands.select(["r1"])
+    })
+    expect(fireEvent.keyDown(svgEl, { key: "Delete" })).toBe(false)
+    expect(facade.store.getSnapshot().document.shapes).toHaveLength(0)
+    expect(shapesGroup(svgEl).childElementCount).toBe(0)
+  })
+
+  it("arrows nudge the selection (1 px; Shift 10 px)", () => {
+    const { facade, svgEl } = setup({ shapes: [rectShape()] })
+    act(() => {
+      facade.commands.select(["r1"])
+    })
+    fireEvent.keyDown(svgEl, { key: "ArrowRight" })
+    expect(facade.store.getSnapshot().document.shapes[0]?.transform).toEqual([
+      1, 0, 0, 1, 1, 0,
+    ])
+    fireEvent.keyDown(svgEl, { key: "ArrowDown", shiftKey: true })
+    expect(facade.store.getSnapshot().document.shapes[0]?.transform).toEqual([
+      1, 0, 0, 1, 1, 10,
+    ])
+  })
+
+  it("Escape falls through to the global handler when the tool has no draft", () => {
+    // Rect tool: its onKeyDown only consumes Escape MID-draft — with a
+    // live selection and no draft, the global fallback deselects (§2 #13).
+    const { facade, svgEl } = setup({
+      tool: RECT_TOOL_ID,
+      shapes: [rectShape()],
+    })
+    act(() => {
+      facade.commands.select(["r1"])
+    })
+    expect(fireEvent.keyDown(svgEl, { key: "Escape" })).toBe(false)
+    expect(facade.store.getSnapshot().selection).toEqual([])
+  })
+
+  it("the select tool consumes Escape FIRST — the gesture-cancel chain is intact", () => {
+    // Same seam, select tool + mid-move gesture: the TOOL's Escape (cancel
+    // gesture) must win over any global binding — the recorded reason the
+    // chain is tool-first (§3.7 wording correction).
+    const { facade, svgEl } = setup({ shapes: [rectShape()] })
+    stubCtm(svgEl, IDENTITY_CTM)
+    act(() => {
+      facade.commands.select(["r1"])
+    })
+    // Start a move gesture on the shape, then Escape cancels it.
+    firePointer(svgEl, "pointerdown", { clientX: 150, clientY: 150 })
+    firePointer(svgEl, "pointermove", { clientX: 180, clientY: 150 })
+    const moved = facade.store.getSnapshot().document.shapes[0]?.transform
+    expect(moved).not.toEqual(IDENTITY_MATRIX)
+    expect(fireEvent.keyDown(svgEl, { key: "Escape" })).toBe(false)
+    // Cancel = the coalesced transient entry is reverted (one undo step).
+    expect(facade.store.getSnapshot().document.shapes[0]?.transform).toEqual(
+      IDENTITY_MATRIX
+    )
+    // The selection SURVIVES the gesture-cancel (deselect is the other
+    // Escape branch — the tool handled this one, global never ran).
+    expect(facade.store.getSnapshot().selection).toEqual(["r1"])
+  })
+})
