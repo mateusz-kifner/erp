@@ -22,11 +22,16 @@
 // Scope boundaries (recorded): attachments-by-file-id are S8 (§7 row
 // S8 — "wire `files` rows into send"); the transport carries attachments
 // from day one (./smtp.ts) and the input accepts them, but the procedure
-// does not expose attachment input yet. Draft consumption ("send deletes
-// the draft row", §4.4) is S7's (§7 row S7 — draft procedures land
-// there). The signature is appended by the compose UI (§2 row 20:
-// "appended to the compose body"; S13 owns it) — the send stays a
-// faithful sender.
+// does not expose attachment input yet. Draft consumption IS S7 (§7 row
+// S7: "send consumes+deletes draft"; §4.4: "sending deletes the draft
+// row") — the `draftId` input resolves + validates the draft BEFORE the
+// SMTP send, the sent reply inherits the draft's stored threading when
+// no explicit replyToMessageId is given, and the draft row is deleted
+// after the Sent row persists (best-effort: delivery + the Sent row are
+// the committed contract; a failed cleanup leaves a stale draft the user
+// can discard, never a failed send that would prompt a duplicate). The
+// signature is appended by the compose UI (§2 row 20: "appended to the
+// compose body"; S13 owns it) — the send stays a faithful sender.
 import { randomUUID } from "node:crypto";
 
 import { getDb } from "@bluevoid/db";
@@ -82,6 +87,14 @@ export interface SendComposedEmailInput {
   text?: string | null;
   /** The email_messages row being answered — headers derive from it server-side. */
   replyToMessageId?: number | null;
+  /**
+   * S7 draft consumption (§4.4: "sending deletes the draft row"): the
+   * Drafts row this send consumes. Resolved + validated BEFORE the SMTP
+   * send (foreign/unknown/non-draft => NOT_FOUND, nothing sent); deleted
+   * after the Sent row persists. When given WITHOUT replyToMessageId,
+   * the sent reply inherits the draft's stored threading columns.
+   */
+  draftId?: number | null;
   /** S8 wires `files` rows into these buffers; carried by the transport already. */
   attachments?: NonNullable<SendMailOptions["attachments"]>;
 }
@@ -104,6 +117,7 @@ export async function sendComposedEmail(
     html,
     text,
     replyToMessageId,
+    draftId,
     attachments,
   } = input;
   const db = getDb();
@@ -125,15 +139,19 @@ export async function sendComposedEmail(
       message: "emailCredentials not found",
     });
 
-  // 2. Reply headers (S5 handoff rule). The target resolves under the
-  //    caller's credential scoping — a foreign/unknown target is
-  //    NOT_FOUND, existence hidden (the S2 getMessage rule).
+  // 2. Reply headers (S5 handoff rule) + S7 draft resolution. Both the
+  //    reply target and the draft resolve under the caller's credential
+  //    scoping — a foreign/unknown/non-draft id is NOT_FOUND, existence
+  //    hidden (the S2 getMessage rule). The draft resolves BEFORE the
+  //    SMTP send: an unresolvable draftId fails the send without a
+  //    message going out, and without the draft row being touched.
   let inReplyTo: string | null = null;
   let references: string[] = [];
+  const clientUsers =
+    (replyToMessageId != null || draftId != null)
+      ? await emailMessageService.getAccessibleClientUsers(currentUserId)
+      : [];
   if (replyToMessageId !== undefined && replyToMessageId !== null) {
-    const clientUsers = await emailMessageService.getAccessibleClientUsers(
-      currentUserId,
-    );
     const target =
       clientUsers.length === 0
         ? undefined
@@ -149,6 +167,36 @@ export async function sendComposedEmail(
         message: "emailMessage not found",
       });
     ({ inReplyTo, references } = buildReplyHeaders(target));
+  }
+  let draft: EmailMessage | undefined;
+  if (draftId !== undefined && draftId !== null) {
+    draft =
+      clientUsers.length === 0
+        ? undefined
+        : await db.query.email_messages.findFirst({
+            where: and(
+              eq(email_messages.id, draftId),
+              eq(email_messages.mailbox, "Drafts"),
+              inArray(email_messages.clientUser, clientUsers),
+            ),
+          });
+    if (!draft)
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "emailMessage not found",
+      });
+    // §4.4 carry, other half: an explicit replyToMessageId wins;
+    // otherwise the draft's stored threading columns (saved by
+    // saveDraft's replyToMessageId) carry into the sent row.
+    if (
+      (replyToMessageId == null || replyToMessageId === undefined) &&
+      (draft.inReplyTo !== null || draft.messageReferences !== null)
+    ) {
+      inReplyTo = draft.inReplyTo;
+      references = (draft.messageReferences ?? "")
+        .split(/\s+/)
+        .filter(Boolean);
+    }
   }
 
   // 3. Message identity + thread columns (S5 handoff: deriveThreadKey
@@ -221,6 +269,18 @@ export async function sendComposedEmail(
     throw new Error(
       `[email-send] Could not persist the Sent row for message ${messageId}`,
     );
+
+  // 5b. S7 draft consumption (§4.4: "sending deletes the draft row").
+  //     Best-effort on purpose: delivery + the committed Sent row are
+  //     the contract — a failed cleanup leaves a stale draft the user
+  //     can discard, never a failed send that would prompt a duplicate.
+  if (draft) {
+    try {
+      await emailMessageService.discardDraft(draft.id, clientUsers);
+    } catch (error) {
+      Logger.warn("[email] draft consumption failed:", error);
+    }
+  }
 
   // 6. Best-effort IMAP APPEND (§3.2: failure logged, never fails the
   //    send — the DB row + SMTP delivery are the contract). The raw

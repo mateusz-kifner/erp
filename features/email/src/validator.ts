@@ -73,6 +73,14 @@ export const sendEmailZodSchema = z
     // In-Reply-To/References from it (S5 handoff rule) — clients never
     // send raw threading headers.
     replyToMessageId: z.number().int().positive().optional(),
+    // S7 draft consumption (§4.4: "sending deletes the draft row"; §7
+    // row S7: "send consumes+deletes draft"). The draft row this send
+    // consumes — resolved + validated BEFORE the SMTP send (a
+    // foreign/unknown/non-draft id fails with NOT_FOUND and nothing is
+    // sent), deleted after the Sent row persists. When given without
+    // replyToMessageId, the sent reply inherits the draft's stored
+    // threading columns (the §4.4 carry rule's other half).
+    draftId: z.number().int().positive().optional(),
   })
   .refine(
     (value) =>

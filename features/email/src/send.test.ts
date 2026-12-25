@@ -111,4 +111,26 @@ describe("sendEmailZodSchema — the compose boundary", () => {
     expect(result.success).toBe(true);
     expect(result.success && "cc" in result.data).toBe(false);
   });
+
+  it("accepts an optional draftId / replyToMessageId (S7/S5 consumption inputs)", () => {
+    // S7: send consumes a draft row (§4.4) — the id is optional.
+    expect(sendEmailZodSchema.safeParse({ ...valid, draftId: 42 }).success).toBe(
+      true,
+    );
+    // S5: reply threading — carried, not rejected, alongside draftId.
+    expect(
+      sendEmailZodSchema.safeParse({ ...valid, draftId: 42, replyToMessageId: 7 })
+        .success,
+    ).toBe(true);
+    // Non-positive / non-integer ids never parse (the row-id shape).
+    expect(
+      sendEmailZodSchema.safeParse({ ...valid, draftId: 0 }).success,
+    ).toBe(false);
+    expect(
+      sendEmailZodSchema.safeParse({ ...valid, draftId: -1 }).success,
+    ).toBe(false);
+    expect(
+      sendEmailZodSchema.safeParse({ ...valid, draftId: 1.5 }).success,
+    ).toBe(false);
+  });
 });
