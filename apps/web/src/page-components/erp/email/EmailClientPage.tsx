@@ -14,35 +14,44 @@
 // fallbacks stay in English deliberately — a boundary that fires while
 // the dictionary itself is failing still renders.
 //
-// Recorded decisions:
-// - The route's `$uid` segment is the DB message id here (the legacy
-//   IMAP-uid deep links are superseded — see ./EmailReadingPane).
-// - The `/` -> `-` mailbox encoding is the legacy route convention kept
-//   as-is (nested "Archive/Sub" folders break single-segment routes in
-//   legacy exactly the same way; recorded in EmailViewApi's port notes).
-// - `useEmailEvents` is NOT mounted here: §7's dependency column gives
-//   S12 only S2/S3/S5 — the new-mail pill + cache invalidations are
-//   S14's (S14 depends on S10+S12 and owns the hook).
+// S14 (step 6.4, plan §7 row S14) turns the shell INTO the client's
+// interaction owner:
+// - `useEmailEvents(emailConfig.id)` MOUNTS here (S10's handoff: S14 owns
+//   the mount) — cache invalidations, the sync panel's progress and the
+//   new-mail pill all flow from it.
+// - Selection state ({ids} + the shift-range anchor ref), the j/k cursor,
+//   and the bulk runner (./useEmailActions) live here; the list pane and
+//   the bulk bar are stateless views over them.
+// - The keyboard layer: ./useMailShortcuts (document capture phase) +
+//   the scoped cheat-sheet section registered through the 6.9 provider.
+//   Composition with the app-wide layer is recorded in ./mailShortcuts.
+// - Recorded decisions: no auto-mark-read on open (explicit toggles
+//   only); reconciliation = invalidation (no optimistic cache surgery);
+//   selection clears after bulk actions, on folder change and on Esc;
+//   no undo-trash toast (S4's `restore` exists for a future stage).
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "@bluevoid/i18n"
 import type { PublicEmailCredential } from "@bluevoid/email"
+import type { BulkActionOp } from "@bluevoid/email-message"
 import { IconMail } from "@tabler/icons-react"
 import { useNavigate } from "@tanstack/react-router"
-import { useState } from "react"
 import { ErrorBoundary } from "react-error-boundary"
 
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-} from "@/components/ui/Sheet"
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/Sheet"
 import { useIsMobile } from "@/hooks/useIsMobile"
+import { useScopedShortcutSection } from "@/lib/shortcuts/ShortcutsProvider"
 import { trpc } from "@/lib/trpc"
 import { cn } from "@/utils/cn"
 
+import EmailBulkBar from "./EmailBulkBar"
 import EmailCompose, { type ComposeIntent } from "./EmailCompose"
-import EmailListPane from "./EmailListPane"
+import EmailListPane, { type VisibleItem } from "./EmailListPane"
 import EmailReadingPane from "./EmailReadingPane"
 import EmailSidebar from "./EmailSidebar"
+import { EMAIL_SHORTCUT_SECTION } from "./mailShortcuts"
+import { useEmailBulkAction } from "./useEmailActions"
+import { useEmailEvents } from "./useEmailEvents"
+import { useMailShortcuts } from "./useMailShortcuts"
 
 interface EmailClientPageProps {
   emailConfig: PublicEmailCredential
@@ -54,9 +63,7 @@ interface EmailClientPageProps {
 function paneFallback() {
   return (
     <div className="flex h-full items-center justify-center p-4">
-      <p className="text-sm text-muted-foreground">
-        This pane failed to load.
-      </p>
+      <p className="text-sm text-muted-foreground">This pane failed to load.</p>
     </div>
   )
 }
@@ -76,8 +83,34 @@ function EmailClientPage({
   // prefill/autosave state) and there is no SSR surface for it.
   const [composeIntent, setComposeIntent] = useState<ComposeIntent | null>(null)
 
+  // S14: the live events (the S10 handoff — mounted here, scoped to the
+  // selected account's credential).
+  const events = useEmailEvents(emailConfig.id)
+
+  // S14: the checkbox selection + the shift-range anchor (the anchor is
+  // NOT state — it never renders; the ref keeps range logic out of the
+  // render cycle).
+  const [selection, setSelection] = useState<number[]>([])
+  const anchorRef = useRef<number | null>(null)
+
+  // S14: the keyboard cursor (roving tabindex in the list pane).
+  const [cursorId, setCursorId] = useState<number | null>(null)
+
+  // The pane's ordered visible rows (id + starred) — the j/k, x and s
+  // handlers read this ref (the pane reports through a stable callback).
+  const visibleItemsRef = useRef<readonly VisibleItem[]>([])
+  const handleVisibleItemsChange = useCallback(
+    (items: readonly VisibleItem[]) => {
+      visibleItemsRef.current = items
+    },
+    []
+  )
+
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  const bulk = useEmailBulkAction()
+
   const user = String(emailConfig.user)
-  const encodedMailbox = mailbox.replace("/", "-")
 
   const navigateToFolder = (nextMailbox: string) => {
     void navigate({
@@ -86,19 +119,100 @@ function EmailClientPage({
     })
   }
 
-  const selectMessage = (id: number) => {
-    // S13 (§4.4): a Drafts row opens the compose overlay in draft mode
-    // (restoring the fields) instead of navigating to the reading pane —
-    // drafts are compose state, not reading material.
-    if (mailbox === "Drafts") {
-      setComposeIntent({ mode: "draft", messageId: id })
-      return
+  // S14: selection lifecycle — cleared on folder change (the ids belong
+  // to the old folder's rows), after bulk actions and on Esc.
+  const clearSelection = useCallback(() => {
+    setSelection([])
+    anchorRef.current = null
+  }, [])
+  useEffect(() => {
+    clearSelection()
+    setCursorId(null)
+  }, [mailbox, clearSelection])
+
+  const toggleSelect = useCallback((id: number, shiftKey: boolean) => {
+    const anchor = anchorRef.current
+    if (shiftKey && anchor !== null) {
+      // Range from the anchor over the ORDERED visible ids.
+      const ids = visibleItemsRef.current.map((item) => item.id)
+      const from = ids.indexOf(anchor)
+      const to = ids.indexOf(id)
+      if (from !== -1 && to !== -1) {
+        const [lo, hi] = from <= to ? [from, to] : [to, from]
+        const range = ids.slice(lo, hi + 1)
+        setSelection((prev) => {
+          const merged = new Set(prev)
+          for (const rangeId of range) merged.add(rangeId)
+          return [...merged]
+        })
+        return
+      }
     }
-    void navigate({
-      to: "/erp/email/$user/$mailbox/$uid",
-      params: { user, mailbox: encodedMailbox, uid: String(id) },
+    setSelection((prev) =>
+      prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]
+    )
+    anchorRef.current = id
+  }, [])
+
+  /** The ids a keyboard bulk action targets: the selection when there
+   *  is one, else the cursor row. */
+  const idsForAction = useCallback((): number[] => {
+    if (selection.length > 0) return selection
+    return cursorId !== null ? [cursorId] : []
+  }, [selection, cursorId])
+
+  const runBulk = useCallback(
+    (op: BulkActionOp, mailboxArg?: string) => {
+      const ids = idsForAction()
+      if (ids.length === 0) return
+      bulk.run(op, ids, mailboxArg)
+      // Recorded: the selection clears after a bulk action.
+      clearSelection()
+    },
+    [idsForAction, bulk, clearSelection]
+  )
+
+  const moveCursor = useCallback((delta: 1 | -1) => {
+    const ids = visibleItemsRef.current.map((item) => item.id)
+    if (ids.length === 0) return
+    setCursorId((prev) => {
+      const idx = prev === null ? -1 : ids.indexOf(prev)
+      const nextIdx =
+        idx === -1
+          ? delta === 1
+            ? 0
+            : ids.length - 1
+          : Math.min(ids.length - 1, Math.max(0, idx + delta))
+      return ids[nextIdx] ?? null
     })
-  }
+  }, [])
+
+  const selectMessage = useCallback(
+    (id: number, targetMailbox?: string | null) => {
+      // S14: the cursor follows an explicit open (the row focus effect
+      // in the list pane rides it).
+      setCursorId(id)
+      // S13 (§4.4): a Drafts row opens the compose overlay in draft mode
+      // (restoring the fields) instead of navigating to the reading pane
+      // — drafts are compose state, not reading material. The thread
+      // section may target another folder (cross-folder siblings), so
+      // the Drafts branch reads the TARGET mailbox, not the current one.
+      const target = targetMailbox ?? mailbox
+      if (target === "Drafts") {
+        setComposeIntent({ mode: "draft", messageId: id })
+        return
+      }
+      void navigate({
+        to: "/erp/email/$user/$mailbox/$uid",
+        params: {
+          user,
+          mailbox: target.replace("/", "-"),
+          uid: String(id),
+        },
+      })
+    },
+    [mailbox, navigate, user]
+  )
 
   const openReply = (mode: "reply" | "replyAll" | "forward") => {
     if (selectedMessageId === null) return
@@ -113,6 +227,49 @@ function EmailClientPage({
     void utils.emailMessage.invalidate()
   }
 
+  // S14: the scoped binding table (one source: ./mailShortcuts) feeds
+  // BOTH the matcher (./useMailShortcuts, capture phase) and the app
+  // cheat-sheet's registered section.
+  useScopedShortcutSection("email", EMAIL_SHORTCUT_SECTION)
+  useMailShortcuts({
+    down: () => moveCursor(1),
+    up: () => moveCursor(-1),
+    open: () => {
+      if (cursorId !== null) selectMessage(cursorId)
+    },
+    back: () => {
+      if (selectedMessageId !== null) navigateToFolder(mailbox)
+      else clearSelection()
+    },
+    toggleSelect: () => {
+      if (cursorId !== null) toggleSelect(cursorId, false)
+    },
+    archive: () => runBulk("move", "Archive"),
+    star: () => {
+      const ids = idsForAction()
+      if (ids.length === 0) return
+      // Toggle semantics: unstar only when EVERY target is starred.
+      const starredById = new Map(
+        visibleItemsRef.current.map((item) => [item.id, item.starred])
+      )
+      const allStarred = ids.every((id) => starredById.get(id) === true)
+      runBulk(allStarred ? "unstar" : "star")
+    },
+    trash: () => runBulk("trash"),
+    reply: () => openReply("reply"),
+    replyAll: () => openReply("replyAll"),
+    forward: () => openReply("forward"),
+    compose: () => setComposeIntent({ mode: "new" }),
+    search: () => {
+      searchInputRef.current?.focus()
+      searchInputRef.current?.select()
+    },
+    clear: () => {
+      if (selection.length > 0) clearSelection()
+      else setCursorId(null)
+    },
+  })
+
   const showReading = selectedMessageId !== null
   const listVisible = !showReading || !isMobile
   const readingVisible = showReading
@@ -122,7 +279,13 @@ function EmailClientPage({
       {/* Desktop sidebar (mobile gets the Sheet below). */}
       <div className="hidden h-full shrink-0 md:block">
         <ErrorBoundary fallback={paneFallback()}>
-          <EmailSidebar mailbox={mailbox} onNavigate={navigateToFolder} />
+          <EmailSidebar
+            mailbox={mailbox}
+            onNavigate={navigateToFolder}
+            credentialId={emailConfig.id}
+            isReconnecting={events.isReconnecting}
+            progress={events.progress}
+          />
         </ErrorBoundary>
       </div>
 
@@ -139,6 +302,9 @@ function EmailClientPage({
             <EmailSidebar
               mailbox={mailbox}
               className="w-full"
+              credentialId={emailConfig.id}
+              isReconnecting={events.isReconnecting}
+              progress={events.progress}
               onNavigate={(nextMailbox) => {
                 setSidebarOpen(false)
                 navigateToFolder(nextMailbox)
@@ -148,11 +314,11 @@ function EmailClientPage({
         </SheetContent>
       </Sheet>
 
-      {/* List pane. */}
+      {/* List pane (+ the S14 bulk bar floating over it). */}
       <aside
         className={cn(
-          "h-full w-full shrink-0 md:w-96",
-          !listVisible && "hidden md:block",
+          "relative h-full w-full shrink-0 md:w-96",
+          !listVisible && "hidden md:block"
         )}
       >
         <ErrorBoundary fallback={paneFallback()}>
@@ -162,15 +328,34 @@ function EmailClientPage({
             onSelect={selectMessage}
             onOpenSidebar={() => setSidebarOpen(true)}
             onCompose={() => setComposeIntent({ mode: "new" })}
+            searchInputRef={searchInputRef}
+            onVisibleItemsChange={handleVisibleItemsChange}
+            cursorId={cursorId}
+            selectedIds={selection}
+            onToggleSelect={toggleSelect}
+            onRowAction={(op, id, rowMailbox) => bulk.run(op, [id], rowMailbox)}
+            newMailCount={events.newMailCount}
+            onNewMailConsumed={events.clearNewMailCount}
           />
         </ErrorBoundary>
+        {selection.length > 0 && (
+          <EmailBulkBar
+            selectedCount={selection.length}
+            currentMailbox={mailbox}
+            onAction={(op, targetMailbox) => {
+              bulk.run(op, selection, targetMailbox)
+              clearSelection()
+            }}
+            onClear={clearSelection}
+          />
+        )}
       </aside>
 
       {/* Reading pane (desktop placeholder when nothing is selected). */}
       <main
         className={cn(
           "h-full min-w-0 flex-1",
-          !readingVisible && "hidden md:block",
+          !readingVisible && "hidden md:block"
         )}
       >
         {readingVisible ? (
@@ -182,6 +367,7 @@ function EmailClientPage({
               mailbox={mailbox}
               onBack={() => navigateToFolder(mailbox)}
               onReply={openReply}
+              onSelectMessage={selectMessage}
             />
           </ErrorBoundary>
         ) : (

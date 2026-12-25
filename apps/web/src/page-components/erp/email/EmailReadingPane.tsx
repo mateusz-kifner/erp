@@ -33,17 +33,17 @@ import {
   IconFile,
   IconLink,
   IconLoader2,
+  IconMail,
   IconMailForward,
+  IconMailOpened,
   IconPhoto,
+  IconStar,
   IconStarFilled,
 } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 
 import ApiList from "@/components/ApiList"
-import {
-  Avatar,
-  AvatarFallback,
-} from "@/components/ui/Avatar"
+import { Avatar, AvatarFallback } from "@/components/ui/Avatar"
 import Button from "@/components/ui/Button"
 import {
   Dialog,
@@ -65,6 +65,8 @@ import {
   senderInitials,
   senderName,
 } from "./emailDisplay"
+import EmailThreadSection from "./EmailThreadSection"
+import { useEmailFlagToggles } from "./useEmailActions"
 
 /** The `files` row shape `getMessage` puts in `attachments` (typed
  * `unknown[]` there — see the header comment). */
@@ -98,9 +100,7 @@ const gradientCSS = `linear-gradient(${gradient?.deg ?? 0}deg, ${
   gradient ? `${gradient.to}33` : color
 },${gradient ? `${gradient.from}33` : color} )`
 const columns = ["name"]
-const columnsExpanded = Object.keys(orders).filter(
-  (v) => !v.endsWith("ById"),
-)
+const columnsExpanded = Object.keys(orders).filter((v) => !v.endsWith("ById"))
 
 interface EmailReadingPaneProps {
   messageId: number | null
@@ -109,6 +109,9 @@ interface EmailReadingPaneProps {
   onBack: () => void
   /** S13 (§4.4): opens the compose overlay prefilled for this message. */
   onReply: (mode: "reply" | "replyAll" | "forward") => void
+  /** S14: cross-folder sibling navigation (the thread section; the page
+   *  owns the Drafts branch + the mailbox encoding). */
+  onSelectMessage: (id: number, mailbox: string | null) => void
 }
 
 function EmailReadingPane({
@@ -117,8 +120,13 @@ function EmailReadingPane({
   mailbox,
   onBack,
   onReply,
+  onSelectMessage,
 }: EmailReadingPaneProps) {
   const t = useTranslation()
+  // S14: the explicit seen/star toggles (plan §2 row 9: "toggle" — no
+  // auto-mark-read on open, recorded decision; setSeen/setStarred are the
+  // single-message procedures, the invalidation reconcile rides the hook).
+  const flags = useEmailFlagToggles()
 
   const {
     data: message,
@@ -133,7 +141,7 @@ function EmailReadingPane({
       retry: false,
       refetchOnReconnect: false,
       refetchOnWindowFocus: false,
-    },
+    }
   )
 
   // Attach-to-order (legacy EmailViewApi flow, kept): pick an order in
@@ -170,10 +178,7 @@ function EmailReadingPane({
     const run = async () => {
       let emailsIds = emailsData.map((v) => v.id)
       let filesIds = filesData.map((v) => v.id)
-      if (
-        message.messageUid !== null &&
-        message.messageUid !== undefined
-      ) {
+      if (message.messageUid !== null && message.messageUid !== undefined) {
         try {
           // Same procedure as legacy: make sure the DB carries the
           // IMAP message (idempotent), then link THE FETCHED row.
@@ -185,17 +190,12 @@ function EmailReadingPane({
           emailsIds = [...emailsIds, newMail.id]
           filesIds = [
             ...filesIds,
-            ...(newMail.attachments ?? []).map(
-              (v: { id: number }) => v.id,
-            ),
+            ...(newMail.attachments ?? []).map((v: { id: number }) => v.id),
           ]
         } catch {
           // Fallback (recorded): link the already-loaded DB row.
           emailsIds = [...emailsIds, message.id]
-          filesIds = [
-            ...filesIds,
-            ...attachments.map((v) => v.id),
-          ]
+          filesIds = [...filesIds, ...attachments.map((v) => v.id)]
         }
       } else {
         // Sent/Drafts rows carry no IMAP uid — link directly.
@@ -240,7 +240,10 @@ function EmailReadingPane({
 
   if (isLoading)
     return (
-      <div className="flex h-full w-full flex-col gap-4 bg-background p-4" aria-busy>
+      <div
+        className="flex h-full w-full flex-col gap-4 bg-background p-4"
+        aria-busy
+      >
         <div className="flex items-center gap-3">
           <Skeleton className="h-10 w-10 rounded-full" />
           <div className="min-w-0 flex-1">
@@ -256,8 +259,7 @@ function EmailReadingPane({
 
   if (isError) {
     const notFound =
-      (error as { data?: { code?: string } } | null)?.data?.code ===
-      "NOT_FOUND"
+      (error as { data?: { code?: string } } | null)?.data?.code === "NOT_FOUND"
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-background p-6 text-center">
         <IconAlertTriangle className="h-6 w-6 text-muted-foreground" />
@@ -327,12 +329,48 @@ function EmailReadingPane({
               {formatReadingDate(message.date)}
             </span>
             <div className="flex items-center gap-1">
-              {message.starred && (
-                <IconStarFilled
-                  className="h-4 w-4 text-amber-400"
-                  aria-label={t.emailClient.list.starred_flag}
-                />
-              )}
+              {/* S14: the seen/star toggles (explicit only — no
+                  auto-mark-read on open, recorded decision). */}
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={
+                  message.seen
+                    ? t.emailClient.bulk.mark_unread
+                    : t.emailClient.bulk.mark_read
+                }
+                title={
+                  message.seen
+                    ? t.emailClient.bulk.mark_unread
+                    : t.emailClient.bulk.mark_read
+                }
+                onClick={() => flags.setSeen(message.id, !message.seen)}
+              >
+                {message.seen ? <IconMail /> : <IconMailOpened />}
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={
+                  message.starred
+                    ? t.emailClient.bulk.unstar
+                    : t.emailClient.bulk.star
+                }
+                title={
+                  message.starred
+                    ? t.emailClient.bulk.unstar
+                    : t.emailClient.bulk.star
+                }
+                onClick={() => flags.setStarred(message.id, !message.starred)}
+              >
+                {message.starred ? (
+                  <IconStarFilled className="h-4 w-4 text-amber-400" />
+                ) : (
+                  <IconStar className="h-4 w-4" />
+                )}
+              </Button>
               {/* S13 (§4.4): the reply cluster — reply / reply-all /
                   forward open the compose overlay (prefill lives there). */}
               <Button
@@ -386,9 +424,7 @@ function EmailReadingPane({
                   {(isTransferring || isUpdating) && (
                     <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-background/60 backdrop-blur-sm">
                       <p className="text-sm">
-                        {isTransferring
-                          ? t.processing_email
-                          : t.updating_order}
+                        {isTransferring ? t.processing_email : t.updating_order}
                       </p>
                       <IconLoader2 size={44} className="animate-spin" />
                     </div>
@@ -408,6 +444,16 @@ function EmailReadingPane({
         </div>
       </div>
 
+      {/* S14: the conversation section (collapsible sibling list; the
+          component renders nothing for singletons / foreign keys). */}
+      {message.threadKey !== null && (
+        <EmailThreadSection
+          threadKey={message.threadKey}
+          currentMessageId={message.id}
+          onSelect={onSelectMessage}
+        />
+      )}
+
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {sanitizedHtml ? (
           <div
@@ -426,8 +472,7 @@ function EmailReadingPane({
         {attachments.length > 0 && (
           <div className="mt-6">
             <h2 className="mb-2 text-sm font-semibold">
-              {t.emailClient.reading.attachments} (
-              {attachments.length})
+              {t.emailClient.reading.attachments} ({attachments.length})
             </h2>
             <ul className="grid gap-2 sm:grid-cols-2">
               {attachments.map((file) => (

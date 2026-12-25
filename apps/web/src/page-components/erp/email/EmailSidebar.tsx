@@ -32,6 +32,8 @@ import { Skeleton } from "@/components/ui/Skeleton"
 import { trpc } from "@/lib/trpc"
 import { cn } from "@/utils/cn"
 
+import EmailSyncPanel from "./EmailSyncPanel"
+
 /** The Starred virtual folder's reserved route segment value. */
 export const STARRED_MAILBOX = "Starred"
 
@@ -63,7 +65,7 @@ const FOLDER_ICONS: Record<string, typeof IconInbox> = {
  */
 export function systemFolderLabel(
   t: TranslationDictionary,
-  mailbox: string,
+  mailbox: string
 ): string | null {
   switch (mailbox) {
     case "INBOX":
@@ -88,9 +90,22 @@ interface EmailSidebarProps {
   mailbox: string
   onNavigate: (mailbox: string) => void
   className?: string
+  // ---- S14: the sync panel's inputs (the page owns the events mount) ----
+  /** The selected account's credential id (sync + syncStatus scoping). */
+  credentialId: number
+  /** SSE connection pieces (./useEmailEvents). */
+  isReconnecting: boolean
+  progress: { processed: number; total: number } | null
 }
 
-function EmailSidebar({ mailbox, onNavigate, className }: EmailSidebarProps) {
+function EmailSidebar({
+  mailbox,
+  onNavigate,
+  className,
+  credentialId,
+  isReconnecting,
+  progress,
+}: EmailSidebarProps) {
   const t = useTranslation()
   const {
     data: folderCounts,
@@ -110,7 +125,7 @@ function EmailSidebar({ mailbox, onNavigate, className }: EmailSidebarProps) {
     .map((c) => c.mailbox)
     .filter(
       (m): m is string =>
-        typeof m === "string" && !SYSTEM_FOLDERS.includes(m as SystemFolder),
+        typeof m === "string" && !SYSTEM_FOLDERS.includes(m as SystemFolder)
     )
     .sort((a, b) => a.localeCompare(b))
 
@@ -119,7 +134,7 @@ function EmailSidebar({ mailbox, onNavigate, className }: EmailSidebarProps) {
     label: string,
     Icon: typeof IconInbox,
     unread: number | undefined,
-    showBadge: boolean,
+    showBadge: boolean
   ) => {
     const active = mailbox === key
     return (
@@ -130,13 +145,13 @@ function EmailSidebar({ mailbox, onNavigate, className }: EmailSidebarProps) {
         aria-current={active ? "page" : undefined}
         className={cn(
           "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-black/5 dark:hover:bg-white/10",
-          active && "bg-black/10 font-medium dark:bg-white/10",
+          active && "bg-black/10 font-medium dark:bg-white/10"
         )}
       >
         <Icon
           className={cn(
             "h-4.5 w-4.5 shrink-0 text-muted-foreground",
-            active && "text-foreground",
+            active && "text-foreground"
           )}
         />
         <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -153,9 +168,19 @@ function EmailSidebar({ mailbox, onNavigate, className }: EmailSidebarProps) {
     <div
       className={cn(
         "flex h-full w-60 shrink-0 flex-col border-r bg-background",
-        className,
+        className
       )}
     >
+      {/* S14: the sync section for the CURRENT mailbox — hidden for the
+          Starred virtual folder (no single state row to track). */}
+      {mailbox !== STARRED_MAILBOX && (
+        <EmailSyncPanel
+          credentialId={credentialId}
+          mailbox={mailbox}
+          isReconnecting={isReconnecting}
+          progress={progress}
+        />
+      )}
       <div className="flex-1 overflow-y-auto p-2">
         {isLoading ? (
           <div className="flex flex-col gap-1 p-1" aria-busy>
@@ -190,7 +215,7 @@ function EmailSidebar({ mailbox, onNavigate, className }: EmailSidebarProps) {
                   systemFolderLabel(t, folder) ?? folder,
                   Icon,
                   countFor(folder)?.unread,
-                  showBadge,
+                  showBadge
                 )
               })}
             </nav>
@@ -201,7 +226,13 @@ function EmailSidebar({ mailbox, onNavigate, className }: EmailSidebarProps) {
                 </div>
                 <nav aria-label={t.emailClient.folders.other}>
                   {otherFolders.map((folder) =>
-                    row(folder, folder, IconFolder, countFor(folder)?.unread, true),
+                    row(
+                      folder,
+                      folder,
+                      IconFolder,
+                      countFor(folder)?.unread,
+                      true
+                    )
                   )}
                 </nav>
               </>
