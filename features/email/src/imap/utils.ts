@@ -53,3 +53,18 @@ export function bufferToReadable(buffer: Buffer) {
   readable.push(null); // Mark the end of the stream
   return readable;
 }
+
+/**
+ * Step 6.4 S9 (plan §3.1): coerce an IMAP UIDVALIDITY value into the
+ * stored integer form. imapflow yields a bigint from the SELECT/STATUS
+ * `[UIDVALIDITY N]` response code — or `false`/`undefined` when the
+ * server does not report it (S3's guard treats a missing validity as
+ * untrusted and fails safe; the same coercion serves here: unreported
+ * validity stores as NULL, leaving the row DB-only for server ops by
+ * design).
+ */
+export function toUidValidity(value: unknown): number | null {
+  if (typeof value === "bigint") return Number(value);
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  return null;
+}

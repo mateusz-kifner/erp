@@ -588,6 +588,12 @@ describe.skipIf(!hasDatabase)(
           expect(transferred.threadKey).toBe("<order-confirmation@fake.local>");
           expect(transferred.inReplyTo).toBeNull();
           expect(transferred.messageReferences).toBeNull();
+          // S9 (plan §3.1/§6.1 step 3): seen + uid_validity are stamped
+          // at transfer — the fixture's SELECT reports UIDVALIDITY 1 and
+          // the message carries no \Seen (its FLAGS fetch comes back
+          // empty), so seen=false.
+          expect(transferred.seen).toBe(false);
+          expect(transferred.uidValidity).toBe(1);
 
           // Second call: the legacy idempotency path returns the stored
           // row (attachments mapped back to file rows) instead of
@@ -623,6 +629,9 @@ describe.skipIf(!hasDatabase)(
           );
           // The root/reply agreement the S2 read API groups on.
           expect(reply.threadKey).toBe("<order-confirmation@fake.local>");
+          // S9: the same capture on the reply row.
+          expect(reply.seen).toBe(false);
+          expect(reply.uidValidity).toBe(1);
         } finally {
           await cleanupFixture();
         }

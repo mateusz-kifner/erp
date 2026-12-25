@@ -11,6 +11,16 @@
 //   relied on a deployment-created `uploads/` dir).
 // - The legacy `console.log(attachments)` / `console.log(attachmentsRelation)`
 //   debug lines are kept (faithful port).
+//
+// Step 6.4 S9 (docs/step6-email-modernization-plan.md §6.1 step 3) made
+// this the sync engine's per-message worker: the insert now carries
+// `seen` (from the message's \Seen flag — caller-pre-fetched by the
+// engine, else fetched here) and `uidValidity` (the SELECT response
+// code — S3's guard fails safe on rows without it), a unique-conflict
+// catch re-reads the winning row (plan §3.1: the unique partial index
+// closes the read-then-insert race), and `externalConnection` lets the
+// engine reuse ONE connection for a whole sync run instead of the
+// legacy connect/logout-per-call lifecycle.
 import fs from "node:fs";
 import path from "node:path";
 import { files as filesSchema } from "@bluevoid/file/schema";
@@ -25,7 +35,7 @@ import NodeClam from "clamscan";
 import { and, eq } from "drizzle-orm";
 import fsp from "node:fs/promises";
 import imageSize from "image-size";
-import type { ImapFlow } from "imapflow";
+import type { FetchMessageObject, ImapFlow } from "imapflow";
 import Logger from "js-logger";
 import { simpleParser } from "mailparser";
 import { ensureEmailDirs, isClamEnabled } from "./config";
@@ -33,17 +43,74 @@ import { uploadDir } from "./config";
 import {
   bufferToReadable,
   resolveEmailCacheFileName,
+  toUidValidity,
   writeStreamAsync,
 } from "./utils";
+
+/**
+ * Step 6.4 S9 (plan §6.1 step 3): the sync engine reuses this transfer
+ * per new uid over ONE connection, and pre-fetches the `\Seen` flag
+ * (so the insert carries it); both are opt-in — the legacy per-call
+ * callers (router `downloadByUid`, the "attach to order" ERP hook)
+ * keep the exact legacy lifecycle (connect … logout) and the transfer
+ * fetches FLAGS itself.
+ */
+export interface TransferEmailOptions {
+  /**
+   * The caller owns the connection lifecycle: skip `connect()` and
+   * `logout()` — the client arrives connected and authenticated (the
+   * sync engine connects once per run and logs out in its own finally).
+   */
+  externalConnection?: boolean;
+  /**
+   * Pre-fetched `\Seen` state for the uid. When omitted, the transfer
+   * fetches the message's FLAGS itself (`fetchMessageSeenFlag`).
+   */
+  seen?: boolean;
+}
+
+/**
+ * The `\Seen` flag of one message, by UID (a FLAGS-only FETCH). A
+ * message that cannot be read (vanished between the UID SEARCH and the
+ * FETCH, or a server that will not answer) reads as NOT seen — the
+ * BODY[] download that follows decides whether the message exists at
+ * all, so a FLAGS hiccup never fabricates or loses read state on its
+ * own.
+ */
+export async function fetchMessageSeenFlag(
+  client: ImapFlow,
+  uid: string | number,
+): Promise<boolean> {
+  try {
+    // fetchOne declares FetchMessageObject but resolves false/undefined
+    // when no such message exists (lib/imap-flow.js); the false degrades
+    // through the optional chain like undefined (property access on a
+    // boolean primitive yields undefined — never a throw).
+    const message = (await client.fetchOne(
+      String(uid),
+      { flags: true },
+      { uid: true },
+    )) as FetchMessageObject | undefined;
+    return Boolean(message?.flags?.has("\\Seen"));
+  } catch (error) {
+    Logger.warn(
+      `email transfer: FLAGS fetch failed for uid ${uid}:`,
+      error,
+    );
+    return false;
+  }
+}
 
 export async function transferEmailToDbByUId(
   client: ImapFlow,
   uid: string,
   mailbox = "INBOX",
+  options: TransferEmailOptions = {},
 ) {
+  const { externalConnection = false, seen: seenOverride } = options;
   try {
-    await client.connect();
-    await client.mailboxOpen(mailbox);
+    if (!externalConnection) await client.connect();
+    const mailboxStatus = await client.mailboxOpen(mailbox);
 
     if (!client.authenticated)
       throw new Error("Email server authentication failed");
@@ -63,6 +130,18 @@ export async function transferEmailToDbByUId(
     if (!auth.user) {
       throw new Error("User was not attached to imapFlow Client");
     }
+
+    // Step 6.4 S9 (plan §3.1/§6.1 step 3): the two columns every
+    // transferred row now carries — `uidValidity` from the SELECT
+    // response code (S3's guard fails safe on rows without it: they
+    // stay DB-only for server ops BY DESIGN until a sync stamps the
+    // mailbox generation), and `seen` from the message's \Seen flag
+    // (caller-pre-fetched by the sync engine, else fetched here).
+    const uidValidity = mailboxStatus
+      ? toUidValidity((mailboxStatus as { uidValidity?: unknown }).uidValidity)
+      : null;
+    const seen = seenOverride ?? (await fetchMessageSeenFlag(client, uid));
+
     const db = getDb();
     const alreadyTransferred = await db.query.email_messages.findFirst({
       where: and(
@@ -168,8 +247,9 @@ export async function transferEmailToDbByUId(
       )
       .map((val) => val.value);
 
-    const newMail = (
-      await db
+    let newMail: typeof email_messages.$inferSelect | undefined;
+    try {
+      [newMail] = await db
         .insert(email_messages)
         .values({
           to: Array.isArray(parsed.to)
@@ -190,7 +270,7 @@ export async function transferEmailToDbByUId(
           // here so every transferred row is groupable by the S2 read
           // API (S5's thread view inherits). mailparser yields
           // References as string[] | string; the column stores the
-          // space-joined chain. seen/uid_validity stay S9 (sync engine).
+          // space-joined chain.
           inReplyTo: parsed.inReplyTo ?? null,
           messageReferences: Array.isArray(parsed.references)
             ? parsed.references.join(" ") || null
@@ -200,32 +280,65 @@ export async function transferEmailToDbByUId(
             messageId: parsed.messageId,
             subject: parsed.subject,
           }),
+          // Step 6.4 S9 (plan §3.1/§6.1 step 3): read state + the
+          // mailbox-generation guard, computed above.
+          seen,
+          uidValidity,
           // attachments: { create: resolvedFiles },
         })
-        .returning()
-    )[0];
+        .returning();
+    } catch (error) {
+      // Plan §3.1: the unique partial index (client_user, mailbox,
+      // message_uid) makes sync idempotency a DB invariant — it closes
+      // the read-then-insert race the guard above cannot (a concurrent
+      // downloadByUid/sync inserting the same uid between the SELECT
+      // and the INSERT). On conflict, re-read the winning row instead
+      // of failing the run.
+      if ((error as { code?: string }).code !== "23505") throw error;
+      const winner = await db.query.email_messages.findFirst({
+        where: and(
+          eq(email_messages.messageUid, Number.parseInt(uid)),
+          eq(email_messages.clientUser, auth.user),
+          eq(email_messages.mailbox, mailbox),
+        ),
+        with: { attachments: { with: { files: true } } },
+      });
+      if (winner === undefined) throw error;
+      return {
+        ...winner,
+        attachments: winner.attachments.map((v) => v.files),
+      };
+    }
     if (newMail === undefined) throw new Error("email failed to be created");
-    const attachments = await db
-      .insert(filesSchema)
-      .values(resolvedFiles)
-      .returning();
-    console.log(attachments);
-    const attachmentsRelation = await db
-      .insert(email_messages_to_files)
-      .values(
-        attachments.map((val) => ({
-          emailMessageId: newMail.id,
-          fileId: val.id,
-        })),
-      )
-      .returning();
-    console.log(attachmentsRelation);
+    // S9: a message WITHOUT attachments is the common case for a synced
+    // mailbox — drizzle's values([]) throws, so skip the (empty) inserts.
+    // Latent bug inherited from the legacy transfer path, surfaced by
+    // the S9 engine tests' plain-text fixture messages.
+    const attachments =
+      resolvedFiles.length === 0
+        ? []
+        : await db.insert(filesSchema).values(resolvedFiles).returning();
+    if (attachments.length > 0) {
+      const attachmentsRelation = await db
+        .insert(email_messages_to_files)
+        .values(
+          attachments.map((val) => ({
+            emailMessageId: newMail.id,
+            fileId: val.id,
+          })),
+        )
+        .returning();
+      console.log(attachmentsRelation);
+    }
 
     return { ...newMail, attachments };
   } catch (error) {
     console.error("Error fetching email attachment:", error);
     throw new Error("Failed to fetch email attachment.");
   } finally {
-    await client.logout();
+    // S9: the sync engine owns its connection (externalConnection) and
+    // logs out once for the whole run; legacy per-call callers keep the
+    // legacy logout-here lifecycle.
+    if (!externalConnection) await client.logout();
   }
 }
