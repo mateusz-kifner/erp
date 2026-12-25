@@ -17,6 +17,7 @@ export * from "./geometry";
 export * from "./snapping";
 export * from "./serialize";
 export * from "./parse";
+export * from "./persistence";
 export * from "./tools/draw-tools";
 export * from "./tools/registry";
 export * from "./tools/select-tool";
