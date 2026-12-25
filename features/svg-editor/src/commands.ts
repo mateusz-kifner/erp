@@ -57,6 +57,19 @@ export type ReorderAction = "to-front" | "to-back" | "forward" | "backward";
 export type EditorCommand =
   | { type: "add-shape"; shape: Shape }
   | {
+      /**
+       * TODO 6.14d: the ATOMIC batch append — the context menu's Duplicate
+       * and Paste land here (one dispatch = ONE undo entry per menu action,
+       * §2.1.3's atomicity applied to batches). Same duplicate-id invariant
+       * as `add-shape`, batched: an id colliding with the document OR within
+       * the batch rejects the WHOLE command (all-or-nothing). Appends in the
+       * given order (top of the z-order — Inkscape's "on top of the
+       * original" duplicate placement).
+       */
+      type: "add-shapes";
+      shapes: readonly Shape[];
+    }
+  | {
       type: "update-shape-geometry";
       id: string;
       geometry: ShapeGeometryPatch;
@@ -187,6 +200,20 @@ export function applyCommand(
       // unreachable through normal tool traffic).
       if (doc.shapes.some((s) => s.id === cmd.shape.id)) return doc;
       return { ...doc, shapes: [...doc.shapes, cmd.shape] };
+    }
+
+    case "add-shapes": {
+      // TODO 6.14d — atomic batch append (Duplicate/Paste). Empty batch is
+      // a no-op; the add-shape duplicate-id invariant, batched: a collision
+      // with the document OR within the batch rejects the WHOLE command.
+      if (cmd.shapes.length === 0) return doc;
+      const alive = new Set(doc.shapes.map((s) => s.id));
+      const incoming = new Set<string>();
+      for (const shape of cmd.shapes) {
+        if (alive.has(shape.id) || incoming.has(shape.id)) return doc;
+        incoming.add(shape.id);
+      }
+      return { ...doc, shapes: [...doc.shapes, ...cmd.shapes] };
     }
 
     case "update-shape-geometry": {

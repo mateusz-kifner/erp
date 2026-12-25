@@ -80,11 +80,22 @@
 //     (centeredPan); later resizes never re-center (editor convention).
 //     The white-bg + ring chrome moved onto the page rect (renderer).
 //
+//   - 6.14d (context menu): the <svg> is wrapped by CanvasContextMenu
+//     (ContextMenuTrigger asChild — Radix Slot composes THIS file's
+//     onContextMenu gate first, then the trigger's open) and the gate
+//     (./handleContextMenu) applies Inkscape's right-click selection rule
+//     through the same pure hit-test the tools use (topmostAt + the CTM
+//     inverse): an unselected hit replaces the selection, a selected hit
+//     or a miss keeps it, and with nothing to act on the menu is
+//     suppressed via preventDefault (which also skips Radix's open —
+//     composeEventHandlers' default-prevented check).
+//
 // i18n: REMOVED by operator decision — hard-coded English strings, grouped
 // as constants at the top of the file (§5.3 convention).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type {
   KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
 } from "react"
 import { IconZoomIn, IconZoomOut } from "@tabler/icons-react"
@@ -93,6 +104,7 @@ import {
   createShapeIdFactory,
   createToolContext,
   invert,
+  topmostAt,
   zoomAtPoint,
 } from "@bluevoid/svg-editor"
 import type {
@@ -113,6 +125,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/Tooltip"
 
+import { CanvasContextMenu } from "./CanvasContextMenu"
 import { createRenderer, round3 } from "./renderer"
 import type { SvgEditorRenderer } from "./renderer"
 import {
@@ -443,6 +456,45 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
     registry.get(snap.activeToolId)?.onPointerUp?.(toToolEvent(g.inv, e), ctx)
   }
 
+  // -- right-click gate (TODO 6.14d — Inkscape behavior) ----------------------
+
+  /**
+   * The context menu's GATE (SvgCanvas owns it because only this file has
+   * the svg + the sanctioned CTM seam; the menu UI lives in
+   * ./CanvasContextMenu). Inkscape's selection rule, verbatim from its
+   * contextmenu.cpp: right-clicking an UNSELECTED object selects it (the
+   * selection REPLACES with that one shape); right-clicking an already-
+   * selected object KEEPS the whole selection (so the menu acts on the
+   * multi-selection); a miss keeps the selection too. Hit-testing is the
+   * SAME pure geometry the tools use (topmostAt through the CTM inverse —
+   * zoom-correct, §8.15).
+   *
+   * With NOTHING to act on (no hit, no live selection) the menu is
+   * suppressed: preventDefault here skips BOTH the browser menu AND
+   * Radix's trigger open (composeEventHandlers' default-prevented check —
+   * verified against @radix-ui/primitive). A headless/detached svg (no
+   * CTM) falls back to the selection gate alone.
+   */
+  const handleContextMenu = (e: ReactMouseEvent<SVGSVGElement>): void => {
+    const svgEl = svgRef.current
+    const snap = facade.store.getSnapshot()
+    const ctm = svgEl?.getScreenCTM() ?? null
+    const inv =
+      ctm === null ? null : invert([ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f])
+    let replacesSelection = false
+    if (inv !== null) {
+      const [ux, uy] = applyToPoint(inv, e.clientX, e.clientY)
+      const hit = topmostAt(snap.document.shapes, ux, uy)
+      if (hit !== null && !snap.selection.includes(hit.id)) {
+        facade.commands.select([hit.id])
+        replacesSelection = true
+      }
+    }
+    if (!replacesSelection && snap.selection.length === 0) {
+      e.preventDefault()
+    }
+  }
+
   // -- keyboard seam (§3.7 — tool FIRST, then S11's global bindings) -----------
 
   const handleKeyDown = (e: ReactKeyboardEvent<SVGSVGElement>): void => {
@@ -491,20 +543,26 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
     <div ref={rootRef} className="relative h-full w-full">
       {/* 6.14a: the svg IS the viewport pane — it fills its container and the
           document canvas renders inside it as the renderer's page rect. The
-          old white-bg + ring chrome moved onto that rect (renderer). */}
-      <svg
-        ref={svgRef}
-        viewBox={viewBox}
-        tabIndex={0}
-        aria-label={CANVAS_ARIA_LABEL}
-        className="block h-full w-full touch-none select-none"
-        style={{ cursor }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerEnd}
-        onPointerCancel={handlePointerEnd}
-        onKeyDown={handleKeyDown}
-      />
+          old white-bg + ring chrome moved onto that rect (renderer).
+          TODO 6.14d: CanvasContextMenu wraps the svg (ContextMenuTrigger
+          asChild) — the right-click gate below runs FIRST (Radix Slot
+          composes child handlers before the trigger's open). */}
+      <CanvasContextMenu facade={facade}>
+        <svg
+          ref={svgRef}
+          viewBox={viewBox}
+          tabIndex={0}
+          aria-label={CANVAS_ARIA_LABEL}
+          className="block h-full w-full touch-none select-none"
+          style={{ cursor }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+          onContextMenu={handleContextMenu}
+          onKeyDown={handleKeyDown}
+        />
+      </CanvasContextMenu>
       {/* The corner cluster sits at the pane's bottom-right (the pane is the
           viewport now — 6.14a). */}
       <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-white/90 p-1 ring-1 ring-zinc-300">

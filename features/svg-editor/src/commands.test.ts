@@ -196,6 +196,46 @@ describe("applyCommand — add-shape", () => {
   });
 });
 
+describe("applyCommand — add-shapes (TODO 6.14d: the atomic batch append)", () => {
+  it("appends every shape in order, on top of the existing z-order", () => {
+    const doc = docWith(makeRect("s1"));
+    const next = run(
+      doc,
+      { type: "add-shapes", shapes: [makeRect("s2"), makeRect("s3")] },
+    );
+    expect(next).not.toBe(doc);
+    expect(next.shapes.map((s) => s.id)).toEqual(["s1", "s2", "s3"]);
+    // Structural sharing: the untouched shape keeps its reference.
+    expect(next.shapes[0]).toBe(doc.shapes[0]);
+    // The deep-frozen input proves no in-place mutation happened.
+    expect(doc.shapes).toHaveLength(1);
+  });
+
+  it("empty batch → same document reference (no empty undo entries)", () => {
+    const doc = docWith(makeRect("s1"));
+    const next = run(doc, { type: "add-shapes", shapes: [] });
+    expect(next).toBe(doc);
+  });
+
+  it("an id colliding with the document rejects the WHOLE batch (all-or-nothing)", () => {
+    const doc = docWith(makeRect("s1"));
+    const next = run(
+      doc,
+      { type: "add-shapes", shapes: [makeRect("s2"), makeRect("s1")] },
+    );
+    expect(next).toBe(doc);
+  });
+
+  it("a duplicate id WITHIN the batch rejects the whole command", () => {
+    const doc = docWith(makeRect("s1"));
+    const next = run(
+      doc,
+      { type: "add-shapes", shapes: [makeRect("s2"), makeRect("s2")] },
+    );
+    expect(next).toBe(doc);
+  });
+});
+
 describe("applyCommand — update-shape-geometry (the §2.1.7 numeric-fields seam)", () => {
   it("patches rect x/y/width/height", () => {
     const doc = docWith(makeRect("s1"));

@@ -15,7 +15,7 @@
   - [x] 6.14a Viewport must take ALL available width/height with the canvas rendered inside; canvas background color option + checkerboard option for transparency
   - [x] 6.14b Rotation gizmo does not rotate with the object — fix; plus a way to reset rotation (6.14 item 3)
   - [x] 6.14c Group right-sidebar properties — only options applicable to the current selection, canvas settings when nothing is selected (6.14 item 4)
-  - [ ] 6.14d Context menu for selected components reproducing most Inkscape context-menu settings (6.14 item 2)
+  - [x] 6.14d Context menu for selected components reproducing most Inkscape context-menu settings (6.14 item 2)
   - [x] 6.14e Hue slider in the color picker not working (check whether 6.13 fixed it) (6.14 item 5)
   - [ ] 6.14f A way to set gradient and image as background (6.14 item 6)
 -[ ] steal favicon and logo from /home/tyfon/Programming/Web/blog-tanstack/public/

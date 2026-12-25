@@ -14,6 +14,9 @@
 //   - wheel zoom pins the doc point under the cursor; space-drag pans and
 //     is intercepted BEFORE the tool (no draft); Escape cancels a draft;
 //     the zoom cluster steps 1.25×/0.8× anchored at the viewport center.
+//   - the 6.14d right-click gate: an unselected hit replaces the
+//     selection, a selected hit or a miss keeps it, and a miss with no
+//     selection suppresses the menu (preventDefault → Radix skips open).
 //
 // jsdom facts this file works around (all verified, §1.3):
 //   - NO PointerEvent → firePointer dispatches a MouseEvent with a
@@ -23,7 +26,7 @@
 //   - setPointerCapture/hasPointerCapture/releasePointerCapture are stubbed
 //     in src/test-setup.ts (S6 addition, packages/ui pattern).
 //   - WheelEvent + KeyboardEvent exist; window keydown/keyup carry Space.
-import { act, cleanup, fireEvent, render } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import {
@@ -507,5 +510,70 @@ describe("SvgCanvas: keyboard seam (S11)", () => {
     // The selection SURVIVES the gesture-cancel (deselect is the other
     // Escape branch — the tool handled this one, global never ran).
     expect(facade.store.getSnapshot().selection).toEqual(["r1"])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 5. The right-click gate (TODO 6.14d — Inkscape's selection rule + the
+// "nothing to act on" suppression). The GATE lives here (only this file
+// has the CTM seam); the menu UI is proven in CanvasContextMenu.test.tsx.
+// NOTE: the fireEvent contract CANNOT distinguish the cases — Radix's own
+// trigger handler preventDefaults when the menu OPENS (source-verified),
+// exactly like the gate's suppression. The honest observable is the menu's
+// PRESENCE: findByRole proves it opened, a post-flush queryByRole proves
+// suppression.
+// ---------------------------------------------------------------------------
+
+describe("SvgCanvas: context-menu gate (6.14d)", () => {
+  it("right-clicking an UNSELECTED shape replaces the selection", async () => {
+    const { facade, svgEl } = setup({
+      shapes: [rectShape({ id: "r1" }), rectShape({ id: "r2", x: 400 })],
+    })
+    stubCtm(svgEl, IDENTITY_CTM)
+    act(() => {
+      facade.commands.select(["r2"])
+    })
+    // Right-click over r1 (100..200) while r2 is selected → [r1], and the
+    // menu opens (the gate did not suppress).
+    fireEvent.contextMenu(svgEl, { clientX: 150, clientY: 150 })
+    await screen.findByRole("menu")
+    expect(facade.store.getSnapshot().selection).toEqual(["r1"])
+  })
+
+  it("right-clicking a SELECTED shape keeps the whole selection", async () => {
+    const { facade, svgEl } = setup({
+      shapes: [rectShape({ id: "r1" }), rectShape({ id: "r2", x: 400 })],
+    })
+    stubCtm(svgEl, IDENTITY_CTM)
+    act(() => {
+      facade.commands.select(["r1", "r2"])
+    })
+    fireEvent.contextMenu(svgEl, { clientX: 150, clientY: 150 })
+    await screen.findByRole("menu")
+    expect(facade.store.getSnapshot().selection).toEqual(["r1", "r2"])
+  })
+
+  it("a miss keeps the selection — the menu still opens", async () => {
+    const { facade, svgEl } = setup({ shapes: [rectShape()] })
+    stubCtm(svgEl, IDENTITY_CTM)
+    act(() => {
+      facade.commands.select(["r1"])
+    })
+    // Empty canvas (700,500 is outside the 100..200 rect): the menu acts
+    // on the live selection, so it opens.
+    fireEvent.contextMenu(svgEl, { clientX: 700, clientY: 500 })
+    await screen.findByRole("menu")
+    expect(facade.store.getSnapshot().selection).toEqual(["r1"])
+  })
+
+  it("no hit + no selection → the menu is SUPPRESSED", async () => {
+    const { svgEl } = setup()
+    stubCtm(svgEl, IDENTITY_CTM)
+    // Nothing to act on: the gate preventDefaults — Radix's composeEvent-
+    // Handlers skips the trigger's open (source-verified) and the browser
+    // menu never appears. Proof: no menu ever mounts.
+    fireEvent.contextMenu(svgEl, { clientX: 700, clientY: 500 })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(screen.queryByRole("menu")).toBeNull()
   })
 })
