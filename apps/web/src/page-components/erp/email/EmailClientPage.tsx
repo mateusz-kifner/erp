@@ -351,8 +351,12 @@ function EmailClientPage({
         )}
       </aside>
 
-      {/* Reading pane (desktop placeholder when nothing is selected). */}
-      <main
+      {/* Reading pane (desktop placeholder when nothing is selected).
+          S15 a11y pass: a <section>, NOT a nested <main> — LayoutERP's
+          shell already owns the page's single main landmark (S14's
+          recorded follow-up: two main landmarks trip strict-mode
+          locators). */}
+      <section
         className={cn(
           "h-full min-w-0 flex-1",
           !readingVisible && "hidden md:block"
@@ -378,7 +382,7 @@ function EmailClientPage({
             </p>
           </div>
         )}
-      </main>
+      </section>
 
       {/* S13: the compose overlay (§4.4) — conditionally mounted. */}
       {composeIntent && (
