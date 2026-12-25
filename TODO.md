@@ -5,7 +5,7 @@
 
 # error fixing
 -[x] there is really annoying problem with left panel, icon that changes size with arrow. (from devtools:```<button type="button" class="inline-flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap ring-offset-background transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 border border-input h-10 w-10 rounded-full border-none bg-black/40 hover:bg-black/60 hover:text-stone-50" data-tsd-source="/src/components/layout/Navigation/Navigation.tsx:197:15"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-arrow-right stroke-gray-200" data-tsd-source="/src/components/layout/Navigation/Navigation.tsx:217:19"><path d="M5 12l14 0"></path><path d="M13 18l6 -6"></path><path d="M13 6l6 6"></path></svg></button>``` ) sometimes disappears when button is clicked.
--[ ] chat page -> new chat cannot select any user to chat with. why is that ?
+-[x] chat page -> new chat cannot select any user to chat with. why is that ?
 -[ ] demo page can login for only one user add more variety, at least one per user role. (except admin, but allow login as admin if env DEMO_ADMIN="<email>" is set. You are supposed to make admin account with this email)
 
 ## Migrated from the modernization TODO (open items)
