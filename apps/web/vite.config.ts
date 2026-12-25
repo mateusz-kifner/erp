@@ -5,6 +5,13 @@ import viteReact from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 
 const config = defineConfig({
+  // Bind the dev/preview server on ALL interfaces, not just the localhost
+  // the default resolves to (on this machine `localhost` binds ::1 only,
+  // which made the app unreachable from LAN devices — the operator debugs
+  // via http://192.168.1.115:3000). Demo mode is the only auth surface
+  // that exists without env credentials, and the dev server is a dev
+  // tool; revisit if a deployment ever serves this config directly.
+  server: { host: true },
   resolve: {
     tsconfigPaths: true,
     // The dev-only /test route (step 3) dynamically imports
