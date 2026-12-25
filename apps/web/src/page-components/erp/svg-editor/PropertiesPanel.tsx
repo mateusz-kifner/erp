@@ -2,12 +2,32 @@
 // docs/svg-editor-plan.md §5.2 "Properties panel" + the P2 rows §2.1.6
 // (fill/stroke opacity) and §2.1.7 (numeric geometry fields)).
 //
-// Selection-aware (S7 handoff notes 1–3): mounts in the page's right column
-// ABOVE the canvas-size section; reads the ONE `selection` slice through the
-// bridge hook (module-level pure selectors returning snapshot references —
-// no second selection state anywhere, §2 #29); every mutation goes through
-// the command bus (`set-style` for paint, §2.1.6; `update-shape-geometry`
-// for numeric fields, §2.1.7) — the panel owns no document state.
+// Selection-aware (S7 handoff notes 1–3): mounts in the page's right column;
+// reads the ONE `selection` slice through the bridge hook (module-level pure
+// selectors returning snapshot references — no second selection state
+// anywhere, §2 #29); every mutation goes through the command bus (`set-style`
+// for paint, §2.1.6; `update-shape-geometry` for numeric fields, §2.1.7) —
+// the panel owns no document state.
+//
+// TODO 6.14c — grouped, selection-aware sidebar (recorded judgments, best
+// judgment, undoable; full list in the commit body):
+//   - The panel is ONE grouped section stack: "Fill & stroke" (paint —
+//     universal, ShapeBase carries style for every kind), "Geometry" and
+//     "Transform" (single selection only — the S8/6.14b gates stay).
+//   - Per-kind applicability comes from the feature core's
+//     SHAPE_GEOMETRY_CAPABILITIES map (Model the Domain — one source of
+//     truth, total over ShapeKind; 6.14d reuses it), not scattered
+//     conditionals.
+//   - NOTHING selected → the panel delegates to CanvasSizeControls AS-IS
+//     (S5's background paint + checkerboard + size, its own store
+//     subscriptions and commands — zero duplicated state). This retires the
+//     §5.2 "CANVAS (always)" placement: canvas settings now appear only
+//     when no shape is selected (the 6.14c item's literal spec).
+//   - MULTI-selection shows the applicable COMMON subset — the paint group
+//     (every kind shares Style) + the count readout. Per-kind groups were
+//     rejected: geometry inputs are per-shape by definition (a mixed set has
+//     no common field set until the vertex editor), and the paint group
+//     already applies to all. Geometry/Transform stay single-selection.
 //
 // Commit semantics (the plan's field-edit discipline, §2.1.7):
 //   - discrete edits (hex Enter/blur, None, width slider keyboard, numeric
@@ -82,6 +102,7 @@ import { IconColorPicker } from "@tabler/icons-react"
 import tinycolor2, { type ColorFormats } from "tinycolor2"
 import {
   matrixRotationDeg,
+  SHAPE_GEOMETRY_CAPABILITIES,
   shapeWorldBox,
   type EditorState,
   type EditorStoreFacade,
@@ -105,6 +126,7 @@ import {
 } from "@/components/ui/Popover"
 import { Slider } from "@/components/ui/Slider"
 
+import { CanvasSizeControls } from "./CanvasSizeControls"
 import { useSvgEditorStore } from "./useSvgEditorStore"
 
 // ---------------------------------------------------------------------------
@@ -112,7 +134,6 @@ import { useSvgEditorStore } from "./useSvgEditorStore"
 // ---------------------------------------------------------------------------
 
 const PROPERTIES_HEADING = "Properties"
-const NO_SELECTION_HINT = "No selection"
 const FILL_LABEL = "Fill"
 const STROKE_LABEL = "Stroke"
 const STROKE_WIDTH_LABEL = "Stroke width"
@@ -134,6 +155,12 @@ const STROKE_OPACITY_LABEL = "Stroke opacity"
 const POSITION_LABEL = "Position"
 const SIZE_LABEL = "Size"
 const BOUNDING_BOX_LABEL = "Bounding box"
+
+/** TODO 6.14c — the panel's group headings (hard-coded English, §5.3).
+ *  Paint is universal; Geometry/Transform render for single selection only. */
+const PAINT_GROUP_LABEL = "Fill & stroke"
+const GEOMETRY_GROUP_LABEL = "Geometry"
+const TRANSFORM_GROUP_LABEL = "Transform"
 
 /** §2.1.3: the multi-selection readout (only ever rendered with count > 1,
  *  so the plural is always correct — recorded). */
@@ -791,6 +818,31 @@ function GeometryGroup({
   )
 }
 
+/** TODO 6.14c — one grouped section of the panel: a heading + stacked
+ *  fields (the GeometryGroup's sibling — that one grids its children into
+ *  the §2.1.7 Position/Size pairs, this one stacks whole field rows).
+ *
+ *  `children` is typed via the GLOBAL React namespace on purpose: the root
+ *  `tsc --noEmit` (legacy:typecheck) resolves the imported `ReactNode` and
+ *  the JSX children slot to DIFFERENT @types/react copies, so an imported
+ *  ReactNode prop trips a pre-existing TS2322 debt (17 instances repo-wide;
+ *  GeometryGroup above is one). Matching the slot's namespace keeps this
+ *  component from ADDING to that debt. */
+function PanelGroup({
+  label,
+  children,
+}: {
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <div className="flex flex-col gap-3">{children}</div>
+    </div>
+  )
+}
+
 interface GeometryFieldsProps {
   /** The single selected shape (§2.1.7 — fields hidden when >1). */
   shape: Shape
@@ -808,6 +860,26 @@ function GeometryFields({ shape, facade }: GeometryFieldsProps) {
       id: shape.id,
       geometry: patch,
     })
+  }
+
+  // TODO 6.14c — applicability comes from the feature core's capability map
+  // (Model the Domain — ONE source of truth, total over ShapeKind; 6.14d
+  // reuses it). "readonly" kinds (path/polyline/polygon — `d`/`points` have
+  // no v1 field inputs until the deferred vertex editor, §2.1.7/#2.1.8)
+  // render the bbox readout; "inputs" kinds render the typed fields below.
+  if (SHAPE_GEOMETRY_CAPABILITIES[shape.kind] === "readonly") {
+    const box = shapeWorldBox(shape)
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-muted-foreground">
+          {BOUNDING_BOX_LABEL}
+        </span>
+        <p className="font-mono text-xs text-stone-950 dark:text-stone-200">
+          X {fmtNum(box.x)} · Y {fmtNum(box.y)} · W {fmtNum(box.width)} · H{" "}
+          {fmtNum(box.height)}
+        </p>
+      </div>
+    )
   }
 
   const coordProps = {
@@ -928,23 +1000,13 @@ function GeometryFields({ shape, facade }: GeometryFieldsProps) {
           />
         </div>
       )
-    default: {
-      // path/polyline/polygon: bbox READOUT only — no meaningful per-kind
-      // inputs exist until the deferred vertex editor (§2.1.7/#2.1.8,
-      // recorded). shapeWorldBox handles all kinds via the local-box seam.
-      const box = shapeWorldBox(shape)
-      return (
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">
-            {BOUNDING_BOX_LABEL}
-          </span>
-          <p className="font-mono text-xs text-stone-950 dark:text-stone-200">
-            X {fmtNum(box.x)} · Y {fmtNum(box.y)} · W {fmtNum(box.width)} · H{" "}
-            {fmtNum(box.height)}
-          </p>
-        </div>
-      )
-    }
+    case "path":
+    case "polyline":
+    case "polygon":
+      // Unreachable: SHAPE_GEOMETRY_CAPABILITIES classifies these three
+      // "readonly" and the gate above already routed them to the readout —
+      // the Record is total, so no kind can land here.
+      return null
   }
 }
 
@@ -1014,9 +1076,15 @@ export function PropertiesPanel({ facade }: PropertiesPanelProps) {
       .filter((s): s is Shape => s !== undefined)
   }, [shapes, selection])
 
-  // The displayed style for single AND multi selection (first selected
-  // shape — mainstream apply-to-all semantics, recorded above).
+  // TODO 6.14c — NOTHING selected → canvas settings. The S5 section is
+  // reused AS-IS (background paint + checkerboard + size — its own store
+  // subscriptions and commands; zero duplicated state, §5.2's "CANVAS
+  // (always)" placement retired by 6.14c). The hooks above run unconditionally;
+  // this early return sits after them.
   const first = selected[0]
+  if (first === undefined) {
+    return <CanvasSizeControls facade={facade} />
+  }
 
   /** Discrete style commit — closes any stale transient window FIRST (belt;
    *  endGesture is a no-op when none is open), then ONE undo entry. */
@@ -1038,64 +1106,73 @@ export function PropertiesPanel({ facade }: PropertiesPanelProps) {
     facade.commands.endGesture()
   }
 
+  // Single selection → the per-kind Geometry + Transform groups render too
+  // (§2.1.7 / 6.14b gates); multi-selection keeps the applicable COMMON
+  // subset — paint (every kind shares Style) — with the count readout above.
+  const isSingle = selected.length === 1
+
   return (
     <section className="flex flex-col gap-3" aria-label={PROPERTIES_HEADING}>
       <h2 className="text-sm font-medium text-stone-950 dark:text-stone-200">
         {PROPERTIES_HEADING}
       </h2>
 
-      {first === undefined ? (
-        <p className="text-sm text-muted-foreground">{NO_SELECTION_HINT}</p>
-      ) : (
-        <>
-          {selected.length > 1 && (
-            <p className="text-sm text-muted-foreground">
-              {shapesSelectedLabel(selected.length)}
-            </p>
-          )}
+      {!isSingle && (
+        <p className="text-sm text-muted-foreground">
+          {shapesSelectedLabel(selected.length)}
+        </p>
+      )}
 
-          <ColorField
-            label={FILL_LABEL}
-            colorKey="fill"
-            color={first.style.fill}
-            opacity={first.style.fillOpacity}
-            onCommit={commitStyle}
-            onLive={liveStyle}
-            onGestureEnd={endGesture}
-            hexInputId={FILL_HEX_INPUT_ID}
-            opacityInputId={FILL_OPACITY_INPUT_ID}
-            triggerAriaLabel={FILL_COLOR_ARIA}
-            noneAriaLabel={FILL_NONE_ARIA}
-          />
-          <ColorField
-            label={STROKE_LABEL}
-            colorKey="stroke"
-            color={first.style.stroke}
-            opacity={first.style.strokeOpacity}
-            onCommit={commitStyle}
-            onLive={liveStyle}
-            onGestureEnd={endGesture}
-            hexInputId={STROKE_HEX_INPUT_ID}
-            opacityInputId={STROKE_OPACITY_INPUT_ID}
-            triggerAriaLabel={STROKE_COLOR_ARIA}
-            noneAriaLabel={STROKE_NONE_ARIA}
-          />
-          <StrokeWidthField
-            width={first.style.strokeWidth}
-            onCommit={commitStyle}
-            onLive={liveStyle}
-            onGestureEnd={endGesture}
-          />
-          {/* §2.1.7 — numeric geometry fields: EXACTLY one selected shape
-              (hidden for multi-selection — the readout above carries the
-              count instead, recorded). TODO 6.14b — the rotation row
-              follows the same gate. */}
-          {selected.length === 1 && (
-            <>
-              <GeometryFields shape={first} facade={facade} />
-              <RotationRow shape={first} facade={facade} />
-            </>
-          )}
+      {/* Paint — universal (ShapeBase carries style for every kind). The
+          displayed values come from the FIRST selected shape (mainstream
+          apply-to-all semantics, recorded above); `set-style` takes ALL ids. */}
+      <PanelGroup label={PAINT_GROUP_LABEL}>
+        <ColorField
+          label={FILL_LABEL}
+          colorKey="fill"
+          color={first.style.fill}
+          opacity={first.style.fillOpacity}
+          onCommit={commitStyle}
+          onLive={liveStyle}
+          onGestureEnd={endGesture}
+          hexInputId={FILL_HEX_INPUT_ID}
+          opacityInputId={FILL_OPACITY_INPUT_ID}
+          triggerAriaLabel={FILL_COLOR_ARIA}
+          noneAriaLabel={FILL_NONE_ARIA}
+        />
+        <ColorField
+          label={STROKE_LABEL}
+          colorKey="stroke"
+          color={first.style.stroke}
+          opacity={first.style.strokeOpacity}
+          onCommit={commitStyle}
+          onLive={liveStyle}
+          onGestureEnd={endGesture}
+          hexInputId={STROKE_HEX_INPUT_ID}
+          opacityInputId={STROKE_OPACITY_INPUT_ID}
+          triggerAriaLabel={STROKE_COLOR_ARIA}
+          noneAriaLabel={STROKE_NONE_ARIA}
+        />
+        <StrokeWidthField
+          width={first.style.strokeWidth}
+          onCommit={commitStyle}
+          onLive={liveStyle}
+          onGestureEnd={endGesture}
+        />
+      </PanelGroup>
+
+      {/* §2.1.7 — numeric geometry fields + TODO 6.14b rotation row: EXACTLY
+          one selected shape (hidden for multi-selection — the readout above
+          carries the count instead, recorded). Per-kind fields come from
+          SHAPE_GEOMETRY_CAPABILITIES (GeometryFields). */}
+      {isSingle && (
+        <>
+          <PanelGroup label={GEOMETRY_GROUP_LABEL}>
+            <GeometryFields shape={first} facade={facade} />
+          </PanelGroup>
+          <PanelGroup label={TRANSFORM_GROUP_LABEL}>
+            <RotationRow shape={first} facade={facade} />
+          </PanelGroup>
         </>
       )}
     </section>

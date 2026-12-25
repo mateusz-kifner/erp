@@ -2,16 +2,18 @@
 // design: docs/svg-editor-plan.md §5.2 "Canvas size setting": width/height
 // number inputs + preset Select dispatching `set-canvas-size`).
 //
-// Lives in the page's right column — the §5.2 layout's "CANVAS (always)"
-// section (always visible regardless of selection); S8's properties panel
-// stacks ABOVE it and S9's layers panel above that.
+// TODO 6.14c placement: the component is UNCHANGED inside, but its home moved
+// — PropertiesPanel delegates to it when NOTHING is selected (the §5.2
+// "CANVAS (always)" section is retired: canvas settings appear only without
+// a selection). It still owns the whole canvas-settings stack: size + the
+// 6.14a appearance rows.
 //
-// TODO 6.14a: the section also carries the CANVAS APPEARANCE settings — the
+// TODO 6.14a: the section carries the CANVAS APPEARANCE settings — the
 // background color (document paint, `set-canvas-background`, undoable +
 // draft-persisted with the document) and the checkerboard transparency
-// visualization (view flag, `setView`, not undoable like showGrid). They
-// live HERE — the always-visible canvas settings home — until 6.14c
-// regroups the sidebar (recorded: the toolbar's view cluster stays untouched).
+// visualization (view flag, `setView`, not undoable like showGrid). They live
+// HERE — the canvas-settings home (recorded: the toolbar's view cluster stays
+// untouched).
 //
 // Commit semantics (recorded — §2.1.7's numeric-field discipline applied to
 // the canvas size for consistency): commit on ENTER or BLUR, never per

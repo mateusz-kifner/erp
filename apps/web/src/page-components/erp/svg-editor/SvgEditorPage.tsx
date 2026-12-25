@@ -1,7 +1,10 @@
 // SvgEditorPage.tsx — the editor page shell (step 6.8, stage S7; design:
 // docs/svg-editor-plan.md §5.2): toolbar on top, canvas area in the middle
 // (scroll/center), right column at the side (S9 layers panel, then the S8
-// properties panel, then the canvas-size controls — the §5.2 order).
+// properties panel — the §5.2 order). TODO 6.14c: the right column's
+// selection-aware section IS the properties panel — it delegates to
+// CanvasSizeControls (canvas settings) when NOTHING is selected, so the
+// standalone canvas-size mount below the panel is gone.
 // S11: the file cluster (§5.2 [new][open][download]) is wired HERE — the
 // page owner composes the persistence controller (S10 handoff note 1) with
 // file-io (open/download, §4.1/§4.2) — and the §5.4 Announcer regions
@@ -11,7 +14,7 @@
 // facade + tool registry) is created HERE with useState factories — never
 // module singletons (SSR request hygiene; the pinned server snapshot is the
 // deterministic initial document) — and handed to Toolbar, SvgCanvas and
-// CanvasSizeControls. One instance per mounted page.
+// PropertiesPanel. One instance per mounted page.
 //
 // Layout (recorded S7 judgments, all in the commit body):
 //   - Height `h-[calc(100vh-3.5rem)]` — the plan's §5.2 literal (the
@@ -39,7 +42,6 @@ import {
 } from "@bluevoid/svg-editor"
 
 import { Announcer } from "./Announcer"
-import { CanvasSizeControls } from "./CanvasSizeControls"
 import { useDraftPersistence } from "./draft-persistence"
 import { useFileIo } from "./file-io"
 import { LayersPanel } from "./LayersPanel"
@@ -94,10 +96,11 @@ export function SvgEditorPage() {
           <SvgCanvas facade={facade} registry={registry} />
         </div>
         <aside className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto border-t bg-card p-3 lg:w-72 lg:border-t-0 lg:border-l">
-          {/* §5.2 order (S7/S8 handoff note 1): layers ABOVE properties. */}
+          {/* §5.2 order (S7/S8 handoff note 1): layers ABOVE properties.
+              TODO 6.14c: the properties panel hosts the canvas settings
+              (CanvasSizeControls) itself when nothing is selected. */}
           <LayersPanel facade={facade} />
           <PropertiesPanel facade={facade} />
-          <CanvasSizeControls facade={facade} />
         </aside>
       </div>
     </div>

@@ -78,25 +78,62 @@ function stubIdentityCtm(svgEl: SVGSVGElement): void {
 }
 
 describe("SvgEditorPage: shell", () => {
-  it("renders toolbar + canvas + the three right-column sections", () => {
+  it("renders toolbar + canvas + the right column (layers + canvas settings when nothing is selected)", () => {
     const { container } = render(<SvgEditorPage />)
     expect(container.querySelector('[role="toolbar"]')).not.toBeNull()
     expect(container.querySelector(CANVAS_SELECTOR)).not.toBeNull()
     expect(container.querySelector("#svg-editor-canvas-width")).not.toBeNull()
-    // §5.2 order: layers (S9) above properties (S8) above canvas (§5.2).
+    // §5.2 order: layers (S9) above the selection-aware section; TODO 6.14c:
+    // with nothing selected that section IS the canvas settings (the
+    // Properties section appears only with a selection).
     const aside = container.querySelector("aside")
     const layers = container.querySelector('section[aria-label="Layers"]')
-    const properties = container.querySelector(
-      'section[aria-label="Properties"]'
-    )
+    const canvas = container.querySelector('section[aria-label="Canvas"]')
     expect(aside?.contains(layers)).toBe(true)
-    expect(aside?.contains(properties)).toBe(true)
-    expect(layers?.compareDocumentPosition(properties!)).toBe(
+    expect(aside?.contains(canvas)).toBe(true)
+    expect(layers?.compareDocumentPosition(canvas!)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     )
+    expect(aside?.querySelector('section[aria-label="Properties"]')).toBeNull()
     // An empty document shows the layers hint (§2.1.5).
     expect(layers?.textContent).toContain("No shapes yet")
-    expect(container.textContent).toContain("Canvas")
+  })
+
+  it("right column switches: properties replace canvas settings on selection, return on deselect", () => {
+    const { container } = render(<SvgEditorPage />)
+    const svgEl = container.querySelector(CANVAS_SELECTOR) as SVGSVGElement
+    stubIdentityCtm(svgEl)
+    const aside = container.querySelector("aside")
+    // Empty document → canvas settings (no Properties section).
+    expect(aside?.querySelector('section[aria-label="Canvas"]')).not.toBeNull()
+    expect(aside?.querySelector('section[aria-label="Properties"]')).toBeNull()
+
+    // Draw a rect (the draw tool selects the new shape — §3.5 recorded) →
+    // the Properties section takes the column's slot.
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Rectangle"]')
+        ?.click()
+    })
+    firePointer(svgEl, "pointerdown", { clientX: 100, clientY: 100 })
+    firePointer(svgEl, "pointermove", { clientX: 200, clientY: 150 })
+    firePointer(svgEl, "pointerup", { clientX: 200, clientY: 150 })
+    expect(
+      aside?.querySelector('section[aria-label="Properties"]')
+    ).not.toBeNull()
+    expect(aside?.querySelector('section[aria-label="Canvas"]')).toBeNull()
+
+    // Plain click on empty canvas deselects (select tool) → canvas settings
+    // return.
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Select"]')
+        ?.click()
+    })
+    firePointer(svgEl, "pointerdown", { clientX: 10, clientY: 10 })
+    firePointer(svgEl, "pointerup", { clientX: 10, clientY: 10 })
+    expect(aside?.querySelector('section[aria-label="Properties"]')).toBeNull()
+    expect(aside?.querySelector('section[aria-label="Canvas"]')).not.toBeNull()
   })
 
   it("toolbar → store → canvas end-to-end: a real draw gesture commits a rect", () => {

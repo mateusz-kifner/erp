@@ -9,6 +9,12 @@
 // multi-selection shows the §2.1.3 count readout, applies style edits to ALL
 // selected shapes, and hides the geometry fields.
 //
+// TODO 6.14c: the panel is a GROUPED section stack ("Fill & stroke" paint /
+// "Geometry" / "Transform") and NOTHING-selected delegates to the canvas
+// settings (CanvasSizeControls, reused as-is) — the grouping/applicability
+// tests below pin the observable contract: which controls exist per selection
+// state and per shape kind.
+//
 // Recipes per the S7 handoff: ONE act() per fireEvent in a sequence; the
 // picker drags drive mantine useMove with a stubbed getBoundingClientRect
 // (jsdom has no layout — the kit guards on rect.width/height) and wait for
@@ -186,11 +192,33 @@ function openFillPicker(utils: ReturnType<typeof setup>["utils"]): Element {
 // ---------------------------------------------------------------------------
 
 describe("PropertiesPanel: selection awareness", () => {
-  it("no selection → hint and no style controls", () => {
+  it("no selection → the canvas settings section (6.14c delegation), no style controls", () => {
     const { utils } = setup()
-    expect(utils.container.textContent).toContain("No selection")
+    // The delegated S5 section renders with its own controls…
+    expect(utils.container.querySelector("#svg-editor-canvas-width")).not.toBeNull()
+    expect(
+      utils.container.querySelector("#svg-editor-canvas-background-hex")
+    ).not.toBeNull()
+    expect(
+      utils.container.querySelector("#svg-editor-canvas-checkerboard")
+    ).not.toBeNull()
+    // …and NO shape controls (the "No selection" hint is gone — 6.14c).
     expect(utils.container.querySelector("#svg-editor-fill-hex")).toBeNull()
     expect(utils.container.querySelector("#svg-editor-stroke-width")).toBeNull()
+    expect(
+      utils.container.querySelector('section[aria-label="Properties"]')
+    ).toBeNull()
+    expect(utils.container.textContent).not.toContain("No selection")
+  })
+
+  it("no selection → the delegated canvas control drives the REAL document (not a stub)", () => {
+    const { facade, utils } = setup()
+    const width = input(utils, "svg-editor-canvas-width")
+    act(() => {
+      fireEvent.change(width, { target: { value: "1024" } })
+      fireEvent.keyDown(width, { key: "Enter" })
+    })
+    expect(facade.store.getSnapshot().document.canvas.width).toBe(1024)
   })
 
   it("single selection → the controls reflect the shape's style", () => {
@@ -218,7 +246,11 @@ describe("PropertiesPanel: selection awareness", () => {
     act(() => {
       facade.commands.select([])
     })
-    expect(utils.container.textContent).toContain("No selection")
+    // 6.14c: deselecting swaps the panel back to the canvas settings.
+    expect(
+      utils.container.querySelector("#svg-editor-canvas-width")
+    ).not.toBeNull()
+    expect(utils.container.querySelector("#svg-editor-fill-hex")).toBeNull()
   })
 
   it("multi-selection → count readout + edits apply to ALL selected (display = first)", () => {
@@ -251,6 +283,74 @@ describe("PropertiesPanel: selection awareness", () => {
     })
     expect(fillOf(facade, 0)).toBe("#000000")
     expect(fillOf(facade, 1)).toBe("#123456")
+  })
+})
+
+// ---------------------------------------------------------------------------
+// TODO 6.14c — grouped sections + per-kind applicability
+// ---------------------------------------------------------------------------
+
+describe("PropertiesPanel: grouped sections (TODO 6.14c)", () => {
+  /** The group container carrying the heading text (null = not rendered).
+   *  Groups are heading + stacked fields (PanelGroup); the heading span is
+   *  the group's only handle a user sees. */
+  function groupOf(
+    utils: ReturnType<typeof setup>["utils"],
+    label: string
+  ): HTMLElement | null {
+    const heading = [...utils.container.querySelectorAll("span")].find(
+      (el) => el.textContent === label
+    )
+    return heading?.parentElement ?? null
+  }
+
+  it("single selection → paint + geometry + transform groups with their controls", () => {
+    const { facade, utils } = setup()
+    addAndSelect(facade, rectShape())
+
+    const paint = groupOf(utils, "Fill & stroke")
+    expect(paint?.querySelector("#svg-editor-fill-hex")).not.toBeNull()
+    expect(paint?.querySelector("#svg-editor-stroke-hex")).not.toBeNull()
+    expect(paint?.querySelector("#svg-editor-stroke-width")).not.toBeNull()
+
+    const geometry = groupOf(utils, "Geometry")
+    expect(geometry?.querySelector("#svg-editor-geo-x")).not.toBeNull()
+    expect(geometry?.querySelector("#svg-editor-geo-w")).not.toBeNull()
+
+    const transform = groupOf(utils, "Transform")
+    expect(
+      transform?.querySelector('button[aria-label="Reset rotation"]')
+    ).not.toBeNull()
+  })
+
+  it("line: the geometry group carries the endpoint fields, not the box fields", () => {
+    const { facade, utils } = setup()
+    addAndSelect(facade, lineShape())
+    const geometry = groupOf(utils, "Geometry")
+    expect(geometry?.querySelector("#svg-editor-geo-x2")).not.toBeNull()
+    expect(geometry?.querySelector("#svg-editor-geo-x")).toBeNull()
+    // Paint + transform stay (universal properties — every kind has them).
+    expect(groupOf(utils, "Fill & stroke")).not.toBeNull()
+    expect(groupOf(utils, "Transform")).not.toBeNull()
+  })
+
+  it("polyline: the geometry group is the bbox readout — no inputs", () => {
+    const { facade, utils } = setup()
+    addAndSelect(facade, polylineShape()) // box 0,0 → 100×80
+    const geometry = groupOf(utils, "Geometry")
+    expect(geometry?.textContent).toContain("Bounding box")
+    expect(geometry?.querySelector("input[type='number']")).toBeNull()
+  })
+
+  it("multi-selection → the applicable common subset: paint group + count readout", () => {
+    const { facade, utils } = setup()
+    // A MIXED set (rect + line): no common geometry field set exists, so
+    // only the universal paint group renders (recorded 6.14c judgment).
+    addAndSelect(facade, rectShape({ id: "s1" }), lineShape({ id: "s2" }))
+    expect(utils.container.textContent).toContain("2 shapes selected")
+    expect(groupOf(utils, "Fill & stroke")).not.toBeNull()
+    expect(groupOf(utils, "Geometry")).toBeNull()
+    expect(groupOf(utils, "Transform")).toBeNull()
   })
 })
 
