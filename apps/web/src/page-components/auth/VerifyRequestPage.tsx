@@ -63,18 +63,23 @@ function VerifyRequestPage({ config, host }: VerifyRequestPageProps) {
 
   return (
     <div className="flex h-screen w-full flex-col items-center justify-center">
-      <div className="flex w-[30rem] flex-col gap-4 rounded border border-stone-600 border-solid bg-stone-800 p-8">
+      {/* dark card under both themes: explicit light text (TODO PC4,
+          PC3's pattern). The card is a fixed 30rem wide, which overflows
+          a phone viewport (measured: a 375px window clipped the card's
+          sides and the paragraph lines); max-w-full keeps the desktop
+          size and lets narrow screens shrink the card. */}
+      <div className="flex w-[30rem] max-w-full flex-col gap-4 rounded border border-stone-600 border-solid bg-stone-800 p-8">
         <img
           src="/logo.png"
           alt="BlueVoid ERP"
           className="object-scale-down"
         />
-        <h3 className="text-center">
+        <h3 className="text-center text-stone-100">
           {t.sign_in} {t.to} {config.organizationName}
         </h3>
-        <h1>{t.check_your_email}</h1>
-        <p>{t.sign_in_link_sent}</p>
-        <p>
+        <h1 className="text-stone-100">{t.check_your_email}</h1>
+        <p className="text-stone-100">{t.sign_in_link_sent}</p>
+        <p className="text-stone-100">
           <Link to="/">{host}</Link>
         </p>
       </div>

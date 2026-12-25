@@ -68,8 +68,15 @@ function AuthErrorPage({ config }: AuthErrorPageProps) {
           alt="BlueVoid ERP"
           className="object-scale-down"
         />
-        <h3 className="text-center">{config.organizationName}</h3>
-        <p>{t.sign_in_error}</p>
+        {/* The card paints dark stone under BOTH themes (verbatim legacy);
+            every text node on it carries its own light color so it stays
+            readable when the light palette makes the inherited foreground
+            dark — the PC3 sign-in fix, extended to the paragraphs (TODO
+            PC4). Element-level, not card-level: PC3's record on why. */}
+        <h3 className="text-center text-stone-100">
+          {config.organizationName}
+        </h3>
+        <p className="text-stone-100">{t.sign_in_error}</p>
         <Button size="xl" onClick={signInAgain}>
           {t.sign_in}
         </Button>
