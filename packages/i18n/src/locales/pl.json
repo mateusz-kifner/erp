@@ -194,5 +194,15 @@
     "no_people": "Nie znaleziono osób",
     "create": "Utwórz",
     "unavailable": "Rozmowa niedostępna"
+  },
+  "svg_editor": "Edytor SVG",
+  "shortcuts": {
+    "title": "Skróty klawiszowe",
+    "navigation": "Nawigacja",
+    "actions": "Akcje",
+    "new_element": "Nowy element",
+    "show_help": "Pokaż / ukryj tę pomoc",
+    "typing_note": "Skróty nie działają podczas pisania w polu.",
+    "scoped_note": "Niektóre strony (edytor SVG) mają własne skróty w obszarze płótna — narzędzia V/R/C/L, strzałki, Ctrl+Z, +/-/0."
   }
 }

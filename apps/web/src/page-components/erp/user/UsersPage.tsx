@@ -22,6 +22,7 @@ import UserAddModal from "@/page-components/erp/user/UserAddModal"
 import UserEditable from "@/page-components/erp/user/UserEditable"
 import UsersList from "@/page-components/erp/user/UserList"
 import NavigationPortal from "@/components/layout/Navigation/NavigationPortal"
+import { useAppShortcut } from "@/lib/shortcuts/ShortcutsProvider"
 
 const entryName = "user"
 
@@ -31,6 +32,10 @@ interface UsersPageProps {
 
 const UsersPage = ({ id }: UsersPageProps) => {
   const [openAddModal, setOpenAddModal] = useState(false)
+
+  // 6.9: Alt+N — this page's create action (the Add modal), the same state
+  // the list's + button drives. No-op without the ShortcutsProvider.
+  useAppShortcut("new", () => setOpenAddModal(true))
 
   const navigate = useNavigate()
 
@@ -59,7 +64,8 @@ const UsersPage = ({ id }: UsersPageProps) => {
         opened={openAddModal}
         onClose={(newId?: string) => {
           setOpenAddModal(false)
-          newId !== undefined && void navigate({ href: `/erp/${entryName}/${newId}` })
+          newId !== undefined &&
+            void navigate({ href: `/erp/${entryName}/${newId}` })
         }}
       />
     </div>

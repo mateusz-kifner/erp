@@ -40,6 +40,7 @@ import { trpc } from "@/lib/trpc"
 import { useLoaded } from "@/hooks/useLoaded"
 import type { Key } from "@/components/editable/Editable"
 import NavigationPortal from "@/components/layout/Navigation/NavigationPortal"
+import { useAppShortcut } from "@/lib/shortcuts/ShortcutsProvider"
 import { useNavigate } from "@tanstack/react-router"
 import {
   IconAddressBook,
@@ -63,6 +64,10 @@ interface OrdersPageProps {
 const OrdersPage = ({ id }: OrdersPageProps) => {
   const uuid = useId()
   const [openAddModal, setOpenAddModal] = useState<boolean>(false)
+
+  // 6.9: Alt+N — this page's create action (the Add modal), the same state
+  // the list's + button drives. No-op without the ShortcutsProvider.
+  useAppShortcut("new", () => setOpenAddModal(true))
 
   const navigate = useNavigate()
 

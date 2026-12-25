@@ -194,5 +194,15 @@
     "no_people": "No people found",
     "create": "Create",
     "unavailable": "Conversation unavailable"
+  },
+  "svg_editor": "SVG editor",
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "navigation": "Navigation",
+    "actions": "Actions",
+    "new_element": "New element",
+    "show_help": "Show / hide this help",
+    "typing_note": "Shortcuts never fire while you are typing in a field.",
+    "scoped_note": "Some pages (the SVG editor) define their own canvas-scoped shortcuts — V/R/C/L tools, arrows, Ctrl+Z, +/-/0."
   }
 }

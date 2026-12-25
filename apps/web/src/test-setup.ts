@@ -71,3 +71,16 @@ if (typeof globalThis.ResizeObserver === "undefined") {
     disconnect(): void {}
   }
 }
+
+// ---------------------------------------------------------------------------
+// 6.9 addition: TanStack Router's scroll restoration calls window.scrollTo
+// on every navigation (the provider tests drive a real router); jsdom ships
+// scrollTo as a "not implemented" logger, so every navigation spams
+// console errors. Overridden UNCONDITIONALLY (jsdom defines it — the
+// stub-only-when-missing rule cannot detect a logging stub) — a no-op is
+// the honest test-environment behavior.
+// ---------------------------------------------------------------------------
+
+if (typeof window !== "undefined") {
+  window.scrollTo = (): void => {}
+}

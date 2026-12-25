@@ -15,6 +15,7 @@ import { useState } from "react"
 
 import { useIsMobile } from "@/hooks/useIsMobile"
 import { authClient } from "@/lib/auth-client"
+import { useAppShortcut } from "@/lib/shortcuts/ShortcutsProvider"
 import { trpc } from "@/lib/trpc"
 import { cn } from "@/utils/cn"
 
@@ -33,6 +34,11 @@ function ChatPage({ conversationId }: ChatPageProps) {
   const navigate = useNavigate()
   const isMobile = useIsMobile()
   const [newConversationOpen, setNewConversationOpen] = useState(false)
+
+  // 6.9: Alt+N — this page's create action (the new-conversation dialog),
+  // the same state the list's + button drives. No-op without the
+  // ShortcutsProvider.
+  useAppShortcut("new", () => setNewConversationOpen(true))
 
   const { data: session } = authClient.useSession()
   const currentUserId = session?.user.id ?? null

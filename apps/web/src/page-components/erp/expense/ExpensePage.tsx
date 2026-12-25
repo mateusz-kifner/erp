@@ -17,6 +17,7 @@ import ExpenseAddModal from "@/page-components/erp/expense/ExpenseAddModal"
 import ExpenseEditable from "@/page-components/erp/expense/ExpenseEditable"
 import ExpensesList from "@/page-components/erp/expense/ExpenseList"
 import NavigationPortal from "@/components/layout/Navigation/NavigationPortal"
+import { useAppShortcut } from "@/lib/shortcuts/ShortcutsProvider"
 import { useNavigate } from "@tanstack/react-router"
 
 const entryName = "expense"
@@ -27,6 +28,10 @@ interface ExpensePageProps {
 
 const ExpensePage = ({ id }: ExpensePageProps) => {
   const [openAddModal, setOpenAddModal] = useState<boolean>(false)
+
+  // 6.9: Alt+N — this page's create action (the Add modal), the same state
+  // the list's + button drives. No-op without the ShortcutsProvider.
+  useAppShortcut("new", () => setOpenAddModal(true))
 
   const navigate = useNavigate()
 

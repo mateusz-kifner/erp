@@ -21,6 +21,7 @@ import GlobalPropertiesAddModal from "@/page-components/erp/global-properties/Gl
 import GlobalPropertiesEditable from "@/page-components/erp/global-properties/GlobalPropertiesEditable"
 import GlobalPropertiesList from "@/page-components/erp/global-properties/GlobalPropertiesList"
 import NavigationPortal from "@/components/layout/Navigation/NavigationPortal"
+import { useAppShortcut } from "@/lib/shortcuts/ShortcutsProvider"
 import { useNavigate } from "@tanstack/react-router"
 
 const entryName = "global-properties"
@@ -31,6 +32,10 @@ interface GlobalPropertiesPageProps {
 
 const GlobalPropertiesPage = ({ id }: GlobalPropertiesPageProps) => {
   const [openAddModal, setOpenAddModal] = useState<boolean>(false)
+
+  // 6.9: Alt+N — this page's create action (the Add modal), the same state
+  // the list's + button drives. No-op without the ShortcutsProvider.
+  useAppShortcut("new", () => setOpenAddModal(true))
 
   const navigate = useNavigate()
 

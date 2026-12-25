@@ -8,6 +8,7 @@ import { Toaster } from "sonner"
 import LayoutERP from "@/components/layout/LayoutERP"
 import { TooltipProvider } from "@/components/ui/Tooltip"
 import { UserContextProvider } from "@/context/userContext"
+import { ShortcutsProvider } from "@/lib/shortcuts/ShortcutsProvider"
 
 // Side-effect import: the dayjs plugin setup the legacy `src/pages/_app.tsx`
 // did once for the whole app (every dayjs consumer is an /erp page).
@@ -26,6 +27,9 @@ import "@/lib/dayjs"
  * - The legacy `<Head><title>BlueVoid ERP</title>` became this route's head.
  * - The legacy top-level `<ErrorBoundary fallback="Application crashed">`
  *   wraps the outlet.
+ * - 6.9 (operator-requested 2026-12-25): the app-wide keyboard shortcut
+ *   layer (`@/lib/shortcuts`) mounts around the LayoutERP branch — the
+ *   full-chrome ERP shell. The no-ui popups get no bindings (recorded).
  * - The legacy `_app` effects (zoom_level flag → html font-size, stored
  *   theme → html light/dark class) run here; the `preload` class removal
  *   was dropped (no ported CSS depends on it).
@@ -92,7 +96,12 @@ function ErpLayout() {
           // Legacy LayoutAuth: bare main, no navigation chrome.
           <main className="min-h-screen transition-all">{content}</main>
         ) : (
-          <LayoutERP>{content}</LayoutERP>
+          // 6.9: the app-wide shortcut layer mounts on the FULL chrome only —
+          // the ?no-ui=1 focused-window popups carry no Navigation/Header and
+          // get no bindings (useAppShortcut no-ops without a provider).
+          <ShortcutsProvider>
+            <LayoutERP>{content}</LayoutERP>
+          </ShortcutsProvider>
         )}
         <Toaster />
       </TooltipProvider>

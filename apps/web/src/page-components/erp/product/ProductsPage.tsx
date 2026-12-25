@@ -13,6 +13,7 @@ import ProductAddModal from "@/page-components/erp/product/ProductAddModal"
 import ProductEditable from "@/page-components/erp/product/ProductEditable"
 import ProductsList from "@/page-components/erp/product/ProductList"
 import NavigationPortal from "@/components/layout/Navigation/NavigationPortal"
+import { useAppShortcut } from "@/lib/shortcuts/ShortcutsProvider"
 import { useNavigate } from "@tanstack/react-router"
 
 interface ProductsPageProps {
@@ -21,6 +22,10 @@ interface ProductsPageProps {
 
 const ProductsPage = ({ id }: ProductsPageProps) => {
   const [openAddModal, setOpenAddModal] = useState<boolean>(false)
+
+  // 6.9: Alt+N — this page's create action (the Add modal), the same state
+  // the list's + button drives. No-op without the ShortcutsProvider.
+  useAppShortcut("new", () => setOpenAddModal(true))
 
   const navigate = useNavigate()
 

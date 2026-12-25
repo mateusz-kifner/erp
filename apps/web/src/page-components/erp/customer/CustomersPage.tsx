@@ -16,6 +16,7 @@ import CustomerAddModal from "@/page-components/erp/customer/CustomerAddModal"
 import CustomerEditable from "@/page-components/erp/customer/CustomerEditable"
 import CustomersList from "@/page-components/erp/customer/CustomerList"
 import NavigationPortal from "@/components/layout/Navigation/NavigationPortal"
+import { useAppShortcut } from "@/lib/shortcuts/ShortcutsProvider"
 import { useNavigate } from "@tanstack/react-router"
 
 const entryName = "customer"
@@ -26,6 +27,10 @@ interface CustomersPageProps {
 
 const CustomersPage = ({ id }: CustomersPageProps) => {
   const [openAddModal, setOpenAddModal] = useState<boolean>(false)
+
+  // 6.9: Alt+N — this page's create action (the Add modal), the same state
+  // the list's + button drives. No-op without the ShortcutsProvider.
+  useAppShortcut("new", () => setOpenAddModal(true))
 
   const navigate = useNavigate()
 

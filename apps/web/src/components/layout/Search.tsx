@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/Dialog"
 import { Input } from "@/components/ui/Input"
 import { useTranslation } from "@bluevoid/i18n"
+import { useAppShortcut } from "@/lib/shortcuts/ShortcutsProvider"
 import { trpc } from "@/lib/trpc"
 import { useDebouncedValue, useHotkeys } from "@mantine/hooks"
 import { IconSearch, IconX } from "@tabler/icons-react"
@@ -51,6 +52,11 @@ function Search() {
       { preventDefault: true },
     ],
   ])
+  // 6.9: "/" — the GitHub/Gmail-convention alias for the pre-existing
+  // Ctrl+K toggle above (mantine useHotkeys is a different layer, untouched;
+  // this one rides the app-wide shortcut layer — typing-guarded, listed in
+  // the cheat-sheet dialog beside Ctrl+K).
+  useAppShortcut("search", () => setOpen((v) => !v))
   const { data } = trpc.search.all.useQuery(
     {
       query: debouncedQuery,
