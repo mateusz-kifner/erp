@@ -12,7 +12,7 @@ export default function EditableRichText(props: EditableRichTextProps) {
     <Suspense
       fallback={
         <div className="flex justify-center" style={{ height: 100 }}>
-          Lodaing ...
+          Loading ...
         </div>
       }
     >

@@ -7,7 +7,7 @@ export default dynamic(() => import("./EditableRichTextSSR"), {
   // Render anything as fallback on server, e.g. loader or html content without editor
   loading: () => (
     <div className="flex justify-center" style={{ height: 100 }}>
-      Lodaing ...
+      Loading ...
     </div>
   ),
 });

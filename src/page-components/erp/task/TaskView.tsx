@@ -22,6 +22,7 @@ import {
   IconExternalLink,
 } from "@tabler/icons-react";
 import { useRouter } from "next/router";
+import { toast } from "sonner";
 
 interface TaskViewProps {
   id: number | null;
@@ -38,6 +39,13 @@ function TaskView(props: TaskViewProps) {
   const { mutateAsync: update } = trpc.order.update.useMutation({
     onSuccess: () => {
       refetch().catch((err) => console.log(err));
+    },
+    // TODO PC7: a rejected update used to die in `.catch(console.log)`, so
+    // a field edit (Notatki over the varchar(255) column cap, say) vanished
+    // on the next reload with no signal at all. Surface it like the other
+    // error toasts in the app (OrderCustomerView's clipboard toast).
+    onError: () => {
+      toast("Nie udało się zapisać zmian");
     },
   });
 
@@ -89,7 +97,12 @@ function TaskView(props: TaskViewProps) {
           enum_data={[
             "planned",
             "accepted",
-            "in production",
+            // TODO PC7: the dictionary key is `in_production` (pl/en.json),
+            // which is also what the seed and both order views use — the
+            // space variant matched nothing, so the option rendered as raw
+            // English and saving it wrote a status the rest of the app
+            // cannot display or filter on.
+            "in_production",
             "wrapped",
             "sent",
             "rejected",
