@@ -21,6 +21,14 @@ import { z } from "zod"
  *   `EMAIL_SERVER_*` / `EMAIL_FROM` magic-link SMTP variables keep their
  *   legacy names; both groups stay optional — a provider is only wired
  *   when its vars are present, exactly like the legacy app.
+ * - Step 6.4 S11 (step6-email-modernization-plan.md §5.1) adds the
+ *   Google OAuth group: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
+ *   (optional, like the Discord group) and `EMAIL_GOOGLE_OAUTH`
+ *   ("true"/"1" parsing, default off — same as `DEMO`). The group is
+ *   optional: the email OAuth surface is wired only when the flag AND
+ *   both client vars are present (`getClientConfig().googleOAuthEnabled`);
+ *   the feature-side gate mirrors the same semantics (features cannot
+ *   import this module).
  * - Legacy's `REGISTER_CODE`, `SECRET_COOKIE_PASSWORD`,
  *   `ENABLE_CLAMAV` and the NextAuth/iron-session internals were not
  *   carried over (REGISTER_CODE was dead code in the legacy app; the
@@ -44,6 +52,10 @@ const serverEnvSchema = z.object({
   EMAIL_SERVER_USER: z.string().optional(),
   EMAIL_SERVER_PASSWORD: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
+  // Step 6.4 S11 (plan §5.1): the Google OAuth client group — optional,
+  // wired only when complete (like DISCORD/EMAIL_SERVER_*).
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   ORGANIZATION_NAME: z.string().default("BlueVoid ERP"),
 })
 
@@ -58,8 +70,17 @@ export const env = {
     EMAIL_SERVER_USER: process.env.EMAIL_SERVER_USER,
     EMAIL_SERVER_PASSWORD: process.env.EMAIL_SERVER_PASSWORD,
     EMAIL_FROM: process.env.EMAIL_FROM,
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     ORGANIZATION_NAME: process.env.ORGANIZATION_NAME,
   }),
   // Legacy NEXT_PUBLIC_DEMO parsing: "true" or "1" enable demo mode.
   DEMO: process.env.DEMO === "true" || process.env.DEMO === "1",
+  // Step 6.4 S11 (plan §5.1): "true"/"1" parsing, same as DEMO — default
+  // off. The FULL wiring check (flag AND both client vars) lives in
+  // getClientConfig().googleOAuthEnabled; the feature package mirrors
+  // the semantics (features cannot import this module).
+  GOOGLE_OAUTH:
+    process.env.EMAIL_GOOGLE_OAUTH === "true" ||
+    process.env.EMAIL_GOOGLE_OAUTH === "1",
 }

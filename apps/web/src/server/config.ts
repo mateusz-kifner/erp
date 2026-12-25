@@ -25,6 +25,14 @@ export type ClientConfig = {
   organizationName: string
   discordEnabled: boolean
   emailEnabled: boolean
+  /**
+   * Step 6.4 S11 (plan §5.1): true only when EMAIL_GOOGLE_OAUTH is on
+   * AND both GOOGLE_CLIENT_ID/SECRET are present — the settings page
+   * (S15) renders the Google Connect button from this flag; with it
+   * false the button never appears (gate 1 of the three §5.1 gates;
+   * the callback route and the oauth procedures carry gates 2 and 3).
+   */
+  googleOAuthEnabled: boolean
 }
 
 export const getClientConfig = createServerFn({ method: "GET" }).handler(
@@ -44,6 +52,12 @@ export const getClientConfig = createServerFn({ method: "GET" }).handler(
         env.EMAIL_SERVER_PASSWORD &&
         env.EMAIL_FROM,
     ),
+    // §5.1: "true only when flag and both client vars are present" —
+    // the same semantics the feature-side isGoogleOAuthEnabled() gate
+    // mirrors from process.env (the root router's XOAUTH2 provider
+    // registration uses that one).
+    googleOAuthEnabled:
+      env.GOOGLE_OAUTH && Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   }),
 )
 

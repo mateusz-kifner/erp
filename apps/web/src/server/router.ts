@@ -3,7 +3,13 @@ import { addressRouter } from "@bluevoid/address"
 import { adminRouter } from "@bluevoid/admin"
 import { chatRouter } from "@bluevoid/chat"
 import { customerRouter } from "@bluevoid/customer"
-import { emailRouter, registerEmailMessageImapServerOps } from "@bluevoid/email"
+import {
+  emailRouter,
+  getAccessToken as getGoogleAccessToken,
+  isGoogleOAuthEnabled,
+  registerEmailMessageImapServerOps,
+  registerSmtpAccessTokenProvider,
+} from "@bluevoid/email"
 import { emailMessageRouter } from "@bluevoid/email-message"
 import { expenseRouter } from "@bluevoid/expense"
 import { fileRouter } from "@bluevoid/file"
@@ -86,5 +92,19 @@ export const appRouter = router({
 // where feature wiring lives. Failures are logged server-side and never
 // fail the mutation (the DB is the source of truth, plan §3.2).
 registerEmailMessageImapServerOps()
+
+// Step 6.4 stage S11 (plan §5.3 step 3, §7 row S11): register the
+// production XOAUTH2 access-token provider over `email_oauth_tokens`
+// into the S6 seam (the decrypting, mutex'd getAccessToken — the same
+// token serves SMTP XOAUTH2, the IMAP APPEND and createImapClient's
+// XOAUTH2 path). Gated on the FULL wiring (EMAIL_GOOGLE_OAUTH +
+// GOOGLE_CLIENT_ID/SECRET — isGoogleOAuthEnabled, the §5.1 semantics):
+// with the wiring off NO provider exists, so oauth2 credentials fail
+// loudly with PRECONDITION_FAILED (the S6 design rule — never a silent
+// empty-password login) and zero Google network calls are possible
+// (getAccessToken re-checks the flag itself before any fetch).
+if (isGoogleOAuthEnabled()) {
+  registerSmtpAccessTokenProvider(getGoogleAccessToken)
+}
 
 export type AppRouter = typeof appRouter

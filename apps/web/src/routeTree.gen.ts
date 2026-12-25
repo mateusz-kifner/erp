@@ -53,6 +53,8 @@ import { Route as ErpTaskIndexRouteImport } from './routes/erp/task/index'
 import { Route as ErpTaskIdRouteImport } from './routes/erp/task/$id'
 import { Route as ErpUserIndexRouteImport } from './routes/erp/user/index'
 import { Route as ErpUserIdRouteImport } from './routes/erp/user/$id'
+import { Route as ApiEmailGoogleCallbackRouteImport } from './routes/api/email/google/callback'
+import { Route as ApiEmailGoogleStartRouteImport } from './routes/api/email/google/start'
 import { Route as ErpEmailUserIndexRouteImport } from './routes/erp/email/$user/index'
 import { Route as ErpEmailUserMailboxIndexRouteImport } from './routes/erp/email/$user/$mailbox/index'
 import { Route as ErpEmailUserMailboxUidRouteImport } from './routes/erp/email/$user/$mailbox/$uid'
@@ -280,6 +282,16 @@ const ErpUserIdRoute = ErpUserIdRouteImport.update({
   path: '/user/$id',
   getParentRoute: () => ErpRoute,
 } as any)
+const ApiEmailGoogleCallbackRoute = ApiEmailGoogleCallbackRouteImport.update({
+  id: '/api/email/google/callback',
+  path: '/api/email/google/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEmailGoogleStartRoute = ApiEmailGoogleStartRouteImport.update({
+  id: '/api/email/google/start',
+  path: '/api/email/google/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ErpEmailUserIndexRoute = ErpEmailUserIndexRouteImport.update({
   id: '/email/$user/',
   path: '/email/$user/',
@@ -348,6 +360,8 @@ export interface FileRoutesByFullPath {
   '/erp/settings/': typeof ErpSettingsIndexRoute
   '/erp/task/': typeof ErpTaskIndexRoute
   '/erp/user/': typeof ErpUserIndexRoute
+  '/api/email/google/callback': typeof ApiEmailGoogleCallbackRoute
+  '/api/email/google/start': typeof ApiEmailGoogleStartRoute
   '/erp/email/$user/': typeof ErpEmailUserIndexRoute
   '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
   '/erp/email/$user/$mailbox/': typeof ErpEmailUserMailboxIndexRoute
@@ -396,6 +410,8 @@ export interface FileRoutesByTo {
   '/erp/settings': typeof ErpSettingsIndexRoute
   '/erp/task': typeof ErpTaskIndexRoute
   '/erp/user': typeof ErpUserIndexRoute
+  '/api/email/google/callback': typeof ApiEmailGoogleCallbackRoute
+  '/api/email/google/start': typeof ApiEmailGoogleStartRoute
   '/erp/email/$user': typeof ErpEmailUserIndexRoute
   '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
   '/erp/email/$user/$mailbox': typeof ErpEmailUserMailboxIndexRoute
@@ -447,6 +463,8 @@ export interface FileRoutesById {
   '/erp/settings/': typeof ErpSettingsIndexRoute
   '/erp/task/': typeof ErpTaskIndexRoute
   '/erp/user/': typeof ErpUserIndexRoute
+  '/api/email/google/callback': typeof ApiEmailGoogleCallbackRoute
+  '/api/email/google/start': typeof ApiEmailGoogleStartRoute
   '/erp/email/$user/': typeof ErpEmailUserIndexRoute
   '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
   '/erp/email/$user/$mailbox/': typeof ErpEmailUserMailboxIndexRoute
@@ -499,6 +517,8 @@ export interface FileRouteTypes {
     | '/erp/settings/'
     | '/erp/task/'
     | '/erp/user/'
+    | '/api/email/google/callback'
+    | '/api/email/google/start'
     | '/erp/email/$user/'
     | '/erp/email/$user/$mailbox/$uid'
     | '/erp/email/$user/$mailbox/'
@@ -547,6 +567,8 @@ export interface FileRouteTypes {
     | '/erp/settings'
     | '/erp/task'
     | '/erp/user'
+    | '/api/email/google/callback'
+    | '/api/email/google/start'
     | '/erp/email/$user'
     | '/erp/email/$user/$mailbox/$uid'
     | '/erp/email/$user/$mailbox'
@@ -597,6 +619,8 @@ export interface FileRouteTypes {
     | '/erp/settings/'
     | '/erp/task/'
     | '/erp/user/'
+    | '/api/email/google/callback'
+    | '/api/email/google/start'
     | '/erp/email/$user/'
     | '/erp/email/$user/$mailbox/$uid'
     | '/erp/email/$user/$mailbox/'
@@ -613,6 +637,8 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiFilesFileNameRoute: typeof ApiFilesFileNameRoute
   ApiWebhooksPenpotRoute: typeof ApiWebhooksPenpotRoute
+  ApiEmailGoogleCallbackRoute: typeof ApiEmailGoogleCallbackRoute
+  ApiEmailGoogleStartRoute: typeof ApiEmailGoogleStartRoute
   ApiEmailUserMailboxUidDownloadFileNameRoute: typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 
@@ -926,6 +952,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ErpUserIdRouteImport
       parentRoute: typeof ErpRoute
     }
+    '/api/email/google/callback': {
+      id: '/api/email/google/callback'
+      path: '/api/email/google/callback'
+      fullPath: '/api/email/google/callback'
+      preLoaderRoute: typeof ApiEmailGoogleCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/email/google/start': {
+      id: '/api/email/google/start'
+      path: '/api/email/google/start'
+      fullPath: '/api/email/google/start'
+      preLoaderRoute: typeof ApiEmailGoogleStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/erp/email/$user/': {
       id: '/erp/email/$user/'
       path: '/email/$user'
@@ -1078,13 +1118,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiFilesFileNameRoute: ApiFilesFileNameRoute,
   ApiWebhooksPenpotRoute: ApiWebhooksPenpotRoute,
+  ApiEmailGoogleCallbackRoute: ApiEmailGoogleCallbackRoute,
+  ApiEmailGoogleStartRoute: ApiEmailGoogleStartRoute,
   ApiEmailUserMailboxUidDownloadFileNameRoute:
     ApiEmailUserMailboxUidDownloadFileNameRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
 
 import type { getRouter } from './router.tsx'
 import type { createStart } from '@tanstack/react-start'
