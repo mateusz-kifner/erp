@@ -15,9 +15,22 @@ import { getAuth } from "@/server/auth"
  * Fail-closed contract for the tRPC context: when Better Auth is not
  * configured (missing env — the lazy `getAuth()` throws), the session is
  * reported as absent and a warning is logged once, so public surfaces
- * keep working while every protected procedure denies. Runtime errors
- * from a CONFIGURED auth (e.g. the database being down) are NOT swallowed
- * — they surface as request errors, like legacy.
+ * keep working while every protected procedure denies.
+ *
+ * Stage 6.12 (operator request, 2026-12-25) EXTENDS the contract to
+ * runtime failures of a CONFIGURED auth — most importantly the database
+ * being unreachable: `auth.api.getSession` then throws better-auth's
+ * INTERNAL_SERVER_ERROR ("Failed to get session", wrapping the Drizzle
+ * ECONNREFUSED), which propagated out of the role-gate server functions,
+ * serialized into the router match and white-screened the app through the
+ * ErrorBoundary (observed on /erp/order while erp-pg was stopped). The
+ * lookup now degrades the SAME way as the unconfigured case — session
+ * absent (fail-closed: every gate denies and redirects, every tRPC
+ * procedure denies) — with a loud, throttled error log. The earlier
+ * "runtime errors surface as request errors, like legacy" decision is
+ * superseded: a transient DB outage must not crash the client router.
+ * Data-plane queries still fail loudly on their own (tRPC), which is
+ * correct — only the session READ degrades.
  *
  * Stage 6.2 demo mode: this is ALSO the app's earliest always-executed
  * server moment (TanStack Start has no startup hook), so it kicks off the
@@ -27,6 +40,8 @@ import { getAuth } from "@/server/auth"
  */
 
 let warnedUnconfigured = false
+let lastSessionErrorLog = 0
+const SESSION_ERROR_LOG_INTERVAL_MS = 60_000
 
 export async function getSessionFromHeaders(headers: Headers) {
   startDemoMaintenance()
@@ -43,7 +58,22 @@ export async function getSessionFromHeaders(headers: Headers) {
     }
     return null
   }
-  return auth.api.getSession({ headers })
+  try {
+    return await auth.api.getSession({ headers })
+  } catch (error) {
+    // Stage 6.12: DB (or auth) runtime failure — fail closed to
+    // "unauthenticated" instead of crashing every route that gates on a
+    // session. Throttled so an outage does not log per request.
+    const now = Date.now()
+    if (now - lastSessionErrorLog > SESSION_ERROR_LOG_INTERVAL_MS) {
+      lastSessionErrorLog = now
+      console.error(
+        "[auth] Session lookup failed (database unreachable?) — treating requests as unauthenticated until it recovers (fail-closed).",
+        error
+      )
+    }
+    return null
+  }
 }
 
 export type AuthSession = NonNullable<
