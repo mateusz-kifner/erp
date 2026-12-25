@@ -3,11 +3,12 @@
   "version": "1.2.1",
   "description": "BlueVoid ERP system frontend",
   "scripts": {
-    "dev": "pnpm -r --parallel --if-present dev",
+    "dev": "pnpm --filter @bluevoid/web dev",
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
+    "preview": "pnpm --filter @bluevoid/web preview",
     "clean": "rm -dr node_modules",
     "node_version": "node --version",
     "db:generate": "pnpm --filter @bluevoid/db db:generate",
