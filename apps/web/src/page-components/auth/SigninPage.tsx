@@ -191,7 +191,11 @@ function SigninPage({
             alt="BlueVoid ERP"
             className="object-scale-down"
           />
-          <h3 className="text-center">
+          {/* The card paints dark stone under BOTH themes (verbatim
+              legacy); the heading carries its own light text so it stays
+              readable when the light palette makes the inherited
+              foreground dark (TODO PC3). */}
+          <h3 className="text-center text-stone-100">
             {t.sign_in} {t.to} {config.organizationName}
           </h3>
           {banner && (
@@ -229,7 +233,8 @@ function SigninPage({
           alt="BlueVoid ERP"
           className="object-scale-down"
         />
-        <h3 className="text-center">
+        {/* dark card under both themes: explicit light text (TODO PC3) */}
+        <h3 className="text-center text-stone-100">
           {t.sign_in} {t.to} {config.organizationName}
         </h3>
         {banner && (
