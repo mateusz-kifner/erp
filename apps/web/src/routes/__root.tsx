@@ -23,6 +23,14 @@ export const Route = createRootRoute({
       },
     ],
     links: [
+      // Brand favicon stolen from blog-tanstack/public/favicon.ico (the blue
+      // plumeria). The head previously declared no icon link at all, so the
+      // tab fell back to the stock TanStack atom /favicon.ico in public/.
+      {
+        rel: "icon",
+        href: "/favicon.ico",
+        type: "image/x-icon",
+      },
       {
         rel: "stylesheet",
         href: appCss,

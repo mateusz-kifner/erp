@@ -18,7 +18,7 @@
   - [x] 6.14d Context menu for selected components reproducing most Inkscape context-menu settings (6.14 item 2)
   - [x] 6.14e Hue slider in the color picker not working (check whether 6.13 fixed it) (6.14 item 5)
   - [x] 6.14f A way to set gradient and image as background (6.14 item 6)
--[ ] steal favicon and logo from /home/tyfon/Programming/Web/blog-tanstack/public/
+-[x] steal favicon and logo from /home/tyfon/Programming/Web/blog-tanstack/public/
 
 # Papercut bug hunt (operator-requested 2026-12-25)
 
