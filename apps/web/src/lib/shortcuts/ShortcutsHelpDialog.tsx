@@ -24,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/Dialog"
+import { Kbd, KbdGroup } from "@/components/ui/Kbd"
 
 import { NAVIGATION_TARGETS } from "./shortcuts"
 
@@ -45,14 +46,18 @@ function ShortcutRow({
   return (
     <div className="flex items-center justify-between gap-4 py-1">
       <span className="flex items-center gap-1">
-        {keys.map((key) => (
-          <kbd
-            key={key}
-            className="inline-flex h-6 min-w-6 items-center justify-center rounded border bg-muted px-1.5 font-mono text-[11px] font-medium text-muted-foreground"
-          >
-            {key}
-          </kbd>
-        ))}
+        {/* 6.5 B4 (plan C5): the hand-rolled <kbd> becomes the Kbd
+            primitive (+ its KbdGroup wrapper) — recorded delta (plan
+            §7.4): h-6 min-w-6 rounded border font-mono text-[11px] →
+            the upstream Kbd look (h-5 min-w-5 rounded-sm font-sans
+            text-xs). KbdGroup renders a <kbd> upstream — kept verbatim
+            per the §6.3 rule-6 adaptation (the nested kbd is inert
+            display markup, recorded in B1). */}
+        <KbdGroup>
+          {keys.map((key) => (
+            <Kbd key={key}>{key}</Kbd>
+          ))}
+        </KbdGroup>
       </span>
       <span className="text-right text-sm">{label}</span>
     </div>

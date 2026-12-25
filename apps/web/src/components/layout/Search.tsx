@@ -98,15 +98,21 @@ function Search() {
             {t.order.plural}
           </span>
           {data?.[1].map((order, index) => (
-            <div
+            // 6.5 B4 (plan C9): the click-only div becomes a ghost Button
+            // — keyboard-accessible (Tab + Enter), full-width with the
+            // hover affordance (recorded delta, plan §7.4). No new
+            // strings; the navigation + close behavior is unchanged.
+            <Button
               key={`order${uuid}${index}`}
+              variant="ghost"
+              className="w-full justify-start"
               onClick={() => {
                 void navigate({ href: `/erp/order/${order?.id}` })
                 setOpen(false)
               }}
             >
               {order.name}
-            </div>
+            </Button>
           ))}
         </div>
         <div className="flex flex-col gap-2">
@@ -114,15 +120,19 @@ function Search() {
             {t.customer.plural}
           </span>
           {data?.[0].map((customer, index) => (
-            <div
+            // 6.5 B4 (plan C9): as the order rows above — the click-only
+            // div becomes a keyboard-accessible ghost Button.
+            <Button
               key={`customer${uuid}${index}`}
+              variant="ghost"
+              className="w-full justify-start"
               onClick={() => {
                 void navigate({ href: `/erp/customer/${customer?.id}` })
                 setOpen(false)
               }}
             >
               {customer.username}
-            </div>
+            </Button>
           ))}
         </div>
       </DialogContent>

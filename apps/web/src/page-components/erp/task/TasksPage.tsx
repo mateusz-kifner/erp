@@ -37,6 +37,7 @@ import SpreadsheetView from "@/components/Spreadsheet/SpreadsheetView"
 import verifyMetadata from "@/components/Spreadsheet/verifyMetadata"
 import Workspace from "@/components/layout/Workspace"
 import Button from "@/components/ui/Button"
+import { Input } from "@/components/ui/Input"
 import Pagination from "@/components/ui/Pagination"
 import { useTranslation } from "@bluevoid/i18n"
 import OrderMessagesView from "@/page-components/erp/order/OrderMessagesView"
@@ -128,10 +129,15 @@ const TasksPage = ({ id }: TasksPageProps) => {
                   )}
                 </Button>
               </div>
-              <input
+              {/* 6.5 B4 (plan C8): the raw legacy input (rounded-full/
+                  border-gray-400/bg-white, sky-600 focus) becomes the
+                  Input primitive — token styling (recorded delta, plan
+                  §7.4); the h-9 height matches the flanking icon
+                  buttons. The legacy px-4 becomes the primitive's px-3. */}
+              <Input
                 name={`search${uuid}`}
                 id={`search${uuid}`}
-                className="h-9 max-h-screen w-full resize-none gap-2 overflow-hidden rounded-full border border-solid border-gray-400 bg-white px-4 py-2 text-sm leading-normal break-words whitespace-pre-line outline-none read-only:bg-transparent read-only:outline-none focus:border-sky-600 dark:border-stone-600 dark:bg-stone-800 dark:outline-none dark:read-only:bg-transparent dark:read-only:outline-none dark:focus:border-sky-600 data-disabled:bg-transparent data-disabled:text-gray-500 dark:data-disabled:bg-transparent dark:data-disabled:text-gray-500"
+                className="h-9"
                 type="text"
                 onChange={(value) => setQuery(value.target.value)}
                 placeholder={`${t.search}...`}

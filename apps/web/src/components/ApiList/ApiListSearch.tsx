@@ -3,6 +3,8 @@ import { cn } from "@/utils/cn"
 import { IconSearch } from "@tabler/icons-react"
 import { type ComponentProps, useId } from "react"
 
+import { Input } from "@/components/ui/Input"
+
 interface ApiListSearchProps extends ComponentProps<"input"> {
   onChangeValue?: (value: string) => void
 }
@@ -13,10 +15,16 @@ function ApiListSearch(props: ApiListSearchProps) {
   const t = useTranslation()
   return (
     <div className={cn(className, "group relative w-full grow")}>
-      <input
+      {/* 6.5 B4 (plan C7): the raw legacy input becomes the Input
+          primitive — token styling (rounded-md/border-input, focus ring
+          instead of border-sky-600, disabled opacity instead of
+          gray-500; recorded delta per plan §7.4). The h-9 height + the
+          pl-8/pr-4 icon padding are kept (the overlay icon stays); the
+          legacy resize/overflow/whitespace classes were input no-ops. */}
+      <Input
         name={`search${uuid}`}
         id={`search${uuid}`}
-        className="h-9 max-h-screen w-full resize-none gap-2 overflow-hidden rounded-md border border-solid bg-background py-2 pr-4 pl-8 text-sm leading-normal break-words whitespace-pre-line outline-none placeholder:text-muted-foreground read-only:bg-transparent read-only:outline-none focus:border-sky-600 dark:outline-none dark:read-only:bg-transparent dark:read-only:outline-none dark:focus:border-sky-600 data-disabled:bg-transparent data-disabled:text-gray-500 dark:data-disabled:bg-transparent dark:data-disabled:text-gray-500"
+        className="h-9 pr-4 pl-8"
         type="text"
         onChange={(e) => onChangeValue?.(e.target.value)}
         placeholder={`${t.search}...`}
