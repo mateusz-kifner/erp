@@ -390,6 +390,89 @@ describe("applyCommand — transform-shapes (P2 §2.1.3: multi-selection, atomic
   });
 });
 
+describe("applyCommand — reset-rotation (TODO 6.14b)", () => {
+  /** The rotation angle (degrees) a matrix encodes — the test-side mirror
+   *  of the user-observable "rotation reads 0" requirement. */
+  function angleDegOf(m: Matrix6): number {
+    return (Math.atan2(m[1], m[0]) * 180) / Math.PI;
+  }
+
+  it("zeroes the target's rotation and keeps it in place", () => {
+    // rect 0,0 → 20,10 (center 10,5) rotated 90° about its center.
+    const doc = docWith(
+      makeRect("s1", { width: 20, height: 10, transform: rotationAround(10, 5, 90) }),
+    );
+    const next = run(doc, { type: "reset-rotation", ids: ["s1"] });
+    const m = next.shapes[0]?.transform;
+    expect(m).toBeDefined();
+    expect(angleDegOf(m as Matrix6)).toBeCloseTo(0, 9);
+    // In place: the rotation was about the shape's own center, so the
+    // reset matrix IS the identity (up to trig noise).
+    for (let i = 0; i < 6; i += 1) {
+      expect(m?.[i]).toBeCloseTo(IDENTITY_MATRIX[i] as number, 9);
+    }
+  });
+
+  it("a shape rotated about an EXTERNAL pivot is un-rotated in place too", () => {
+    // rotateDeg(90) about the origin — the shape moved away from its base
+    // box; the reset must keep its world placement, minus the rotation.
+    const doc = docWith(makeRect("s1", { width: 20, height: 10, transform: rotateDeg(90) }));
+    const cornersOf = (m: Matrix6): readonly (readonly [number, number])[] => [
+      applyToPoint(m, 0, 0),
+      applyToPoint(m, 20, 0),
+      applyToPoint(m, 20, 10),
+      applyToPoint(m, 0, 10),
+    ];
+    const before = cornersOf(doc.shapes[0]?.transform ?? IDENTITY_MATRIX);
+    const next = run(doc, { type: "reset-rotation", ids: ["s1"] });
+    const m = next.shapes[0]?.transform;
+    expect(m).toBeDefined();
+    expect(angleDegOf(m as Matrix6)).toBeCloseTo(0, 9);
+    const after = cornersOf(m as Matrix6);
+    // The world-box center is the pivot — it stands still.
+    const centerOf = (cs: readonly (readonly [number, number])[]): readonly [number, number] => {
+      const xs = cs.map((c) => c[0]);
+      const ys = cs.map((c) => c[1]);
+      return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+    };
+    const [bx, by] = centerOf(before);
+    const [ax, ay] = centerOf(after);
+    expect(ax).toBeCloseTo(bx, 9);
+    expect(ay).toBeCloseTo(by, 9);
+  });
+
+  it("is all-or-nothing: one unknown id rejects the entire command", () => {
+    const doc = docWith(
+      makeRect("s1", { transform: rotationAround(5, 5, 45) }),
+      makeRect("s2"),
+    );
+    const next = run(doc, { type: "reset-rotation", ids: ["s1", "ghost"] });
+    expect(next).toBe(doc); // s1's valid reset was NOT partially applied
+    expect(angleDegOf(next.shapes[0]?.transform ?? IDENTITY_MATRIX)).toBeCloseTo(45, 9);
+  });
+
+  it("rotation-free targets → same document reference (no empty undo entries)", () => {
+    const doc = docWith(makeRect("s1"), makeRect("s2", { transform: translate(3, 4) }));
+    expect(run(doc, { type: "reset-rotation", ids: ["s1"] })).toBe(doc);
+    expect(run(doc, { type: "reset-rotation", ids: ["s1", "s2"] })).toBe(doc);
+  });
+
+  it("empty ids → same document reference", () => {
+    const doc = docWith(makeRect("s1", { transform: rotationAround(5, 5, 45) }));
+    expect(run(doc, { type: "reset-rotation", ids: [] })).toBe(doc);
+  });
+
+  it("untouched shapes keep their references (structural sharing)", () => {
+    const doc = docWith(
+      makeRect("s1", { transform: rotationAround(5, 5, 45) }),
+      makeRect("s2"),
+    );
+    const frozen = doc.shapes[1];
+    const next = run(doc, { type: "reset-rotation", ids: ["s1"] });
+    expect(next.shapes[1]).toBe(frozen);
+  });
+});
+
 describe("applyCommand — set-style (P2 §2.1.6: opacity rides the existing command)", () => {
   it("patches fill/stroke/width AND both opacity fields across multiple ids", () => {
     const doc = docWith(makeRect("s1"), makeRect("s2"), makeRect("s3"));

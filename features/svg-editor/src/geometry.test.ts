@@ -29,9 +29,12 @@ import {
 } from "./model";
 import {
   applyToPoint,
+  boxEdgePoint,
+  gizmoRotationDeg,
   handleHit,
   handlePositions,
   invert,
+  matrixRotationDeg,
   mul,
   pathWorldBox,
   pointInShape,
@@ -47,6 +50,7 @@ import {
   skewYDeg,
   topmostAt,
   translate,
+  unrotatedMatrix,
   worldBox,
   zoomAtPoint,
   ROTATE_HANDLE_OFFSET,
@@ -689,6 +693,120 @@ describe("handlePositions", () => {
     // Custom offset (e.g. a zoom-scaled chrome value from the renderer).
     const tight = handlePositions(box, 10);
     expect(tight[8]).toEqual({ id: "rotate", x: 50, y: -10 });
+  });
+
+  // TODO 6.14b — the rotate handle orbits with the object's rotation.
+  it("rotationDeg orbits ONLY the rotate handle (resize handles stay on the AABB)", () => {
+    const plain = handlePositions(box);
+    const rotated = handlePositions(box, ROTATE_HANDLE_OFFSET, 90);
+    // The 8 resize handles are untouched — the world AABB anchors
+    // move/scale/snap (recorded behavior).
+    for (let i = 0; i < 8; i += 1) {
+      expect(rotated[i]).toEqual(plain[i]);
+    }
+    // Canonical rotate position (50, −24) rotated 90° CW about the center
+    // (50, 25): distance 25 + 24 = 49, now pointing RIGHT → (99, 25).
+    expect(rotated[8]).toEqual({ id: "rotate", x: expect.closeTo(99, 9), y: expect.closeTo(25, 9) });
+  });
+
+  it("rotationDeg 0 reproduces the pre-6.14b placement EXACTLY", () => {
+    expect(handlePositions(box, 24, 0)).toEqual(handlePositions(box, 24));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// matrixRotationDeg / gizmoRotationDeg / unrotatedMatrix / boxEdgePoint
+// (TODO 6.14b — rotation tracking + reset)
+// ---------------------------------------------------------------------------
+
+describe("matrixRotationDeg / gizmoRotationDeg (TODO 6.14b)", () => {
+  it("reads the encoded rotation angle in degrees", () => {
+    expect(matrixRotationDeg(IDENTITY_MATRIX)).toBe(0);
+    expect(matrixRotationDeg(rotateDeg(90))).toBeCloseTo(90, 9);
+    expect(matrixRotationDeg(rotateDeg(-45))).toBeCloseTo(-45, 9);
+    // Translation does not affect the angle…
+    expect(matrixRotationDeg(mul(translate(7, -3), rotateDeg(30)))).toBeCloseTo(30, 9);
+    // …nor does uniform scale (the x-axis image's DIRECTION is the angle).
+    expect(matrixRotationDeg(mul(scale(2, 2), rotateDeg(30)))).toBeCloseTo(30, 9);
+    // Degenerate matrix (a = b = 0) reads 0 — atan2(0, 0), never throws.
+    expect(matrixRotationDeg([0, 0, 0, 0, 0, 0])).toBe(0);
+  });
+
+  it("gizmoRotationDeg = the FIRST shape's angle (document order); empty → 0", () => {
+    expect(gizmoRotationDeg([])).toBe(0);
+    const a = makeRect("a", { transform: rotateDeg(30) });
+    const b = makeRect("b", { transform: rotateDeg(60) });
+    expect(gizmoRotationDeg([a])).toBeCloseTo(30, 9);
+    // Multi-selection tracks the first member (recorded judgment).
+    expect(gizmoRotationDeg([a, b])).toBeCloseTo(30, 9);
+    expect(gizmoRotationDeg([b, a])).toBeCloseTo(60, 9);
+  });
+});
+
+describe("boxEdgePoint (TODO 6.14b — the rotate-stem anchor)", () => {
+  const b: WorldBox = { x: 0, y: 0, width: 100, height: 50 };
+
+  it("exits through the edge the direction points at", () => {
+    expectPoint(boxEdgePoint(b, 0, -1), 50, 0); // up → top-edge midpoint
+    expectPoint(boxEdgePoint(b, 1, 0), 100, 25); // right → right-edge midpoint
+    expectPoint(boxEdgePoint(b, 0, 1), 50, 50); // down → bottom-edge midpoint
+    expectPoint(boxEdgePoint(b, -1, 0), 0, 25); // left → left-edge midpoint
+  });
+
+  it("zero direction → the center (degenerate — never throws)", () => {
+    expectPoint(boxEdgePoint(b, 0, 0), 50, 25);
+  });
+});
+
+describe("unrotatedMatrix (TODO 6.14b — the reset-rotation math)", () => {
+  it("rotation-free shape → the SAME reference (no-op discipline)", () => {
+    const shape = makeRect("r", { transform: translate(5, 7) });
+    expect(unrotatedMatrix(shape)).toBe(shape.transform);
+  });
+
+  it("shape rotated about its OWN center returns to rotation 0 in place", () => {
+    // rect 0,0 → 20,10 (center 10,5) rotated 90° about its center.
+    const shape = makeRect("r", {
+      width: 20,
+      height: 10,
+      transform: rotationAround(10, 5, 90),
+    });
+    const result = unrotatedMatrix(shape);
+    expect(matrixRotationDeg(result)).toBeCloseTo(0, 9);
+    // In place: the pivot is the world-box center, so the center stands.
+    const before = shapeWorldBox(shape);
+    const after = worldBox(shapeLocalBox(shape), result);
+    expect(after.x + after.width / 2).toBeCloseTo(before.x + before.width / 2, 9);
+    expect(after.y + after.height / 2).toBeCloseTo(before.y + before.height / 2, 9);
+  });
+
+  it("shape rotated about an EXTERNAL pivot stays in place too", () => {
+    // rotateDeg(90) about the origin — the shape MOVED away from its base
+    // box; the reset must not move it back or forward.
+    const shape = makeRect("r", {
+      width: 20,
+      height: 10,
+      transform: rotateDeg(90),
+    });
+    const result = unrotatedMatrix(shape);
+    expect(matrixRotationDeg(result)).toBeCloseTo(0, 9);
+    const before = shapeWorldBox(shape);
+    const after = worldBox(shapeLocalBox(shape), result);
+    expect(after.x + after.width / 2).toBeCloseTo(before.x + before.width / 2, 9);
+    expect(after.y + after.height / 2).toBeCloseTo(before.y + before.height / 2, 9);
+  });
+
+  it("scale survives — only the rotation component is removed", () => {
+    // scale(2) composed with rotate(90): the reset must leave the ×2.
+    const shape = makeRect("r", {
+      transform: mul(rotateDeg(90), scale(2, 2)),
+    });
+    const result = unrotatedMatrix(shape);
+    expect(matrixRotationDeg(result)).toBeCloseTo(0, 9);
+    expect(result[0]).toBeCloseTo(2, 9);
+    expect(result[1]).toBeCloseTo(0, 9);
+    expect(result[2]).toBeCloseTo(0, 9);
+    expect(result[3]).toBeCloseTo(2, 9);
   });
 });
 

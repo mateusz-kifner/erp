@@ -81,6 +81,7 @@ import { useEyeDropper } from "@mantine/hooks"
 import { IconColorPicker } from "@tabler/icons-react"
 import tinycolor2, { type ColorFormats } from "tinycolor2"
 import {
+  matrixRotationDeg,
   shapeWorldBox,
   type EditorState,
   type EditorStoreFacade,
@@ -165,6 +166,15 @@ const GEOMETRY_COORD_LIMIT = 100000
 /** Sizes clamp to ≥ 0 (negative width/height is legal SVG but meaningless
  *  as user intent — recorded; no upper bound on sizes). */
 const GEOMETRY_SIZE_MIN = 0
+
+/** TODO 6.14b — the rotation row (single selection): a LIVE angle readout
+ *  (the bridge re-renders on every commit, transient gesture steps
+ *  included) + the reset button. Reset is the undoable `reset-rotation`
+ *  command (one entry per click). Integer-degree display — a readout, not
+ *  an input; the matrix keeps full precision (recorded). */
+const ROTATION_LABEL = "Rotation"
+const RESET_ROTATION_LABEL = "Reset"
+const RESET_ROTATION_ARIA = "Reset rotation"
 
 // ---------------------------------------------------------------------------
 // Bridge selectors (module-level PURE; snapshot references — S5 contract)
@@ -939,6 +949,48 @@ function GeometryFields({ shape, facade }: GeometryFieldsProps) {
 }
 
 // ---------------------------------------------------------------------------
+// RotationRow — the rotation readout + reset (TODO 6.14b)
+// ---------------------------------------------------------------------------
+
+/** The shape's CURRENT rotation (live readout) + the reset button. Reset
+ *  dispatches the undoable `reset-rotation` — the endGesture belt mirrors
+ *  commitGeometry (a stale transient window can never swallow a discrete
+ *  commit). Single selection only — the geometry area's gate (§2.1.7);
+ *  multi-selection reset stays reachable through the command (recorded). */
+function RotationRow({
+  shape,
+  facade,
+}: {
+  shape: Shape
+  facade: EditorStoreFacade
+}) {
+  const angleDeg = matrixRotationDeg(shape.transform)
+  return (
+    <div className="flex items-center gap-1.5">
+      <Label label={ROTATION_LABEL} />
+      <span className="font-mono text-sm text-stone-950 tabular-nums dark:text-stone-200">
+        {`${Math.round(angleDeg)}°`}
+      </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-9 shrink-0"
+        aria-label={RESET_ROTATION_ARIA}
+        onClick={() => {
+          facade.commands.endGesture()
+          facade.commands.dispatch({
+            type: "reset-rotation",
+            ids: [shape.id],
+          })
+        }}
+      >
+        {RESET_ROTATION_LABEL}
+      </Button>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // The panel
 // ---------------------------------------------------------------------------
 
@@ -1036,9 +1088,13 @@ export function PropertiesPanel({ facade }: PropertiesPanelProps) {
           />
           {/* §2.1.7 — numeric geometry fields: EXACTLY one selected shape
               (hidden for multi-selection — the readout above carries the
-              count instead, recorded). */}
+              count instead, recorded). TODO 6.14b — the rotation row
+              follows the same gate. */}
           {selected.length === 1 && (
-            <GeometryFields shape={first} facade={facade} />
+            <>
+              <GeometryFields shape={first} facade={facade} />
+              <RotationRow shape={first} facade={facade} />
+            </>
           )}
         </>
       )}

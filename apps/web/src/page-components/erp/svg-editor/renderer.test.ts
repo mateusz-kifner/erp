@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import {
   createDefaultStyle,
   createEditorStore,
+  rotationAround,
   DEFAULT_GRID_SIZE,
   HANDLE_HIT_RADIUS,
   IDENTITY_MATRIX,
@@ -608,6 +609,32 @@ describe("renderer: overlay chrome", () => {
     expect(stem?.getAttribute("x1")).toBe("100")
     expect(stem?.getAttribute("y1")).toBe("50")
     expect(stem?.getAttribute("y2")).toBe(String(50 - ROTATE_HANDLE_OFFSET))
+  })
+
+  it("a rotated selection orbits the rotate handle with the object (TODO 6.14b)", () => {
+    const h = mount()
+    // rect 50,50 → 150,150 rotated 90° about its center (100, 100): the AABB
+    // is unchanged ({50,50,100,100} — the square maps onto itself), but the
+    // rotate handle orbits from above the top edge to the RIGHT of center:
+    // center + (height/2 + offset) = 100 + 74 along the rotated up.
+    addShape(h, rect({ id: "r1", transform: rotationAround(100, 100, 90) }))
+    h.facade.commands.select(["r1"])
+    h.renderer.syncOverlay(h.facade.store.getSnapshot(), null)
+    const overlay = overlayEl(h.svgEl)
+    const circle = overlay.querySelector("circle")
+    expect(circle?.getAttribute("cx")).toBe("174")
+    expect(circle?.getAttribute("cy")).toBe("100")
+    // Stem: from the box's RIGHT edge (the rotated up-direction exits there)
+    // out to the handle — the pre-6.14b top-edge stem degenerates at 0°.
+    const stem = overlay.querySelector("line")
+    expect(stem?.getAttribute("x1")).toBe("150")
+    expect(stem?.getAttribute("y1")).toBe("100")
+    expect(stem?.getAttribute("x2")).toBe("174")
+    expect(stem?.getAttribute("y2")).toBe("100")
+    // The 8 resize handles stay on the axis-aligned box (outline unchanged).
+    const outline = overlay.querySelector("rect")
+    expect(outline?.getAttribute("x")).toBe("50")
+    expect(outline?.getAttribute("width")).toBe("100")
   })
 
   it("chrome scales 1/zoom — screen-constant at any zoom (§3.3 convention)", () => {

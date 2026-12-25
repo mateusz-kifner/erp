@@ -21,10 +21,12 @@ import {
   createDefaultStyle,
   createEditorStore,
   IDENTITY_MATRIX,
+  rotationAround,
   serializeDocument,
   type EllipseShape,
   type EditorStoreFacade,
   type LineShape,
+  type Matrix6,
   type PolylineShape,
   type RectShape,
   type Shape,
@@ -906,5 +908,83 @@ describe("PropertiesPanel: numeric geometry fields (§2.1.7)", () => {
     expect(utils.container.querySelector("#svg-editor-geo-x")).toBeNull()
     // Style controls remain (apply-to-all) — only geometry hides.
     expect(utils.container.querySelector("#svg-editor-fill-hex")).not.toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Rotation row (TODO 6.14b)
+// ---------------------------------------------------------------------------
+
+describe("PropertiesPanel: rotation row (TODO 6.14b)", () => {
+  /** The readout = the span right before the reset button (the row's only
+   *  two content nodes) — pinned next to the button, not by global text. */
+  const rotationReadout = (
+    utils: ReturnType<typeof setup>["utils"]
+  ): string | null => {
+    const button = utils.container.querySelector(
+      'button[aria-label="Reset rotation"]'
+    )
+    return button?.previousElementSibling?.textContent ?? null
+  }
+
+  const angleDeg = (m: Matrix6): number =>
+    (Math.atan2(m[1], m[0]) * 180) / Math.PI
+
+  it("single selection: live readout; Reset zeroes the rotation, undoably", () => {
+    const { facade, utils } = setup()
+    // rect 10,20 → 110,70; center (60, 45); rotate 90° about its center.
+    addAndSelect(facade, rectShape({ transform: rotationAround(60, 45, 90) }))
+    expect(rotationReadout(utils)).toBe("90°")
+
+    act(() => {
+      const button = utils.container.querySelector(
+        'button[aria-label="Reset rotation"]'
+      )
+      if (button === null) throw new Error("reset button missing")
+      fireEvent.click(button)
+    })
+    // The readout tracks the committed matrix…
+    expect(rotationReadout(utils)).toBe("0°")
+    expect(angleDeg(shapeAt(facade)?.transform ?? IDENTITY_MATRIX)).toBeCloseTo(
+      0,
+      9
+    )
+    // …the reset cost ONE undo entry…
+    expect(facade.store.getSnapshot().canUndo).toBe(true)
+    // …and undo restores the rotation (readout included).
+    act(() => {
+      facade.commands.undo()
+    })
+    expect(angleDeg(shapeAt(facade)?.transform ?? IDENTITY_MATRIX)).toBeCloseTo(
+      90,
+      9
+    )
+    expect(rotationReadout(utils)).toBe("90°")
+  })
+
+  it("unrotated selection reads 0° and Reset changes nothing (reducer no-op)", () => {
+    const { facade, utils } = setup()
+    addAndSelect(facade, rectShape())
+    expect(rotationReadout(utils)).toBe("0°")
+    const before = facade.store.getSnapshot().document
+    act(() => {
+      const button = utils.container.querySelector(
+        'button[aria-label="Reset rotation"]'
+      )
+      if (button === null) throw new Error("reset button missing")
+      fireEvent.click(button)
+    })
+    // The reset-rotation reducer no-ops on a rotation-free shape → the SAME
+    // document reference → the bus skips the undo-stack push (no empty
+    // entry; the commands.test.ts battery pins the reducer side).
+    expect(facade.store.getSnapshot().document).toBe(before)
+  })
+
+  it("multi-selection: the rotation row stays hidden (the geometry gate)", () => {
+    const { facade, utils } = setup()
+    addAndSelect(facade, rectShape({ id: "s1" }), rectShape({ id: "s2" }))
+    expect(
+      utils.container.querySelector('button[aria-label="Reset rotation"]')
+    ).toBeNull()
   })
 })

@@ -633,6 +633,47 @@ describe("select tool — rotate handle (§3.5)", () => {
   });
 });
 
+describe("select tool — rotated gizmo (TODO 6.14b)", () => {
+  // rect 0,0 → 100,50 rotated 90° about its center (50, 25): the world AABB
+  // becomes {25, −25, 50, 100} and the rotate handle orbits to (124, 25)
+  // (center + 49 to the RIGHT — the canonical above-the-top position at
+  // distance height/2 + offset = 25 + 24 = 49, rotated 90° CW).
+  const rotated90 = rotationAround(50, 25, 90);
+
+  it("the rotate handle hit-tests at its ORBITED position; the drag stays relative", () => {
+    const h = setup({
+      shapes: [makeRect("a", 0, 0, 100, 50, rotated90)],
+      selection: ["a"],
+    });
+    // Grab the orbited handle (NOT the old axis-aligned spot above the box).
+    h.down(124, 25);
+    // Drag to angle +90° about the center (point below it): startAngle was
+    // 0° (handle sits right of center) → delta +90° on top of the existing
+    // 90° rotation.
+    h.move(50, 74);
+    h.up(50, 74);
+    const expected = mul(rotationAround(50, 25, 90), rotated90);
+    const m = shapeOf(h, "a")?.transform;
+    expect(m).toBeDefined();
+    for (let i = 0; i < 6; i += 1) {
+      expect(m?.[i]).toBeCloseTo(expected[i] ?? 0, 9);
+    }
+  });
+
+  it("the pre-6.14b axis-aligned handle spot no longer grabs (it is empty canvas now)", () => {
+    const h = setup({
+      shapes: [makeRect("a", 0, 0, 100, 50, rotated90)],
+      selection: ["a"],
+    });
+    // (50, −49) was the handle position before the fix — 24 units from the
+    // nearest resize handle (> radius 8) and outside the shape → marquee.
+    h.down(50, -49);
+    h.up(50, -49); // a no-move up = the §2.1.3 plain click → deselect
+    expect(shapeOf(h, "a")?.transform).toEqual(rotated90);
+    expect(snap(h).selection).toEqual([]);
+  });
+});
+
 describe("select tool — snap-aware drags (S2 caller contract, §2.1.2)", () => {
   const pair = () => [
     makeRect("a", 100, 100, 50, 50),

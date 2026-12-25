@@ -66,8 +66,10 @@ import type {
   Rect,
 } from "@svgdotjs/svg.js"
 import {
+  boxEdgePoint,
   handlePositions,
   selectionWorldBox,
+  gizmoRotationDeg,
   HANDLE_HIT_RADIUS,
   ROTATE_HANDLE_OFFSET,
   DEFAULT_GRID_SIZE,
@@ -519,13 +521,20 @@ export function createRenderer(svgEl: SVGSVGElement): SvgEditorRenderer {
     })
 
     const handleSize = round3(HANDLE_HIT_RADIUS * u)
-    const handles = handlePositions(box, ROTATE_HANDLE_OFFSET * u)
+    // TODO 6.14b: the rotate handle ORBITS the box center with the object's
+    // rotation — the gizmo tracks the object. The resize handles stay on
+    // the axis-aligned AABB (it anchors move/scale/snap — recorded).
+    const rotationDeg = gizmoRotationDeg(selected)
+    const handles = handlePositions(box, ROTATE_HANDLE_OFFSET * u, rotationDeg)
     for (const h of handles) {
       if (h.id === "rotate") {
-        const cx = box.x + box.width / 2
-        // Stem from the box's top edge up to the rotate handle.
+        // Stem: from the box edge along the ROTATED up-direction to the
+        // handle — degenerates to the top-edge midpoint at rotation 0 (the
+        // pre-6.14b chrome). Up = (0, −1) rotated by the object's angle.
+        const rad = (rotationDeg * Math.PI) / 180
+        const [edgeX, edgeY] = boxEdgePoint(box, Math.sin(rad), -Math.cos(rad))
         overlayGroup
-          .line(round3(cx), round3(box.y), round3(cx), round3(h.y))
+          .line(round3(edgeX), round3(edgeY), round3(h.x), round3(h.y))
           .attr({ stroke: SELECTION_STROKE, "stroke-width": strokeWidth })
         overlayGroup.circle().attr({
           cx: round3(h.x),

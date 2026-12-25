@@ -41,6 +41,7 @@
 import {
   HANDLE_HIT_RADIUS,
   ROTATE_HANDLE_OFFSET,
+  gizmoRotationDeg,
   handleHit,
   handlePositions,
   mul,
@@ -242,13 +243,16 @@ export function createSelectTool(): Tool {
       );
 
       // 1) Handles of the current selection FIRST (§3.5). Screen-constant
-      //    chrome: grab radius + rotate offset scale by 1/zoom.
+      //    chrome: grab radius + rotate offset scale by 1/zoom. The rotate
+      //    handle hit-tests at its ORBITED position (TODO 6.14b — the same
+      //    gizmoRotationDeg the renderer draws from; no divergence).
       if (selectedShapes.length > 0) {
         const box = selectionWorldBox(selectedShapes);
         if (box !== null) {
           const handles = handlePositions(
             box,
             ROTATE_HANDLE_OFFSET / state.view.zoom,
+            gizmoRotationDeg(selectedShapes),
           );
           const hit = handleHit(
             handles,

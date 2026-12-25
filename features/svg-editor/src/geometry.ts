@@ -20,7 +20,10 @@
 //   - Handle geometry lives on the axis-aligned WORLD AABB (the worldBox
 //     seam), not a rotated local box — matches the plan's worldBox-based
 //     selection model for single AND multi selection; screen-constant
-//     handle chrome is a renderer-overlay concern (S6).
+//     handle chrome is a renderer-overlay concern (S6). TODO 6.14b
+//     revision: the ROTATE handle ORBITS the AABB center with the
+//     object's rotation (`handlePositions`'s rotationDeg + `gizmoRotationDeg`);
+//     the resize handles stay on the AABB (it anchors move/scale/snap).
 //   - Point-coordinate px constants (handle grab radius, rotate offset)
 //     are USER units in the pure layer; callers scale screen-constant
 //     values by 1/zoom — the same convention §2.1.2 records for snap
@@ -174,6 +177,16 @@ export function skewYDeg(deg: number): Matrix6 {
   return [1, Math.tan((deg * Math.PI) / 180), 0, 1, 0, 0];
 }
 
+/**
+ * The rotation angle (DEGREES) a matrix encodes: the angle of the image of
+ * the local +x axis, `atan2(b, a)` (SVG y-down: positive = clockwise on
+ * screen). Translation/scale components do not affect it; a degenerate
+ * matrix (a = b = 0) reads 0 — atan2(0, 0). TODO 6.14b.
+ */
+export function matrixRotationDeg(matrix: Matrix6): number {
+  return (Math.atan2(matrix[1], matrix[0]) * 180) / Math.PI;
+}
+
 // ---------------------------------------------------------------------------
 // Shape boxes (the shapeLocalBox seam — §3.3: every downstream consumer
 // (hit-testing, handles, marquee, snapping, layers icons) works off these)
@@ -274,6 +287,24 @@ export function shapeWorldBox(shape: Shape): WorldBox {
  */
 export function pathWorldBox(shape: PathShape): WorldBox {
   return shapeWorldBox(shape);
+}
+
+/**
+ * The shape's transform with the ROTATION component removed (TODO 6.14b —
+ * the `reset-rotation` command's math): pivot the matrix about the shape's
+ * WORLD-BOX center by −(its rotation angle), so the shape stays IN PLACE
+ * and its rotation reads 0. Scale/skew survive — the pivot cancels only
+ * the rotation. A rotation-free shape comes back the SAME reference (the
+ * reducer's no-op discipline keeps empty undo entries out of the stack).
+ */
+export function unrotatedMatrix(shape: Shape): Matrix6 {
+  const angleDeg = matrixRotationDeg(shape.transform);
+  if (angleDeg === 0) return shape.transform;
+  const box = shapeWorldBox(shape);
+  return mul(
+    rotationAround(box.x + box.width / 2, box.y + box.height / 2, -angleDeg),
+    shape.transform,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -444,18 +475,46 @@ export const ROTATE_HANDLE_OFFSET = 24;
 export const HANDLE_HIT_RADIUS = 8;
 
 /**
+ * The rotation the selection gizmo should show (DEGREES, TODO 6.14b): the
+ * transform angle of the FIRST shape of `shapes` (document order — the
+ * order both chrome consumers derive their selection in). Single selection
+ * is exact; multi-selection tracks the first member (a group has no common
+ * rotation — recorded 6.14b judgment). Empty input → 0.
+ */
+export function gizmoRotationDeg(shapes: readonly Shape[]): number {
+  const first = shapes[0];
+  if (first === undefined) return 0;
+  return matrixRotationDeg(first.transform);
+}
+
+/**
  * The 9 selection handles of a world box: 8 resize (corners + edge
  * midpoints, clockwise from north-west) + 1 rotate above the top edge.
  * One pure function feeds BOTH the renderer's overlay and the tool's
  * hit-testing — no divergence possible (§3.5).
+ *
+ * `rotationDeg` (TODO 6.14b): the rotate handle ORBITS the box center with
+ * the object's rotation instead of sitting fixed above the top edge — the
+ * gizmo tracks the object. The 8 resize handles stay on the axis-aligned
+ * box: the world AABB anchors move/scale/snap (recorded S2/S3 behavior),
+ * and rotation 0 (the default) reproduces the pre-6.14b placement exactly.
  */
 export function handlePositions(
   box: WorldBox,
   rotateOffset: number = ROTATE_HANDLE_OFFSET,
+  rotationDeg: number = 0,
 ): readonly Handle[] {
   const { x, y, width, height } = box;
   const cx = x + width / 2;
   const cy = y + height / 2;
+  // Canonical rotate position (above the top edge), rotated about the box
+  // center. rotationDeg 0 is EXACT: rotationAround(cx, cy, 0) is the exact
+  // identity, so the unrotated placement keeps its exact numbers.
+  const [rx, ry] = applyToPoint(
+    rotationAround(cx, cy, rotationDeg),
+    cx,
+    y - rotateOffset,
+  );
   return [
     { id: "nw", x, y },
     { id: "n", x: cx, y },
@@ -465,8 +524,36 @@ export function handlePositions(
     { id: "s", x: cx, y: y + height },
     { id: "sw", x, y: y + height },
     { id: "w", x, y: cy },
-    { id: "rotate", x: cx, y: y - rotateOffset },
+    { id: "rotate", x: rx, y: ry },
   ];
+}
+
+/**
+ * Where the ray from a box's CENTER along (dirX, dirY) crosses the box
+ * boundary (TODO 6.14b — the rotate stem anchors on the box edge along the
+ * ROTATED handle direction instead of always leaving the top edge). A zero
+ * direction returns the center; any other direction exits through the
+ * nearest edge the ray points at (the center is always inside a
+ * width/height ≥ 0 box, so the exit parameter is ≥ 0).
+ */
+export function boxEdgePoint(
+  box: WorldBox,
+  dirX: number,
+  dirY: number,
+): Point {
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  let t = Number.POSITIVE_INFINITY;
+  if (dirX !== 0) {
+    const edgeX = dirX > 0 ? box.x + box.width : box.x;
+    t = Math.min(t, (edgeX - cx) / dirX);
+  }
+  if (dirY !== 0) {
+    const edgeY = dirY > 0 ? box.y + box.height : box.y;
+    t = Math.min(t, (edgeY - cy) / dirY);
+  }
+  if (!Number.isFinite(t)) return [cx, cy];
+  return [cx + t * dirX, cy + t * dirY];
 }
 
 /**

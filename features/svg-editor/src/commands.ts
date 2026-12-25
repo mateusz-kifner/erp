@@ -30,6 +30,7 @@ import {
   type ExternalStore,
   type StoreListener,
 } from "./external-store";
+import { unrotatedMatrix } from "./geometry";
 import {
   CANVAS_MAX_SIZE,
   CANVAS_MIN_SIZE,
@@ -88,6 +89,18 @@ export type EditorCommand =
       /** Canvas background paint (TODO 6.14a); null clears it back to no-fill. */
       type: "set-canvas-background";
       background: string | null;
+    }
+  | {
+      /**
+       * TODO 6.14b: zero the rotation of the selected shapes — each target
+       * is un-rotated about its OWN world-box center (geometry.ts
+       * `unrotatedMatrix`), so every shape keeps its place while its
+       * rotation reads 0 (scale/skew survive). Same all-or-nothing id rule
+       * as `transform-shapes`; rotation-free targets make the command a
+       * no-op (same document reference — no empty undo entries).
+       */
+      type: "reset-rotation";
+      ids: readonly string[];
     };
 
 /** Undo stack cap — recorded in §3.6 ("cap 100"). */
@@ -203,6 +216,26 @@ export function applyCommand(
         return { ...s, transform: matrix };
       });
       if (!changed) return doc; // every matrix already identical — no-op
+      return { ...doc, shapes };
+    }
+
+    case "reset-rotation": {
+      // TODO 6.14b — zero the rotation of the targets, in place.
+      if (cmd.ids.length === 0) return doc;
+      const targets = new Set(cmd.ids);
+      // All-or-nothing on ids (same rule as transform-shapes — recorded).
+      for (const id of targets) {
+        if (!doc.shapes.some((s) => s.id === id)) return doc;
+      }
+      let changed = false;
+      const shapes = doc.shapes.map((s) => {
+        if (!targets.has(s.id)) return s;
+        const matrix = unrotatedMatrix(s);
+        if (matricesEqual(s.transform, matrix)) return s;
+        changed = true;
+        return { ...s, transform: matrix };
+      });
+      if (!changed) return doc; // nothing was rotated — no-op
       return { ...doc, shapes };
     }
 
