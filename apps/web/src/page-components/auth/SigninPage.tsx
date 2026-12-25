@@ -47,6 +47,8 @@ import { useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "@bluevoid/i18n"
 
+import type { DemoLogin } from "@bluevoid/db/seed"
+
 import Button from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { authClient } from "@/lib/auth-client"
@@ -92,11 +94,13 @@ const SIGN_IN_ERROR_MESSAGES: Record<SignInErrorTypes, string> = {
 
 const logos = "https://authjs.dev/img/providers"
 
-/** The legacy DEMO branch's fixed sign-in address (verbatim). */
-const DEMO_EMAIL = "noreply@shirterp.eu"
-
 interface SigninPageProps {
   config: ClientConfig
+  /** Per-role demo logins offered by the DEMO branch (TODO error fixing 3).
+   * Empty when DEMO is off. The route loader fetches these from
+   * getDemoLoginOptions (server), which also provisions the DEMO_ADMIN
+   * account when that env is set. */
+  demoLogins: DemoLogin[]
   /** The raw `?error=` query value (legacy cast it to SignInErrorTypes;
    * unknown values fall back to the `default` message below). */
   error: string | null
@@ -104,7 +108,13 @@ interface SigninPageProps {
   email: string | null
 }
 
-function SigninPage({ config, error, callbackUrl, email }: SigninPageProps) {
+function SigninPage({
+  config,
+  demoLogins,
+  error,
+  callbackUrl,
+  email,
+}: SigninPageProps) {
   const t = useTranslation()
   const navigate = useNavigate()
   // The mapped ?error= banner (legacy: `errors[errorType] ?? errors.default`).
@@ -126,13 +136,16 @@ function SigninPage({ config, error, callbackUrl, email }: SigninPageProps) {
       callbackURL: callbackUrl ?? "/",
     })
 
-  const demoSignIn = async () => {
+  const demoSignIn = async (loginEmail: string) => {
     setSignInError(null)
     try {
-      await requestMagicLink(DEMO_EMAIL)
+      await requestMagicLink(loginEmail)
       // One-click completion: full-page navigation to the fixed-token
       // verify (session cookie + 302 to "/") — from the click handler,
-      // never from an effect (the record above).
+      // never from an effect (the record above). The verify URL is
+      // email-agnostic: the requested address rides in the verification
+      // value, so the same fixed-token URL signs in whichever demo login
+      // was just requested (TODO error fixing 3).
       window.location.href = DEMO_MAGIC_LINK_VERIFY_URL
     } catch {
       // Legacy workaround for the fixed "testuser" demo token (two
@@ -140,7 +153,7 @@ function SigninPage({ config, error, callbackUrl, email }: SigninPageProps) {
       // stored magic-link token and retry ONCE.
       try {
         await purgeAuthTokens()
-        await requestMagicLink(DEMO_EMAIL)
+        await requestMagicLink(loginEmail)
         window.location.href = DEMO_MAGIC_LINK_VERIFY_URL
       } catch {
         setSignInError(SIGN_IN_ERROR_MESSAGES.EmailSignin)
@@ -179,14 +192,23 @@ function SigninPage({ config, error, callbackUrl, email }: SigninPageProps) {
               <p>{banner}</p>
             </div>
           )}
-          <Button
-            type="submit"
-            className="flex-grow py-8 text-lg"
-            size="lg"
-            onClick={() => void demoSignIn()}
-          >
-            <span className="flex-grow">{t.sign_in}</span>
-          </Button>
+          {/* One login per role (TODO error fixing 3). The "normal" role is
+              absent by design — the role gate denies it a session (waitlist),
+              so it could never log in. "admin" appears only when DEMO_ADMIN
+              is set (the server withholds it otherwise / on a provisioning
+              failure). Each button reuses the same fixed-token magic-link
+              flow, parameterized by the login's email. */}
+          {demoLogins.map((login) => (
+            <Button
+              key={login.email}
+              type="submit"
+              className="flex-grow py-4 text-lg"
+              size="lg"
+              onClick={() => void demoSignIn(login.email)}
+            >
+              <span className="flex-grow">{login.name}</span>
+            </Button>
+          ))}
         </div>
       </div>
     )

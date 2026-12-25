@@ -1,6 +1,12 @@
 import { createServerFn } from "@tanstack/react-start"
 import { getRequestHeaders } from "@tanstack/react-start/server"
 
+import {
+  buildDemoLoginOptions,
+  ensureDemoAdminUser,
+  type DemoLogin,
+} from "@bluevoid/db/seed"
+
 import { env } from "@/server/env"
 import { getSessionFromHeaders } from "@/server/session"
 
@@ -59,6 +65,41 @@ export const getClientConfig = createServerFn({ method: "GET" }).handler(
     googleOAuthEnabled:
       env.GOOGLE_OAUTH && Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   }),
+)
+
+/**
+ * The demo sign-in page's per-role login options (TODO error fixing 3).
+ *
+ * Empty when DEMO is off (the page renders no demo branch anyway). Otherwise
+ * the static non-admin logins (employee, manager) plus an admin entry ONLY
+ * when DEMO_ADMIN names an address — and the admin account with that email
+ * is provisioned here (idempotently) so it exists before the page offers the
+ * button. If provisioning fails the admin option is withheld rather than
+ * offered broken (the sign-in would fail at the role gate), and the error is
+ * logged loudly.
+ *
+ * A GET server function with an idempotent upsert side effect: deliberate —
+ * this is the demo page's point-of-use, so the admin account is guaranteed
+ * the moment the page loads (no race with the boot-time ensure). The write
+ * is a no-op unless DEMO is on and DEMO_ADMIN is set.
+ */
+export const getDemoLoginOptions = createServerFn({ method: "GET" }).handler(
+  async (): Promise<DemoLogin[]> => {
+    if (!env.DEMO) return []
+    let adminEmail = env.DEMO_ADMIN?.trim() || null
+    if (adminEmail) {
+      try {
+        await ensureDemoAdminUser(adminEmail)
+      } catch (error) {
+        console.error(
+          "[demo] ensureDemoAdminUser failed — withholding the admin demo login:",
+          error,
+        )
+        adminEmail = null
+      }
+    }
+    return buildDemoLoginOptions(adminEmail)
+  },
 )
 
 /**

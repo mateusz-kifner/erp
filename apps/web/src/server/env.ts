@@ -57,6 +57,13 @@ const serverEnvSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   ORGANIZATION_NAME: z.string().default("BlueVoid ERP"),
+  // TODO error fixing 3: when DEMO is on and this names an email, the demo
+  // sign-in page offers an "Admin" login and the app provisions an admin
+  // account with that email (idempotently — see ensureDemoAdminUser in
+  // @bluevoid/db/seed). Unset = no admin demo login and no admin account is
+  // created. Optional, like the Discord/SMTP groups; a plain string (the
+  // demo page and the ensure both trim it).
+  DEMO_ADMIN: z.string().optional(),
 })
 
 export const env = {
@@ -84,6 +91,7 @@ export const env = {
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     ORGANIZATION_NAME: process.env.ORGANIZATION_NAME,
+    DEMO_ADMIN: process.env.DEMO_ADMIN,
   }),
   // Legacy NEXT_PUBLIC_DEMO parsing: "true" or "1" enable demo mode.
   DEMO: process.env.DEMO === "true" || process.env.DEMO === "1",

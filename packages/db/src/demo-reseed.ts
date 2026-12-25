@@ -57,7 +57,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { seedDatabase } from "./seed";
+import { seedDatabase, ensureDemoAdminUser } from "./seed";
 
 /** The 24h gate: a reseed is due when the marker is at least this old. */
 export const DEMO_RESEED_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -255,6 +255,15 @@ export function startDemoMaintenance(): void {
       "[demo-reseed]    a production database is refused loudly, never seeded.\n" +
       "[demo-reseed] ═════════════════════════════════════════════════───",
   );
+
+  // TODO error fixing 3: provision the DEMO_ADMIN demo account at boot.
+  // Idempotent (ensureDemoAdminUser upserts by email) and a no-op unless
+  // DEMO is on and DEMO_ADMIN names an address. Fire-and-forget like the
+  // reseed tick below — a failure here must not block demo maintenance, and
+  // the sign-in page re-ensures it on demand anyway.
+  void ensureDemoAdminUser().catch((error: unknown) => {
+    console.error("[demo-reseed] DEMO_ADMIN account ensure failed:", error);
+  });
 
   const tick = () => {
     void maybeReseedForDemo().catch((error: unknown) => {

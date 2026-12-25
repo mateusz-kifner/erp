@@ -1,7 +1,11 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import SigninPage from "@/page-components/auth/SigninPage"
-import { getClientConfig, requireSignedOut } from "@/server/config"
+import {
+  getClientConfig,
+  getDemoLoginOptions,
+  requireSignedOut,
+} from "@/server/config"
 import { getQueryAsStringOrNull } from "@/utils/query"
 
 /**
@@ -19,10 +23,14 @@ import { getQueryAsStringOrNull } from "@/utils/query"
  * src/server/config.ts). The loader feeds the page the getClientConfig
  * server function (demo flag, organization name, provider wiring —
  * the replacement for the legacy `getProviders()` round-trip,
- * recorded on src/server/config.ts).
+ * recorded on src/server/config.ts) plus getDemoLoginOptions (the
+ * per-role demo logins, TODO error fixing 3).
  */
 export const Route = createFileRoute("/auth/signin")({
-  loader: async () => ({ config: await getClientConfig() }),
+  loader: async () => ({
+    config: await getClientConfig(),
+    demoLogins: await getDemoLoginOptions(),
+  }),
   validateSearch: (
     search: Record<string, unknown>,
   ): {
@@ -47,11 +55,12 @@ export const Route = createFileRoute("/auth/signin")({
 })
 
 function SigninRoute() {
-  const { config } = Route.useLoaderData()
+  const { config, demoLogins } = Route.useLoaderData()
   const { error, callbackUrl, email } = Route.useSearch()
   return (
     <SigninPage
       config={config}
+      demoLogins={demoLogins}
       error={error ?? null}
       callbackUrl={callbackUrl ?? null}
       email={email ?? null}

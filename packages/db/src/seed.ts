@@ -47,11 +47,11 @@
 //
 // 4. NO REAL CREDENTIALS: email credentials use the reserved `.invalid`
 //    TLD (RFC 2606) and an obviously fake password string. The seeded
-//    `noreply@shirterp.eu` user is the codebase's own fixed DEMO-mode
-//    address (apps/web SigninPage DEMO_EMAIL) — pre-seeded with a
-//    non-normal role so stage 6.2's DEMO sign-in (whose fixed-email user
-//    would otherwise land as "normal" and be denied a session by the
-//    role gate) works out of the box.
+//    `noreply@shirterp.eu` user is the codebase's historic fixed DEMO-mode
+//    address (it was the single demo login before TODO error fixing 3) —
+//    kept seeded with a non-normal role for continuity. The demo page now
+//    offers per-role logins instead (see DEMO_LOGIN_USERS below); the
+//    employee/manager accounts it uses are the seeded users here.
 //
 // 5. DYNAMIC DATES: order completion/admission dates are computed
 //    relative to the seed run's UTC date, so the calendar always has
@@ -96,6 +96,8 @@
 // contradict the at-rest contract. Decisions recorded in
 // /home/tyfon/ERP_ARTIFACTS/step6-email-s1b-report.md + commit bodies.
 
+import { randomUUID } from "node:crypto";
+
 import { sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 
@@ -127,6 +129,7 @@ import {
   products,
   spreadsheets,
   users,
+  type UserRole,
 } from "./schema";
 import { getDb, type DB } from "./index";
 
@@ -243,6 +246,106 @@ export const SEED_USERS = [
     emailVerified: true,
   },
 ] as const;
+
+// ── Demo logins (TODO error fixing 3: one per login-capable role) ───────────
+//
+// The demo sign-in page (apps/web SigninPage) offers one button per entry
+// returned by `buildDemoLoginOptions`, reusing the existing fixed-token
+// magic-link flow (the email rides in the verification value, so the same
+// fixed-token verify URL signs in whichever account was just requested).
+//
+// Two roles are deliberately absent from the static list:
+// - "normal" — the role gate (apps/web src/server/auth.ts) denies it a
+//   session by design (the waitlist), so a demo login as "normal" could
+//   never log in. Offering it would be a button that always fails.
+// - "admin" — offered ONLY when DEMO_ADMIN names an address, per the TODO
+//   ("except admin, but allow login as admin if env DEMO_ADMIN is set").
+//   `buildDemoLoginOptions` appends it; `ensureDemoAdminUser` provisions
+//   the account.
+//
+// The employee/manager emails match SEED_USERS (the seed creates those
+// users with those roles); `seed.test.ts` asserts they stay in sync.
+
+export interface DemoLogin {
+  role: UserRole;
+  /** The demo page's button label. */
+  name: string;
+  /** The account's email — the magic-link sign-in target. */
+  email: string;
+}
+
+/** The non-admin demo logins: one per login-capable seeded role. */
+export const DEMO_LOGIN_USERS: readonly DemoLogin[] = [
+  { role: "employee", name: "Employee", email: "employee@example.com" },
+  { role: "manager", name: "Manager", email: "manager@example.com" },
+];
+
+/**
+ * The demo logins to offer: the static non-admin set plus an admin entry
+ * ONLY when `demoAdminEmail` names an address. Pure (no DB, no env reads)
+ * so it is unit-testable; the caller gates on DEMO and provisions the
+ * admin account (`ensureDemoAdminUser`) before offering it.
+ */
+export function buildDemoLoginOptions(
+  demoAdminEmail: string | null | undefined,
+): DemoLogin[] {
+  const adminEmail = demoAdminEmail?.trim();
+  const logins: DemoLogin[] = [...DEMO_LOGIN_USERS];
+  if (adminEmail) {
+    logins.push({ role: "admin", name: "Admin", email: adminEmail });
+  }
+  return logins;
+}
+
+/**
+ * Legacy NEXT_PUBLIC_DEMO parsing ("true"/"1"). Mirrors `isDemoEnv` in
+ * demo-reseed.ts; duplicated here (rather than imported) to avoid a
+ * seed ↔ demo-reseed import cycle — the features/admin precedent reads
+ * process.env directly for the same flag.
+ */
+function isDemoMode(): boolean {
+  return process.env.DEMO === "true" || process.env.DEMO === "1";
+}
+
+/**
+ * Idempotently ensure an admin user with the DEMO_ADMIN email exists
+ * (TODO error fixing 3: "You are supposed to make admin account with this
+ * email").
+ *
+ * - No-op (returns null, creates nothing) unless DEMO is on AND an address
+ *   is named — "unset = no admin account creation".
+ * - Upsert keyed on the unique email: an existing user with that address is
+ *   promoted to admin (emailVerified too, so the magic-link verify's
+ *   unproven-account path never touches it); a missing one is created.
+ *   Safe to re-run on every seed/boot (Make Operations Idempotent).
+ *
+ * `email` overrides process.env.DEMO_ADMIN (the server passes its parsed
+ * env value; the boot path calls it with no argument). Throws on a DB
+ * failure so the caller can decide how loud to be.
+ */
+export async function ensureDemoAdminUser(
+  email?: string,
+): Promise<string | null> {
+  const adminEmail = (email ?? process.env.DEMO_ADMIN)?.trim();
+  if (!adminEmail || !isDemoMode()) return null;
+  const db = getDb();
+  await db
+    .insert(users)
+    .values({
+      // A fresh id per provision is fine: the email is the dedup key, so a
+      // re-run updates the existing row instead of inserting a second one.
+      id: randomUUID(),
+      email: adminEmail,
+      name: "Demo Admin",
+      role: "admin",
+      emailVerified: true,
+    })
+    .onConflictDoUpdate({
+      target: users.email,
+      set: { role: "admin", emailVerified: true, updatedAt: new Date() },
+    });
+  return adminEmail;
+}
 
 // ── Guard ──────────────────────────────────────────────────────────────────
 
