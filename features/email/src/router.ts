@@ -26,15 +26,21 @@ import { users } from "@bluevoid/user/schema";
 import { employeeProcedure, router } from "@bluevoid/trpc";
 
 import IMAPService from "./imap";
+import { syncMailbox, SYNC_CONNECT_TIMEOUT_MS } from "./imap/sync";
 import { sendComposedEmail } from "./send";
 import { toPublicEmailCredential } from "./serializer";
+import { emailSyncStates } from "./schema";
 
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ImapFlow } from "imapflow";
 import Logger from "js-logger";
 import { z } from "zod";
-import { sendEmailZodSchema, type EmailCredential } from "./validator";
+import {
+  sendEmailZodSchema,
+  syncMailboxZodSchema,
+  type EmailCredential,
+} from "./validator";
 
 async function getImapAuth(currentUserId: string, credentialId: number) {
   const db = getDb();
@@ -56,7 +62,10 @@ async function getImapAuth(currentUserId: string, credentialId: number) {
   return auth;
 }
 
-function createImapClient(auth: EmailCredential) {
+function createImapClient(
+  auth: EmailCredential,
+  timeouts?: { connectionTimeout?: number; greetingTimeout?: number },
+) {
   return new ImapFlow({
     host: auth.host ?? "",
     port: auth.port ?? 993,
@@ -66,6 +75,10 @@ function createImapClient(auth: EmailCredential) {
     },
     secure: auth.secure ?? true,
     logger: Logger,
+    // S9: the sync procedure bounds its connect phase (no socket
+    // timeout — see ./imap/sync.ts); every legacy caller keeps the
+    // unbounded shape.
+    ...timeouts,
   });
 }
 
@@ -209,4 +222,50 @@ export const emailRouter = router({
     .mutation(async ({ ctx, input }) =>
       sendComposedEmail({ currentUserId: ctx.session.user.id, ...input }),
     ),
+
+  // -------------------------------------------------------------------------
+  // Step 6.4 S9 — the sync engine surface (plan §6.1/§6.2, §7 row S9).
+  // `sync` pulls one mailbox of one credential into the database store
+  // (the engine lives in ./imap/sync.ts — state transitions, mutex,
+  // event seam all there); `syncStatus` reads the stored state row the
+  // §6.2 client-driven interval and the S14 sync indicator poll. Both
+  // scope the credential through getImapAuth (NOT_FOUND for
+  // foreign/unknown ids — the S2 existence-hiding rule). Operational
+  // sync failures do NOT throw: the outcome carries status='error' +
+  // the message for the UI's retry card (§4.5/§6.2).
+  // -------------------------------------------------------------------------
+
+  sync: employeeProcedure
+    .input(syncMailboxZodSchema)
+    .mutation(async ({ ctx, input }) => {
+      const auth = await getImapAuth(ctx.session.user.id, input.credentialId);
+
+      const client = createImapClient(auth, {
+        connectionTimeout: SYNC_CONNECT_TIMEOUT_MS,
+        greetingTimeout: SYNC_CONNECT_TIMEOUT_MS,
+      });
+      return syncMailbox(client, input.credentialId, input.mailbox);
+    }),
+
+  syncStatus: employeeProcedure
+    .input(syncMailboxZodSchema)
+    .query(async ({ ctx, input }) => {
+      // Scope check only — the row itself holds no secrets (the
+      // credential is resolved + assignment-checked above).
+      await getImapAuth(ctx.session.user.id, input.credentialId);
+
+      const db = getDb();
+      const [row] = await db
+        .select()
+        .from(emailSyncStates)
+        .where(
+          and(
+            eq(emailSyncStates.emailCredentialsId, input.credentialId),
+            eq(emailSyncStates.mailbox, input.mailbox),
+          ),
+        )
+        .limit(1);
+      // null = never synced (the engine upserts the row on first sync).
+      return row ?? null;
+    }),
 });

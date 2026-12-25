@@ -125,3 +125,20 @@ export const sendEmailZodSchema = z
     { message: "At least one of html/text must be non-empty" },
   );
 export type SendEmailInput = z.infer<typeof sendEmailZodSchema>;
+
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S9 — the sync engine input (plan §6.2: "email.sync
+// mutation (input: credentialId, mailbox)"; §7 row S9 adds the
+// email.syncStatus query on the same boundary). Plain-object boundary
+// (unknown keys strip — the schema's established rule).
+// ---------------------------------------------------------------------------
+
+export const syncMailboxZodSchema = z.object({
+  // The credential to sync — scoped through the caller's assignments
+  // by getImapAuth (NOT_FOUND for foreign/unknown ids, the S2 rule).
+  credentialId: z.number().int(),
+  // Any mailbox path; the seeded state rows and the legacy procedures
+  // default to INBOX. Bounded to the column width (varchar 255).
+  mailbox: z.string().min(1).max(255).default("INBOX"),
+});
+export type SyncMailboxInput = z.infer<typeof syncMailboxZodSchema>;
