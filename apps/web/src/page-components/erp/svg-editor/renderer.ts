@@ -2,7 +2,9 @@
 // in the app (step 6.8, stage S6; design: docs/svg-editor-plan.md §3.7).
 //
 // Contract (§3.7): createRenderer(svgEl) → { sync, syncOverlay, destroy }.
-//   sync(state)       — idempotent state → DOM for the grid + shapes groups.
+//   sync(state)       — idempotent state → DOM for the page + grid + shapes
+//                       groups (the page surface — background/checkerboard —
+//                       landed with TODO 6.14a; see syncPage).
 //   syncOverlay(state, overlay) — selection handles PLUS the transient
 //       gesture chrome (snap guides, marquee rubber-band, in-flight draft)
 //       in the overlay <g data-editor-overlay>. The overlay parameter is
@@ -86,6 +88,22 @@ import type {
 
 /** The plan-literal grid pattern id (§2.1.2). One editor instance per page in v1. */
 const GRID_PATTERN_ID = "svg-editor-grid"
+/**
+ * Checkerboard transparency pattern (TODO 6.14a). Tile colors MATCH the app's
+ * own `public/assets/checkerboard.svg` (#eee base, #ddd squares) so the
+ * canvas checkerboard and the picker's preview strip read as one family.
+ * The tile is SCREEN-constant (synced against zoom like the grid stroke):
+ * 8 px at any zoom, the image-editor convention.
+ */
+const CHECKER_PATTERN_ID = "svg-editor-checkerboard"
+const CHECKER_TILE = 8
+const CHECKER_BASE = "#eeeeee"
+const CHECKER_SQUARE = "#dddddd"
+/** Page surface with no checkerboard and no background paint: white paper —
+ *  the pre-6.14a canvas look, kept as the default. */
+const PAGE_BASE_FILL = "#ffffff"
+/** Page edge line (the old svg ring-1 ring-zinc-300, moved onto the page). */
+const PAGE_BORDER = "#d4d4d8"
 /** Selection box / handles / marquee accent (recorded: blue-600 family). */
 const SELECTION_STROKE = "#2563eb"
 /** Handle fill — white squares/circles read on any canvas paint. */
@@ -181,6 +199,12 @@ export function createRenderer(svgEl: SVGSVGElement): SvgEditorRenderer {
   // live element, and the download never uses outerHTML.
   const svg = SVG(svgEl)
 
+  // The PAGE group sits FIRST (bottom-most): the document surface the
+  // shapes live on (TODO 6.14a) — base paint (white paper or the
+  // checkerboard), the background color on top of it, and the page edge.
+  // React-owned <svg> attributes no longer carry the surface (the element
+  // fills the viewport now); the page rect does.
+  const pageGroup: G = svg.group().attr("data-editor-page", "")
   const gridGroup: G = svg.group().attr("data-editor-grid", "")
   const shapesGroup: G = svg.group().attr("data-editor-shapes", "")
   const overlayGroup: G = svg.group().attr("data-editor-overlay", "")
@@ -199,6 +223,27 @@ export function createRenderer(svgEl: SVGSVGElement): SvgEditorRenderer {
   // The single filled rect covering the canvas (§2.1.2).
   const gridRect = gridGroup.rect(0, 0)
   gridRect.attr({ x: 0, y: 0, fill: `url(#${GRID_PATTERN_ID})` })
+
+  // The checkerboard pattern (TODO 6.14a) — same defs home and same
+  // O(1) tiling story as the grid: one tile, three rects, geometry synced
+  // against zoom so the squares stay 8 screen px.
+  const checkerPattern: Pattern = defs.pattern(CHECKER_TILE, CHECKER_TILE)
+  checkerPattern.attr("id", CHECKER_PATTERN_ID).attr(
+    "patternUnits",
+    "userSpaceOnUse"
+  )
+  const checkerBaseRect = checkerPattern.rect(CHECKER_TILE, CHECKER_TILE)
+  checkerBaseRect.attr("fill", CHECKER_BASE)
+  const checkerSq1 = checkerPattern.rect(CHECKER_TILE / 2, CHECKER_TILE / 2)
+  checkerSq1.attr("fill", CHECKER_SQUARE)
+  const checkerSq2 = checkerPattern.rect(CHECKER_TILE / 2, CHECKER_TILE / 2)
+  checkerSq2.attr("fill", CHECKER_SQUARE)
+
+  // The page surface: base paint, background color over it, edge line last.
+  const pageBaseRect = pageGroup.rect(0, 0)
+  const pageColorRect = pageGroup.rect(0, 0)
+  const pageBorderRect = pageGroup.rect(0, 0)
+  pageBorderRect.attr("fill", "none").attr("stroke", PAGE_BORDER)
 
   const shapeEls = new Map<string, SvgShapeElement>()
 
@@ -346,6 +391,60 @@ export function createRenderer(svgEl: SVGSVGElement): SvgEditorRenderer {
     gridGroup.attr("display", showGrid ? null : "none")
   }
 
+  // -- page surface (TODO 6.14a) ------------------------------------------------
+
+  /**
+   * The document surface: base paint (checkerboard when the view asks for
+   * it, white paper otherwise), the canvas background color over it (alpha
+   * in the color blends with the checkerboard — image-editor semantics),
+   * and the page edge. Depends on BOTH slices like the grid: canvas size +
+   * background (document) and showCheckerboard + zoom-scaled tile/stroke
+   * (view).
+   */
+  function syncPage(state: EditorState): void {
+    const { canvas } = state.document
+    const { showCheckerboard, zoom } = state.view
+    // Screen-constant checker tile: 8 screen px = 8/zoom user units.
+    const tile = CHECKER_TILE / zoom
+    const half = tile / 2
+    checkerPattern.attr({ width: round3(tile), height: round3(tile) })
+    checkerBaseRect.attr({ width: round3(tile), height: round3(tile) })
+    checkerSq1.attr({ width: round3(half), height: round3(half) })
+    checkerSq2.attr({
+      x: round3(half),
+      y: round3(half),
+      width: round3(half),
+      height: round3(half),
+    })
+
+    const w = round3(canvas.width)
+    const h = round3(canvas.height)
+    pageBaseRect.attr({
+      x: 0,
+      y: 0,
+      width: w,
+      height: h,
+      fill: showCheckerboard ? `url(#${CHECKER_PATTERN_ID})` : PAGE_BASE_FILL,
+    })
+    // Absent and null are the same state (model.ts) — one comparison site.
+    const background = canvas.background ?? null
+    pageColorRect.attr({
+      x: 0,
+      y: 0,
+      width: w,
+      height: h,
+      fill: background ?? "none",
+    })
+    pageColorRect.attr("display", background === null ? "none" : null)
+    pageBorderRect.attr({
+      x: 0,
+      y: 0,
+      width: w,
+      height: h,
+      "stroke-width": round3(1 / zoom),
+    })
+  }
+
   // -- overlay ----------------------------------------------------------------
 
   /** Chrome scale: 1 screen px = 1/zoom user units (§3.3 convention). */
@@ -457,9 +556,13 @@ export function createRenderer(svgEl: SVGSVGElement): SvgEditorRenderer {
     if (!docChanged && !viewChanged) return // O(1) short-circuit (recorded)
     lastDoc = state.document
     lastView = state.view
-    // The grid depends on both slices (canvas size + gridSize, showGrid,
-    // zoom-scaled stroke) — refresh when either changed.
-    if (docChanged || viewChanged) syncGrid(state)
+    // The grid AND the page surface depend on both slices (canvas size +
+    // background, gridSize/showGrid/showCheckerboard, zoom-scaled strokes)
+    // — refresh when either changed.
+    if (docChanged || viewChanged) {
+      syncGrid(state)
+      syncPage(state)
+    }
     if (docChanged) syncShapes(state.document)
   }
 
@@ -467,6 +570,7 @@ export function createRenderer(svgEl: SVGSVGElement): SvgEditorRenderer {
     if (destroyed) return
     destroyed = true
     shapeEls.clear()
+    pageGroup.remove()
     gridGroup.remove()
     shapesGroup.remove()
     overlayGroup.remove()

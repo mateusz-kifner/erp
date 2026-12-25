@@ -83,7 +83,12 @@ export type EditorCommand =
       action: ReorderAction;
       ids: readonly string[];
     }
-  | { type: "set-canvas-size"; width: number; height: number };
+  | { type: "set-canvas-size"; width: number; height: number }
+  | {
+      /** Canvas background paint (TODO 6.14a); null clears it back to no-fill. */
+      type: "set-canvas-background";
+      background: string | null;
+    };
 
 /** Undo stack cap — recorded in §3.6 ("cap 100"). */
 export const UNDO_STACK_LIMIT = 100;
@@ -294,7 +299,18 @@ export function applyCommand(
       if (width === doc.canvas.width && height === doc.canvas.height) {
         return doc;
       }
-      return { ...doc, canvas: { width, height } };
+      // Spread the canvas record: a size change must NOT drop the background
+      // paint (TODO 6.14a — reconstructing {width,height} would silently
+      // clear it).
+      return { ...doc, canvas: { ...doc.canvas, width, height } };
+    }
+
+    case "set-canvas-background": {
+      // Absent and null are the SAME state (model.ts: no-fill) — compare
+      // through the default so clearing an absent background is a no-op.
+      const current = doc.canvas.background ?? null;
+      if (current === cmd.background) return doc;
+      return { ...doc, canvas: { ...doc.canvas, background: cmd.background } };
     }
   }
 }
@@ -477,6 +493,12 @@ export function createEditorStore(initial?: EditorDocument): EditorStoreFacade {
       }
       if (patch.showGrid !== undefined && patch.showGrid !== view.showGrid) {
         next = { ...next, showGrid: patch.showGrid };
+      }
+      if (
+        patch.showCheckerboard !== undefined &&
+        patch.showCheckerboard !== view.showCheckerboard
+      ) {
+        next = { ...next, showCheckerboard: patch.showCheckerboard };
       }
       if (
         patch.snapEnabled !== undefined &&

@@ -456,9 +456,10 @@ describe("SvgEditorPage: file I/O wiring (S11)", () => {
     await waitFor(() => {
       expect(svgEl.querySelectorAll("[data-editor-shapes] > *")).toHaveLength(2)
     })
-    // The canvas element itself follows the imported size (§4.2 viewBox).
-    expect(svgEl.getAttribute("width")).toBe("400")
-    expect(svgEl.getAttribute("height")).toBe("300")
+    // The page rect (the canvas surface, 6.14a) follows the imported size.
+    const pageBase = svgEl.querySelector("[data-editor-page] rect")
+    expect(pageBase?.getAttribute("width")).toBe("400")
+    expect(pageBase?.getAttribute("height")).toBe("300")
     const rect = svgEl.querySelector("[data-editor-shapes] rect")
     expect(rect?.getAttribute("fill")).toBe("#ff0000")
     expect(rect?.getAttribute("fill-opacity")).toBe("0.5")

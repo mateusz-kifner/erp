@@ -67,6 +67,18 @@
 //     (the S6 local copy is gone), and the corner cluster delegates to
 //     shortcuts' zoomByStep/resetZoomView — ONE zoom implementation for
 //     the buttons and the `+`/`-`/`0` keys (behavior identical, dedup).
+//   - 6.14a (viewport revision): the <svg> ELEMENT is now the VIEWPORT — it
+//     fills the pane (h-full w-full, no width/height attributes) and the
+//     document canvas renders INSIDE it as the renderer's page rect. The
+//     viewBox is the MEASURED pane size over zoom (`panX panY w/z h/z`), so
+//     1 user unit stays exactly `zoom` screen px and every downstream math
+//     (CTM inverse, 1/zoom chrome, zoomAtPoint anchoring) is untouched. The
+//     pane size comes from a ResizeObserver on the root div; headless
+//     (jsdom, no RO callback) reports 0×0 and the viewBox falls back to the
+//     canvas size — the pre-6.14a geometry, which keeps the S6 test battery
+//     honest. On the FIRST measured size the view centers the page
+//     (centeredPan); later resizes never re-center (editor convention).
+//     The white-bg + ring chrome moved onto the page rect (renderer).
 //
 // i18n: REMOVED by operator decision — hard-coded English strings, grouped
 // as constants at the top of the file (§5.3 convention).
@@ -105,6 +117,7 @@ import { createRenderer, round3 } from "./renderer"
 import type { SvgEditorRenderer } from "./renderer"
 import {
   handleEditorShortcut,
+  centeredPan,
   isTypingTarget,
   resetZoomView,
   zoomByStep,
@@ -178,6 +191,36 @@ type CanvasGesture =
       startPan: Point
     }
 
+/**
+ * The element's content-box size in px, via ResizeObserver (TODO 6.14a).
+ * 0×0 until the first observation — headless environments (jsdom's RO stub
+ * never fires) keep the 0×0 fallback forever, which is exactly the
+ * pre-6.14a canvas geometry the test battery pins.
+ */
+function useElementSize(ref: React.RefObject<HTMLDivElement | null>): {
+  width: number
+  height: number
+} {
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  useEffect(() => {
+    const el = ref.current
+    if (el === null) return
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0]
+      if (entry === undefined) return
+      const { width, height } = entry.contentRect
+      setSize((prev) =>
+        prev.width === width && prev.height === height
+          ? prev
+          : { width, height }
+      )
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref])
+  return size
+}
+
 export interface SvgCanvasProps {
   /** The editor instance — created by the PAGE OWNER (§3.4 rule 1). */
   facade: EditorStoreFacade
@@ -196,6 +239,15 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
 
   const [spaceHeld, setSpaceHeld] = useState(false)
   const [panning, setPanning] = useState(false)
+
+  // -- viewport measurement (TODO 6.14a) ---------------------------------------
+
+  const rootRef = useRef<HTMLDivElement>(null)
+  const size = useElementSize(rootRef)
+  /** Event-time read of the measured size for the gesture/shortcut handlers
+   *  (render closures would freeze it — the S4 stable-handler lesson). */
+  const sizeRef = useRef(size)
+  sizeRef.current = size
 
   // -- tool-context wiring ----------------------------------------------------
 
@@ -247,6 +299,19 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
     rendererRef.current?.sync(state)
     rendererRef.current?.syncOverlay(state, overlayRef.current)
   }, [state])
+
+  // -- first-measure centering (TODO 6.14a) -------------------------------------
+
+  const centeredOnceRef = useRef(false)
+  useEffect(() => {
+    if (centeredOnceRef.current) return // center ONCE per mount, never on resize
+    if (size.width <= 0 || size.height <= 0) return // unmeasured (headless) — no-op
+    centeredOnceRef.current = true
+    // Event-time read (§3.5 discipline): the snapshot, not the render closure.
+    const snap = facade.store.getSnapshot()
+    const [panX, panY] = centeredPan(snap.document.canvas, snap.view.zoom, size)
+    facade.commands.setView({ panX, panY })
+  }, [size, facade])
 
   // -- wheel zoom (native listener: React's onWheel is passive at the root) ----
 
@@ -391,8 +456,9 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
       return
     }
     // Global bindings (./shortcuts — pure; THIS is the only preventDefault
-    // site for the shortcut set, §2 #13).
-    if (handleEditorShortcut(facade, registry, e)) {
+    // site for the shortcut set, §2 #13). The measured viewport rides along
+    // so +/−/0 anchor and reset like the corner cluster (TODO 6.14a).
+    if (handleEditorShortcut(facade, registry, e, sizeRef.current)) {
       e.preventDefault()
     }
   }
@@ -404,11 +470,14 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
 
   const canvas = state.document.canvas
   const { view } = state
-  // viewBox = pan + canvas/zoom, 3-decimal rounded (the shared §4.1
-  // discipline — round3 comes from the renderer, one formatting authority).
+  // viewBox = pan + the MEASURED pane over zoom (TODO 6.14a) — 1 user unit
+  // stays exactly `zoom` screen px. Unmeasured (headless 0×0) falls back to
+  // the canvas size: the pre-6.14a geometry the S6 tests pin.
+  const vw = size.width > 0 ? size.width : canvas.width
+  const vh = size.height > 0 ? size.height : canvas.height
   const viewBox = `${round3(view.panX)} ${round3(view.panY)} ${round3(
-    canvas.width / view.zoom
-  )} ${round3(canvas.height / view.zoom)}`
+    vw / view.zoom
+  )} ${round3(vh / view.zoom)}`
 
   const activeTool = registry.get(state.activeToolId)
   const cursor = panning
@@ -419,15 +488,16 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
   const percent = Math.round(view.zoom * 100)
 
   return (
-    <div className="relative inline-block">
+    <div ref={rootRef} className="relative h-full w-full">
+      {/* 6.14a: the svg IS the viewport pane — it fills its container and the
+          document canvas renders inside it as the renderer's page rect. The
+          old white-bg + ring chrome moved onto that rect (renderer). */}
       <svg
         ref={svgRef}
-        width={canvas.width}
-        height={canvas.height}
         viewBox={viewBox}
         tabIndex={0}
         aria-label={CANVAS_ARIA_LABEL}
-        className="block touch-none bg-white ring-1 ring-zinc-300 select-none"
+        className="block h-full w-full touch-none select-none"
         style={{ cursor }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -435,7 +505,8 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
         onPointerCancel={handlePointerEnd}
         onKeyDown={handleKeyDown}
       />
-      {/* Provisional placement — S7 owns the canvas-area layout (recorded). */}
+      {/* The corner cluster sits at the pane's bottom-right (the pane is the
+          viewport now — 6.14a). */}
       <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-white/90 p-1 ring-1 ring-zinc-300">
         {/* LOCAL provider: a bare harness host mounts no /erp layout
             provider; nesting providers is legal (recorded). ONE provider
@@ -448,7 +519,7 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
                 size="icon"
                 className="h-7 w-7"
                 aria-label={ZOOM_IN_LABEL}
-                onClick={() => zoomByStep(facade, ZOOM_STEP_IN_FACTOR)}
+                onClick={() => zoomByStep(facade, ZOOM_STEP_IN_FACTOR, sizeRef.current)}
               >
                 <IconZoomIn className="h-4 w-4" />
               </Button>
@@ -462,7 +533,7 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
                 size="icon"
                 className="h-7 w-7"
                 aria-label={ZOOM_OUT_LABEL}
-                onClick={() => zoomByStep(facade, ZOOM_STEP_OUT_FACTOR)}
+                onClick={() => zoomByStep(facade, ZOOM_STEP_OUT_FACTOR, sizeRef.current)}
               >
                 <IconZoomOut className="h-4 w-4" />
               </Button>
@@ -476,7 +547,7 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
                 size="icon"
                 className="h-7 px-2 text-xs tabular-nums"
                 aria-label={`${RESET_ZOOM_LABEL} — ${percent}%`}
-                onClick={() => resetZoomView(facade)}
+                onClick={() => resetZoomView(facade, sizeRef.current)}
               >
                 {percent}%
               </Button>

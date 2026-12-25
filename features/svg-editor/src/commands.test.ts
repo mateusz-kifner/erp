@@ -561,4 +561,56 @@ describe("applyCommand — set-canvas-size", () => {
     const next = applyCommand(deepFreeze(doc), { type: "set-canvas-size", width: Number.NaN, height: 900 });
     expect(next.canvas).toEqual({ width: 800, height: 900 });
   });
+
+  it("keeps the canvas background paint (TODO 6.14a — a resize must not clear it)", () => {
+    const doc = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: "#ff0000",
+    });
+    const next = applyCommand(deepFreeze(doc), { type: "set-canvas-size", width: 1280, height: 720 });
+    expect(next.canvas).toEqual({ width: 1280, height: 720, background: "#ff0000" });
+  });
+});
+
+describe("applyCommand — set-canvas-background (TODO 6.14a)", () => {
+  it("sets the background paint", () => {
+    const next = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: "#123456",
+    });
+    expect(next.canvas.background).toBe("#123456");
+  });
+
+  it("identical value → same document reference (no empty undo entry)", () => {
+    const doc = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: "#123456",
+    });
+    const next = applyCommand(deepFreeze(doc), {
+      type: "set-canvas-background",
+      background: "#123456",
+    });
+    expect(next).toBe(doc);
+  });
+
+  it("clearing an ABSENT background is a no-op (absent and null are the same state)", () => {
+    const doc = createDefaultDocument();
+    const next = applyCommand(deepFreeze(doc), {
+      type: "set-canvas-background",
+      background: null,
+    });
+    expect(next).toBe(doc);
+  });
+
+  it("clears a set background back to null", () => {
+    const doc = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: "#123456",
+    });
+    const next = applyCommand(deepFreeze(doc), {
+      type: "set-canvas-background",
+      background: null,
+    });
+    expect(next.canvas.background).toBe(null);
+  });
 });

@@ -91,6 +91,17 @@ function gridEl(svgEl: SVGSVGElement): Element {
   return g as Element
 }
 
+/** The page-surface group (TODO 6.14a): base rect, color rect, border rect. */
+function pageEl(svgEl: SVGSVGElement): Element {
+  const g = svgEl.querySelector("[data-editor-page]")
+  if (g === null) throw new Error("page group missing")
+  return g as Element
+}
+
+const pageRects = (svgEl: SVGSVGElement): Element[] => [
+  ...pageEl(svgEl).querySelectorAll("rect"),
+]
+
 function rect(overrides: Partial<RectShape> = {}): RectShape {
   return {
     id: "r1",
@@ -368,15 +379,16 @@ describe("renderer: keyed reconciliation", () => {
 // ---------------------------------------------------------------------------
 
 describe("renderer: structure", () => {
-  it("children: grid group < shapes group < overlay group < defs", () => {
+  it("children: page group < grid group < shapes group < overlay group < defs", () => {
     const h = mount()
     const kinds = [...h.svgEl.children].map((el) => {
+      if (el.hasAttribute("data-editor-page")) return "page"
       if (el.hasAttribute("data-editor-grid")) return "grid"
       if (el.hasAttribute("data-editor-shapes")) return "shapes"
       if (el.hasAttribute("data-editor-overlay")) return "overlay"
       return el.nodeName.toLowerCase()
     })
-    expect(kinds).toEqual(["grid", "shapes", "overlay", "defs"])
+    expect(kinds).toEqual(["page", "grid", "shapes", "overlay", "defs"])
   })
 
   it("sync() never touches the overlay group (gesture chrome survives)", () => {
@@ -434,10 +446,9 @@ describe("renderer: grid", () => {
   it("exactly one pattern#svg-editor-grid, userSpaceOnUse, sized gridSize", () => {
     const h = mount()
     sync(h)
-    const patterns = h.svgEl.querySelectorAll("pattern")
+    const patterns = h.svgEl.querySelectorAll('pattern[id="svg-editor-grid"]')
     expect(patterns.length).toBe(1)
     const pattern = patterns[0]
-    expect(pattern?.getAttribute("id")).toBe("svg-editor-grid")
     expect(pattern?.getAttribute("patternUnits")).toBe("userSpaceOnUse")
     expect(pattern?.getAttribute("width")).toBe(String(DEFAULT_GRID_SIZE))
     expect(pattern?.getAttribute("height")).toBe(String(DEFAULT_GRID_SIZE))
@@ -476,6 +487,88 @@ describe("renderer: grid", () => {
     h.facade.commands.setView({ zoom: 2 })
     sync(h)
     expect(gridPath?.getAttribute("stroke-width")).toBe("0.5") // 1/zoom
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 4b. Page surface (TODO 6.14a — background paint + checkerboard + edge)
+// ---------------------------------------------------------------------------
+
+describe("renderer: page surface (TODO 6.14a)", () => {
+  it("default: white paper base, no color rect, edge stroke at 1/zoom", () => {
+    const h = mount()
+    sync(h)
+    const [base, color, border] = pageRects(h.svgEl)
+    expect(base?.getAttribute("fill")).toBe("#ffffff")
+    expect(base?.getAttribute("width")).toBe("800")
+    expect(base?.getAttribute("height")).toBe("600")
+    expect(color?.hasAttribute("display")).toBe(true) // hidden while no paint
+    expect(color?.getAttribute("display")).toBe("none")
+    expect(border?.getAttribute("fill")).toBe("none")
+    expect(border?.getAttribute("stroke-width")).toBe("1")
+  })
+
+  it("background paint shows as a color rect over the base; None hides it", () => {
+    const h = mount()
+    h.facade.commands.dispatch({
+      type: "set-canvas-background",
+      background: "#123456",
+    })
+    sync(h)
+    const [base, color] = pageRects(h.svgEl)
+    expect(color?.getAttribute("fill")).toBe("#123456")
+    expect(color?.hasAttribute("display")).toBe(false)
+    expect(base?.getAttribute("fill")).toBe("#ffffff") // base stays paper
+    h.facade.commands.dispatch({
+      type: "set-canvas-background",
+      background: null,
+    })
+    sync(h)
+    expect(pageRects(h.svgEl)[1]?.getAttribute("display")).toBe("none")
+  })
+
+  it("checkerboard toggle swaps the base fill to the pattern; tile stays 8 screen px", () => {
+    const h = mount()
+    sync(h)
+    const checker = h.svgEl.querySelector('pattern[id="svg-editor-checkerboard"]')
+    expect(checker).not.toBeNull()
+    expect(checker?.getAttribute("patternUnits")).toBe("userSpaceOnUse")
+    expect(checker?.getAttribute("width")).toBe("8")
+    expect(checker?.getAttribute("height")).toBe("8")
+
+    h.facade.commands.setView({ showCheckerboard: true })
+    sync(h)
+    expect(pageRects(h.svgEl)[0]?.getAttribute("fill")).toBe(
+      "url(#svg-editor-checkerboard)"
+    )
+
+    // Zoom doubles the screen-constant tile's user size halving: 8 screen px
+    // at zoom 2 = 4 user units.
+    h.facade.commands.setView({ zoom: 2 })
+    sync(h)
+    expect(checker?.getAttribute("width")).toBe("4")
+    expect(pageRects(h.svgEl)[2]?.getAttribute("stroke-width")).toBe("0.5")
+  })
+
+  it("page rects follow the canvas size", () => {
+    const h = mount()
+    h.facade.commands.dispatch({
+      type: "set-canvas-size",
+      width: 640,
+      height: 480,
+    })
+    sync(h)
+    const [base, , border] = pageRects(h.svgEl)
+    expect(base?.getAttribute("width")).toBe("640")
+    expect(base?.getAttribute("height")).toBe("480")
+    expect(border?.getAttribute("width")).toBe("640")
+  })
+
+  it("destroy() removes the page group", () => {
+    const h = mount()
+    sync(h)
+    h.renderer.destroy()
+    expect(h.svgEl.querySelector("[data-editor-page]")).toBeNull()
   })
 })
 

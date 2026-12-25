@@ -141,7 +141,7 @@ describe("model — defaults and bounds", () => {
     expect(DEFAULT_STYLE.fill).toBe("#000000");
   });
 
-  it("createDefaultView is zoom 1, pan 0/0, grid off, snap on, gridSize 10 (§2.1.1/§2.1.2)", () => {
+  it("createDefaultView is zoom 1, pan 0/0, grid off, snap on, gridSize 10, checkerboard off (§2.1.1/§2.1.2, TODO 6.14a)", () => {
     const view = createDefaultView();
     expect(view).toEqual({
       zoom: 1,
@@ -150,8 +150,15 @@ describe("model — defaults and bounds", () => {
       showGrid: false,
       snapEnabled: true,
       gridSize: DEFAULT_GRID_SIZE,
+      showCheckerboard: false,
     });
     expect(DEFAULT_GRID_SIZE).toBe(10);
+  });
+
+  it("a default document carries NO canvas background key (TODO 6.14a — absent reads as no-fill)", () => {
+    const doc = createDefaultDocument();
+    expect(Object.hasOwn(doc.canvas, "background")).toBe(false);
+    expect(doc.canvas.background ?? null).toBe(null);
   });
 
   it("clampZoom clamps to [0.1, 8] at both bounds and passes interior values through (§2.1.1)", () => {

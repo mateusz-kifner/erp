@@ -129,17 +129,63 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 // ---------------------------------------------------------------------------
 
 /**
- * Step the zoom by `factor`, anchored at the VIEWPORT CENTER — the exact
- * S6 corner-button behavior, extracted verbatim so the `+`/`-` keys and
- * the buttons cannot drift apart (§2.1.1: "both about the canvas center").
+ * The measured viewport pane size in screen px (TODO 6.14a). Optional on
+ * every zoom entry point below: with no measurement the functions keep the
+ * pre-6.14a canvas-anchored behavior (and the headless/jsdom tests pin it),
+ * with one they anchor at the VIEWPORT center and reset re-centers the page.
  */
-export function zoomByStep(facade: EditorStoreFacade, factor: number): void {
+export interface ViewportSize {
+  width: number
+  height: number
+}
+
+function isUsableViewport(viewport: ViewportSize | undefined): viewport is ViewportSize {
+  return (
+    viewport !== undefined &&
+    Number.isFinite(viewport.width) &&
+    viewport.width > 0 &&
+    Number.isFinite(viewport.height) &&
+    viewport.height > 0
+  )
+}
+
+/**
+ * The pan values that CENTER the canvas in a viewport of `viewport` px at
+ * `zoom` (TODO 6.14a — the 6.14a default view): viewBox origin such that
+ * the canvas rect sits in the middle of the visible region.
+ */
+export function centeredPan(
+  canvas: { width: number; height: number },
+  zoom: number,
+  viewport: ViewportSize
+): Point {
+  return [
+    canvas.width / 2 - viewport.width / (2 * zoom),
+    canvas.height / 2 - viewport.height / (2 * zoom),
+  ]
+}
+
+/**
+ * Step the zoom by `factor`. Anchored at the VIEWPORT CENTER when a measured
+ * viewport is given (6.14a: the pane IS the viewport now, so the canvas
+ * center is no longer the screen center); at the CANVAS center otherwise —
+ * the exact S6 corner-button behavior, extracted verbatim so the `+`/`-`
+ * keys and the buttons cannot drift apart (§2.1.1: "both about the canvas
+ * center").
+ */
+export function zoomByStep(
+  facade: EditorStoreFacade,
+  factor: number,
+  viewport?: ViewportSize
+): void {
   const snap = facade.store.getSnapshot()
   const { view, document: doc } = snap
-  const center: Point = [
-    view.panX + doc.canvas.width / (2 * view.zoom),
-    view.panY + doc.canvas.height / (2 * view.zoom),
-  ]
+  const center: Point = isUsableViewport(viewport)
+    ? [view.panX + viewport.width / (2 * view.zoom), view.panY + viewport.height / (2 * view.zoom)]
+    : [
+        view.panX + doc.canvas.width / (2 * view.zoom),
+        view.panY + doc.canvas.height / (2 * view.zoom),
+      ]
   const next = zoomAtPoint(view, factor, center)
   facade.commands.setView({
     zoom: next.zoom,
@@ -148,9 +194,23 @@ export function zoomByStep(facade: EditorStoreFacade, factor: number): void {
   })
 }
 
-/** Reset the view to `{ zoom: 1, panX: 0, panY: 0 }` (§2.1.1's `0` key). */
-export function resetZoomView(facade: EditorStoreFacade): void {
-  facade.commands.setView({ zoom: 1, panX: 0, panY: 0 })
+/**
+ * Reset the view (zoom 1, page centered) — §2.1.1's `0` key and the corner
+ * readout. With a measured viewport the reset re-centers the page in it
+ * (pan 0,0 under the 6.14a geometry would park the page in the top-left
+ * corner); without one it keeps the pre-6.14a `{ zoom: 1, panX: 0, panY: 0 }`.
+ */
+export function resetZoomView(
+  facade: EditorStoreFacade,
+  viewport?: ViewportSize
+): void {
+  if (!isUsableViewport(viewport)) {
+    facade.commands.setView({ zoom: 1, panX: 0, panY: 0 })
+    return
+  }
+  const { canvas } = facade.store.getSnapshot().document
+  const [panX, panY] = centeredPan(canvas, 1, viewport)
+  facade.commands.setView({ zoom: 1, panX, panY })
 }
 
 // ---------------------------------------------------------------------------
@@ -184,7 +244,8 @@ export interface ShortcutKeyEvent {
 export function handleEditorShortcut(
   facade: EditorStoreFacade,
   registry: ToolRegistry,
-  e: ShortcutKeyEvent
+  e: ShortcutKeyEvent,
+  viewport?: ViewportSize
 ): boolean {
   // §4.6: never fire a binding from a text-entry surface (S8's numeric
   // fields, the properties panel inputs, future search boxes).
@@ -252,15 +313,15 @@ export function handleEditorShortcut(
     }
     case "+":
     case "=": {
-      zoomByStep(facade, ZOOM_STEP_IN_FACTOR)
+      zoomByStep(facade, ZOOM_STEP_IN_FACTOR, viewport)
       return true
     }
     case "-": {
-      zoomByStep(facade, ZOOM_STEP_OUT_FACTOR)
+      zoomByStep(facade, ZOOM_STEP_OUT_FACTOR, viewport)
       return true
     }
     case "0": {
-      resetZoomView(facade)
+      resetZoomView(facade, viewport)
       return true
     }
     default:

@@ -409,6 +409,17 @@ describe("createEditorStore — setView (§2.1.1: view-level, NOT undoable, NOT 
     expect(after.panX).toBe(before.panX);
   });
 
+  it("showCheckerboard toggles like showGrid — a view flag, not undoable (TODO 6.14a)", () => {
+    const { store, commands } = createEditorStore();
+    expect(store.getSnapshot().view.showCheckerboard).toBe(false);
+    commands.setView({ showCheckerboard: true });
+    expect(store.getSnapshot().view.showCheckerboard).toBe(true);
+    // View changes never touch the undo stacks (§2.1.1/§3.6).
+    expect(store.getSnapshot().canUndo).toBe(false);
+    commands.undo();
+    expect(store.getSnapshot().view.showCheckerboard).toBe(true);
+  });
+
   it("non-finite numeric patches are ignored (no commit)", () => {
     const { store, commands } = createEditorStore();
     const listener = vi.fn();

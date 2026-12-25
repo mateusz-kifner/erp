@@ -172,3 +172,107 @@ describe("CanvasSizeControls: presets", () => {
     ).toContain("Custom")
   })
 })
+
+// ---------------------------------------------------------------------------
+// TODO 6.14a — canvas appearance rows: background paint + checkerboard
+// ---------------------------------------------------------------------------
+
+describe("CanvasSizeControls: background (TODO 6.14a)", () => {
+  function backgroundSetup() {
+    const s = setup()
+    const hex = s.utils.container.querySelector(
+      "#svg-editor-canvas-background-hex"
+    ) as HTMLInputElement
+    const color = s.utils.container.querySelector(
+      "#svg-editor-canvas-background-color"
+    ) as HTMLInputElement
+    const none = s.utils.container.querySelector(
+      'button[aria-label="Set background to none"]'
+    ) as HTMLButtonElement
+    return { ...s, hex, color, none }
+  }
+
+  it("hex Enter commits the normalized paint (one undo entry)", () => {
+    const { facade, hex } = backgroundSetup()
+    act(() => {
+      fireEvent.change(hex, { target: { value: "  #123456 " } })
+      fireEvent.keyDown(hex, { key: "Enter" })
+    })
+    expect(facade.store.getSnapshot().document.canvas.background).toBe(
+      "#123456"
+    )
+    expect(hex.value).toBe("#123456")
+    expect(facade.store.getSnapshot().canUndo).toBe(true)
+  })
+
+  it("keeps alpha in 8-digit hex paints — the checkerboard's reason to exist (TODO 6.14a)", () => {
+    const { facade, hex } = backgroundSetup()
+    act(() => {
+      fireEvent.change(hex, { target: { value: "#ff000080" } })
+      fireEvent.keyDown(hex, { key: "Enter" })
+    })
+    // toHexString() would silently drop the alpha — the commit must not.
+    expect(facade.store.getSnapshot().document.canvas.background).toBe(
+      "#ff000080"
+    )
+    expect(hex.value).toBe("#ff000080")
+  })
+
+  it("invalid/empty hex reverts silently; None clears the paint", () => {
+    const { facade, hex, none } = backgroundSetup()
+    act(() => {
+      fireEvent.change(hex, { target: { value: "#123456" } })
+      fireEvent.keyDown(hex, { key: "Enter" })
+    })
+    act(() => {
+      fireEvent.change(hex, { target: { value: "not-a-color" } })
+      fireEvent.blur(hex)
+    })
+    expect(facade.store.getSnapshot().document.canvas.background).toBe(
+      "#123456"
+    )
+    act(() => {
+      fireEvent.click(none)
+    })
+    expect(facade.store.getSnapshot().document.canvas.background).toBe(null)
+    expect(hex.value).toBe("")
+  })
+
+  it("the native color input commits live (transient) and blurs close the gesture", () => {
+    const { facade, color } = backgroundSetup()
+    act(() => {
+      fireEvent.change(color, { target: { value: "#ff0000" } })
+      fireEvent.change(color, { target: { value: "#ff8800" } })
+    })
+    // Live drags coalesce: the LIVE value is on the document…
+    expect(facade.store.getSnapshot().document.canvas.background).toBe(
+      "#ff8800"
+    )
+    // …and the whole scrub is ONE undo entry (first transient pushed the
+    // pre-scrub document; later transients moved the pending state).
+    facade.commands.endGesture()
+    facade.commands.undo()
+    expect(
+      facade.store.getSnapshot().document.canvas.background ?? null
+    ).toBe(null)
+  })
+})
+
+describe("CanvasSizeControls: checkerboard (TODO 6.14a)", () => {
+  it("the switch toggles the view flag and never touches undo", () => {
+    const { facade, utils } = setup()
+    const sw = utils.container.querySelector(
+      "#svg-editor-canvas-checkerboard"
+    ) as HTMLElement
+    expect(sw.getAttribute("aria-checked")).toBe("false")
+    act(() => {
+      fireEvent.click(sw)
+    })
+    expect(facade.store.getSnapshot().view.showCheckerboard).toBe(true)
+    expect(facade.store.getSnapshot().canUndo).toBe(false)
+    act(() => {
+      fireEvent.click(sw)
+    })
+    expect(facade.store.getSnapshot().view.showCheckerboard).toBe(false)
+  })
+})

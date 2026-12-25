@@ -168,7 +168,20 @@ export function createShapeIdFactory(): () => string {
 
 /** The editable document: canvas size + shapes in z-order. Plain, serializable data. */
 export interface EditorDocument {
-  canvas: { width: number; height: number };
+  canvas: {
+    width: number;
+    height: number;
+    /**
+     * Canvas background paint (TODO 6.14a): a CSS color, or null/absent for
+     * "no fill" — the editor then shows white paper, or the checkerboard when
+     * the view's `showCheckerboard` is on (the transparency visualization).
+     * OPTIONAL on purpose: documents that predate the field (imported SVGs,
+     * old drafts, test literals) simply carry no key and read as null.
+     * Export is a DEFERRED seam (recorded 6.14a): serialize.ts does not emit
+     * it yet — 6.14f decides color/gradient/image export semantics together.
+     */
+    background?: string | null;
+  };
   /** Document order = z-order (first = bottom, §2.1.5). */
   shapes: readonly Shape[];
 }
@@ -215,6 +228,13 @@ export interface EditorViewState {
   showGrid: boolean;
   snapEnabled: boolean;
   gridSize: number;
+  /**
+   * Checkerboard transparency visualization (TODO 6.14a): when on, the page
+   * surface paints the checkerboard pattern under the canvas background
+   * (image-editor style). VIEW state like showGrid — display-only, never
+   * undoable, never persisted, never exported (§2.1.1/§2.1.2).
+   */
+  showCheckerboard: boolean;
 }
 
 /** A fresh default view — also the reset target (§2.1.1: a stale zoom on a different file is worse than a reset). */
@@ -226,6 +246,7 @@ export function createDefaultView(): EditorViewState {
     showGrid: false,
     snapEnabled: true,
     gridSize: DEFAULT_GRID_SIZE,
+    showCheckerboard: false,
   };
 }
 

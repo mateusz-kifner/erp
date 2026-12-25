@@ -24,6 +24,7 @@ import {
 import type { EditorStoreFacade, RectShape } from "@bluevoid/svg-editor"
 
 import {
+  centeredPan,
   handleEditorShortcut,
   isTypingTarget,
   resetZoomView,
@@ -340,6 +341,73 @@ describe("handleEditorShortcut: zoom keys", () => {
       panX: 0,
       panY: 0,
     })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 6b. Viewport-aware zoom/reset (TODO 6.14a — the pane IS the viewport, so
+// the anchor and the reset center the page in the MEASURED pane)
+// ---------------------------------------------------------------------------
+
+describe("viewport-aware zoom/reset (TODO 6.14a)", () => {
+  const VIEWPORT = { width: 1200, height: 800 }
+
+  it("centeredPan centers the canvas in the viewport at zoom 1", () => {
+    const [panX, panY] = centeredPan(
+      { width: 800, height: 600 },
+      1,
+      VIEWPORT
+    )
+    expect(panX).toBe(800 / 2 - 1200 / 2) // -200
+    expect(panY).toBe(600 / 2 - 800 / 2) // -100
+  })
+
+  it("reset re-centers the page in the measured viewport", () => {
+    const { facade } = setup()
+    facade.commands.setView({ zoom: 2, panX: 40, panY: -25 })
+    resetZoomView(facade, VIEWPORT)
+    const { view } = facade.store.getSnapshot()
+    expect(view.zoom).toBe(1)
+    // Centered: canvas center (400,300) == viewport center in user space.
+    expect(view.panX + VIEWPORT.width / 2).toBeCloseTo(800 / 2, 9)
+    expect(view.panY + VIEWPORT.height / 2).toBeCloseTo(600 / 2, 9)
+  })
+
+  it("reset without a viewport keeps the pre-6.14a {1,0,0}", () => {
+    const { facade } = setup()
+    facade.commands.setView({ zoom: 2, panX: 40, panY: -25 })
+    resetZoomView(facade)
+    expect(facade.store.getSnapshot().view).toMatchObject({
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+    })
+  })
+
+  it("zoomByStep anchors at the viewport center when measured", () => {
+    const { facade } = setup()
+    // Pan the canvas off-center first: canvas center is no longer the screen
+    // center, so the anchor choice is observable.
+    facade.commands.setView({ panX: 0, panY: 0 })
+    zoomByStep(facade, ZOOM_STEP_IN_FACTOR, VIEWPORT)
+    const { view } = facade.store.getSnapshot()
+    // Viewport center in user space at zoom 1 is (600,400) and must stay
+    // put: panX' = 600 − 600/1.25 = 120 (same for y: 400 − 320 = 80).
+    expect(view.zoom).toBeCloseTo(ZOOM_STEP_IN_FACTOR, 9)
+    expect(view.panX).toBeCloseTo(120, 9)
+    expect(view.panY).toBeCloseTo(80, 9)
+  })
+
+  it("the 0 key routes through the viewport-aware reset", () => {
+    const { facade, registry } = setup()
+    facade.commands.setView({ zoom: 2, panX: 40, panY: -25 })
+    expect(
+      handleEditorShortcut(facade, registry, key("0"), VIEWPORT)
+    ).toBe(true)
+    const { view } = facade.store.getSnapshot()
+    expect(view.zoom).toBe(1)
+    expect(view.panX + VIEWPORT.width / 2).toBeCloseTo(800 / 2, 9)
+    expect(view.panY + VIEWPORT.height / 2).toBeCloseTo(600 / 2, 9)
   })
 })
 

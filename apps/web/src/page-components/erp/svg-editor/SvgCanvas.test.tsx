@@ -194,11 +194,16 @@ const MARQUEE_FILL_SELECTOR = '[fill="rgba(37, 99, 235, 0.08)"]'
 // ---------------------------------------------------------------------------
 
 describe("SvgCanvas: bridge + viewBox", () => {
-  it("initial viewBox is the full canvas at zoom 1", () => {
+  it("initial viewBox is the full canvas at zoom 1 (page rect carries the size)", () => {
     const { svgEl } = setup()
     expect(svgEl.getAttribute("viewBox")).toBe("0 0 800 600")
-    expect(svgEl.getAttribute("width")).toBe("800")
-    expect(svgEl.getAttribute("height")).toBe("600")
+    // 6.14a: the svg element is the viewport pane (no width/height attrs);
+    // the document size lives on the renderer's page rect.
+    expect(svgEl.hasAttribute("width")).toBe(false)
+    expect(svgEl.hasAttribute("height")).toBe(false)
+    const pageBase = svgEl.querySelector("[data-editor-page] rect")
+    expect(pageBase?.getAttribute("width")).toBe("800")
+    expect(pageBase?.getAttribute("height")).toBe("600")
   })
 
   it("viewBox tracks pan/zoom state", () => {

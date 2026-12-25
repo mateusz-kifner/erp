@@ -16,10 +16,12 @@
 // Layout (recorded S7 judgments, all in the commit body):
 //   - Height `h-[calc(100vh-3.5rem)]` — the plan's §5.2 literal (the
 //     calendar/chat pattern; LayoutERP's main is pt-14).
-//   - Canvas area: overflow-auto + `safe center` alignment on BOTH axes —
-//     the fixed-size canvas (default 800×600, §5.2) centers while it fits
-//     and falls back to top-left when a larger canvas overflows (plain
-//     `center` would make the overflowed start edge unreachable).
+//   - Canvas area (TODO 6.14a revision): the viewport pane takes ALL
+//     available width/height (`flex-1`, `overflow-hidden`, no padding) and
+//     the <svg> fills IT — the document canvas renders inside the viewport
+//     as the renderer's page rect, centered on first measure. The old
+//     fixed-size-canvas-in-a-centered-scroll-box layout is gone; pan/zoom
+//     navigate (space-drag + wheel), scroll never appears.
 //   - Right column: w-72 at lg+ (border-l), full-width stacked BELOW the
 //     canvas under lg (border-t) — plain Tailwind variants, no Sheet
 //     (§5.2 "desktop-first … stacks below the canvas under lg").
@@ -84,7 +86,11 @@ export function SvgEditorPage() {
         onDownload={fileIo.download}
       />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="flex min-h-0 min-w-0 flex-1 [align-items:safe_center] [justify-content:safe_center] overflow-auto bg-muted/40 p-6">
+        {/* 6.14a: the viewport pane — ALL available width/height, no padding
+            dead space, no scroll (the svg fills it and pan/zoom navigate).
+            The workspace tone stays on the pane; the svg is transparent
+            outside the page rect. */}
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-muted/40">
           <SvgCanvas facade={facade} registry={registry} />
         </div>
         <aside className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto border-t bg-card p-3 lg:w-72 lg:border-t-0 lg:border-l">
