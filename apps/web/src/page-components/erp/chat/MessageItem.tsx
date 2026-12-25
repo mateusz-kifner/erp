@@ -2,12 +2,26 @@
 // sender name + time + body (plain text, escaped by React — no markdown
 // in v1), own messages right-aligned.
 //
+// 6.5 B2 (plan C2/A2): the hand-rolled bubble divs become the app-local
+// `Bubble` primitive (registry radix-vega — landed in B1): own =
+// `variant="default" align="end"`, other = `variant="muted" align="start"`.
+// The sender-name + timestamp rows stay inside `BubbleContent`; the
+// pending opacity stays (on the Bubble root). Recorded visual deltas
+// (plan §8 risk 2 — "near-exact parity"): `rounded-2xl` → `rounded-xl`
+// (BubbleContent), the `rounded-br-sm`/`rounded-bl-sm` tail corners drop,
+// `leading-relaxed` arrives; tokens identical (primary/muted). The old
+// per-row flex alignment wrapper is gone — Bubble's `data-align`
+// self-end/self-start does the alignment inside the thread's flex-col
+// container (ConversationThread unchanged, plan §7.2).
+//
 // Optimistic pending sends render at reduced opacity with a clock hint
 // until the server echo replaces them (design §7.2 / stage-B notes:
 // delivery is at-least-once, dedupe by id).
 import { useTranslation } from "@bluevoid/i18n"
 import { IconClock } from "@tabler/icons-react"
 import { cn } from "@/utils/cn"
+
+import { Bubble, BubbleContent } from "@/components/ui/Bubble"
 
 import type { ChatThreadItem } from "./chatTypes"
 import { formatChatTime } from "./chatTime"
@@ -29,19 +43,13 @@ function MessageItem({
   const t = useTranslation()
 
   return (
-    <div
-      className={cn("flex", isOwn ? "justify-end" : "justify-start")}
+    <Bubble
       data-message-key={item.key}
+      variant={isOwn ? "default" : "muted"}
+      align={isOwn ? "end" : "start"}
+      className={cn("md:max-w-[70%]", item.pending && "opacity-60")}
     >
-      <div
-        className={cn(
-          "max-w-[80%] rounded-2xl px-3 py-2 text-sm md:max-w-[70%]",
-          isOwn
-            ? "rounded-br-sm bg-primary text-primary-foreground"
-            : "rounded-bl-sm bg-muted",
-          item.pending && "opacity-60"
-        )}
-      >
+      <BubbleContent>
         {showSenderName && !isOwn && (
           <div className="mb-0.5 text-xs font-semibold text-foreground/80">
             {senderName}
@@ -57,8 +65,8 @@ function MessageItem({
           {item.pending && <IconClock className="h-3 w-3" aria-hidden />}
           {formatChatTime(item.createdAt, t.chat.today)}
         </div>
-      </div>
-    </div>
+      </BubbleContent>
+    </Bubble>
   )
 }
 
