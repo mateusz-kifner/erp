@@ -27,6 +27,8 @@ import {
 
 import { NAVIGATION_TARGETS } from "./shortcuts"
 
+import { useShortcutsSections } from "./ShortcutsProvider"
+
 interface ShortcutsHelpDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -70,6 +72,7 @@ export function ShortcutsHelpDialog({
   onOpenChange,
 }: ShortcutsHelpDialogProps) {
   const t = useTranslation()
+  const sections = useShortcutsSections()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
@@ -101,6 +104,23 @@ export function ShortcutsHelpDialog({
             </p>
           </div>
         </div>
+        {/* Page-scoped sections (step 6.4 S14): a mounted page contributes
+            its binding table here — the app layer's rows above stay the
+            single source for the app-wide keys. */}
+        {sections.map(({ id, section }) => (
+          <div key={id} className="mt-6">
+            <SectionHeading>{section.label(t)}</SectionHeading>
+            <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+              {section.rows.map((row) => (
+                <ShortcutRow
+                  key={row.keys.join("+")}
+                  keys={row.keys}
+                  label={row.label(t)}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
       </DialogContent>
     </Dialog>
   )

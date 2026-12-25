@@ -109,6 +109,37 @@ export interface NavigationTarget {
   readonly label: (t: TranslationDictionary) => string
 }
 
+// ---------------------------------------------------------------------------
+// Page-scoped cheat-sheet sections (step 6.4 S14)
+// ---------------------------------------------------------------------------
+
+/**
+ * One cheat-sheet row a PAGE contributes while it is mounted: the key
+ * cluster as displayed (`["j"]`, `["Enter"]`, …) + its label function
+ * (the NAVIGATION_TARGETS pattern — the i18n dictionary, typed at compile
+ * time). The rows are DISPLAY data only: the page's own matcher owns the
+ * bindings; a section can never add or steal a key from the app layer.
+ */
+export interface ScopedShortcutRow {
+  readonly keys: readonly string[]
+  readonly label: (t: TranslationDictionary) => string
+}
+
+/**
+ * A page-scoped section of the "?" cheat-sheet (step 6.4 S14's composition
+ * with 6.9): pages REGISTER a section while mounted (the provider's command
+ * registry pattern — last registration wins for a duplicate id, unmount
+ * removes only the caller's own); the app-wide dialog renders the registered
+ * sections below its own two columns. The app layer keeps owning EVERY key
+ * (Alt-combos, "/", "?") — mail-style pages contribute discoverability, not
+ * bindings; their scoped matcher consumes keys before this layer sees them
+ * (the defaultPrevented first-consumer rule, pinned in the collision matrix).
+ */
+export interface ScopedShortcutSection {
+  readonly label: (t: TranslationDictionary) => string
+  readonly rows: readonly ScopedShortcutRow[]
+}
+
 /**
  * The ten sections, in the operator's 6.9 list order (recorded: the operator
  * listed them tasks-first; the nav rail's visual order differs and carries
