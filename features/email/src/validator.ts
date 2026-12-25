@@ -6,7 +6,7 @@
 // override wrappers are needed here.
 import { email_credentials } from "./schema";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
-import type { z } from "zod";
+import { z } from "zod";
 import { idRequiredZodSchema } from "@bluevoid/trpc";
 
 export const selectEmailCredentialZodSchema =
@@ -28,3 +28,56 @@ export type NewEmailCredential = z.infer<typeof insertEmailCredentialZodSchema>;
 export type UpdatedEmailCredential = z.infer<
   typeof updateEmailCredentialZodSchema
 >;
+
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S6 — the send pipeline input (plan §7 row S6: zod
+// boundary for the compose payload; §2 row 32: compose v1 is To-only
+// with plain addresses — display names / cc / bcc land with the
+// address-table follow-up, so the boundary stays strict).
+// ---------------------------------------------------------------------------
+
+/**
+ * Body cap — best judgment (the plan specifies none; recorded). The DB
+ * columns are unbounded text; the cap protects the transport against a
+ * runaway payload while staying far above any real compose body.
+ */
+const MAX_BODY_LENGTH = 1_000_000;
+
+/**
+ * Recipient cap — best judgment (recorded). The joined header must fit
+ * the varchar(255) `to` column (§8 risk 5 keeps the legacy column
+ * shape), and 10 plain addresses already leave little room for display
+ * names the v1 boundary does not accept.
+ */
+const MAX_TO_ADDRESSES = 10;
+
+export const sendEmailZodSchema = z
+  .object({
+    credentialId: z.number().int(),
+    // Validated addresses (zod 4 `z.email()`, the features/user
+    // precedent), joined server-side with ", " for the To header and
+    // the `to` column; the join is bounded to the column width.
+    to: z
+      .array(z.email().max(255))
+      .min(1)
+      .max(MAX_TO_ADDRESSES)
+      .refine((addresses) => addresses.join(", ").length <= 255, {
+        message: "Recipients exceed the 255-character limit",
+      }),
+    // Empty subject allowed (clients do); bounded to the column width.
+    subject: z.string().max(255),
+    // At least one non-empty body alternative (refine below).
+    html: z.string().max(MAX_BODY_LENGTH).optional(),
+    text: z.string().max(MAX_BODY_LENGTH).optional(),
+    // Reply: the email_messages row being answered. The server derives
+    // In-Reply-To/References from it (S5 handoff rule) — clients never
+    // send raw threading headers.
+    replyToMessageId: z.number().int().positive().optional(),
+  })
+  .refine(
+    (value) =>
+      (value.html !== undefined && value.html.trim() !== "") ||
+      (value.text !== undefined && value.text.trim() !== ""),
+    { message: "At least one of html/text must be non-empty" },
+  );
+export type SendEmailInput = z.infer<typeof sendEmailZodSchema>;

@@ -15,6 +15,16 @@ export * from "./serializer";
 export { emailRouter } from "./router";
 export { default as emailCredentialService } from "./service";
 export { default as IMAPService } from "./imap";
+// Step 6.4 S6: the XOAUTH2 access-token provider seam for the SMTP send
+// transport (§5.3 step 3 consumer side, ./smtp.ts). Stage S11 registers
+// the decrypting provider over `email_oauth_tokens` here (or from its
+// own oauth module — both live in this package); with none registered,
+// oauth2 credentials fail send with a clear PRECONDITION_FAILED instead
+// of silently falling back to the empty password column.
+export {
+  registerSmtpAccessTokenProvider,
+  type SmtpAccessTokenProvider,
+} from "./smtp";
 // Step 6.4 S3: the best-effort IMAP STORE/MOVE implementation the
 // email-message flag mutations invoke through the serverOps seam
 // (registered once from the root router aggregation).

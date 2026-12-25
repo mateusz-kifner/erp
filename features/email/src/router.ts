@@ -14,11 +14,19 @@
 // `createImapClient()` below. Behavior is identical (same queries, same
 // NOT_FOUND error, same client options, same per-call client lifecycle —
 // every IMAPService function connects/logouts its own client).
+//
+// Step 6.4 stage S6 (docs/step6-email-modernization-plan.md §7 row S6)
+// adds the SEND pipeline — the `send` mutation mounts HERE (this router,
+// per the plan's S6 Touches column): sending is a credential/transport
+// concern (this feature owns the credentials + the SMTP layer), unlike
+// the S2–S5 message-store procedures on emailMessageRouter. See
+// ./send.ts for the pipeline and ./smtp.ts for the transport.
 import { getDb } from "@bluevoid/db";
 import { users } from "@bluevoid/user/schema";
 import { employeeProcedure, router } from "@bluevoid/trpc";
 
 import IMAPService from "./imap";
+import { sendComposedEmail } from "./send";
 import { toPublicEmailCredential } from "./serializer";
 
 import { TRPCError } from "@trpc/server";
@@ -26,7 +34,7 @@ import { eq } from "drizzle-orm";
 import { ImapFlow } from "imapflow";
 import Logger from "js-logger";
 import { z } from "zod";
-import type { EmailCredential } from "./validator";
+import { sendEmailZodSchema, type EmailCredential } from "./validator";
 
 async function getImapAuth(currentUserId: string, credentialId: number) {
   const db = getDb();
@@ -187,4 +195,18 @@ export const emailRouter = router({
         //  skip
       );
     }),
+
+  // -------------------------------------------------------------------------
+  // Step 6.4 S6 — the send pipeline (plan §7 row S6). The plan's
+  // shorthand is `email.send`; the pipeline itself lives in ./send.ts
+  // (authorize the credential => thread headers per the S5 handoff rule
+  // => SMTP send => Sent-row insert => best-effort IMAP APPEND).
+  // employeeProcedure-gated like every other procedure here.
+  // -------------------------------------------------------------------------
+
+  send: employeeProcedure
+    .input(sendEmailZodSchema)
+    .mutation(async ({ ctx, input }) =>
+      sendComposedEmail({ currentUserId: ctx.session.user.id, ...input }),
+    ),
 });
