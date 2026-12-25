@@ -27,6 +27,13 @@
 // — `thread` (the sibling query over thread_key) and `listThreads`
 // (the thread-grouped list: latest member + count per conversation).
 // Pure DB queries over the S1/S2 thread columns; no seam involvement.
+//
+// Step 6.4 stage S7 (same §7 table, row S7) adds the draft lifecycle —
+// `saveDraft` (the upsert behind compose + autosave), `listDrafts` (the
+// Drafts-folder list) and `discardDraft` (the delete; also the send
+// pipeline's consumption op — features/email's send calls it after the
+// Sent row persists). Pure DB rows (mailbox='Drafts', §3.2 DB-only); no
+// seam involvement, no Message-ID until send assigns one.
 import { email_messages } from "./schema";
 import {
   updateEmailMessageZodSchema,
@@ -41,6 +48,9 @@ import {
   permanentDeleteZodSchema,
   threadZodSchema,
   listThreadsZodSchema,
+  saveDraftZodSchema,
+  listDraftsZodSchema,
+  discardDraftZodSchema,
 } from "./validator";
 import {
   createProcedureOldSearch,
@@ -301,5 +311,49 @@ export const emailMessageRouter = router({
         limit: input.limit,
         cursor: input.cursor,
       });
+    }),
+
+  // -------------------------------------------------------------------------
+  // Step 6.4 S7 — drafts (plan §7 row S7: `email.saveDraft` (upsert by
+  // id, mailbox='Drafts'), `email.listDrafts`, `email.discardDraft`;
+  // §4.4 autosave/restore/send-consumes-draft; §3.2 DB-only drafts).
+  // Pure DB rows — no serverOps seam (drafts never exist on an IMAP
+  // server in v1). The send pipeline consumes a draft on success by
+  // calling emailMessageService.discardDraft (features/email ./send.ts).
+  // -------------------------------------------------------------------------
+
+  saveDraft: employeeProcedure
+    .input(saveDraftZodSchema)
+    .mutation(async ({ ctx, input }) =>
+      emailMessageService.saveDraft({
+        currentUserId: ctx.session.user.id,
+        ...input,
+      }),
+    ),
+
+  listDrafts: employeeProcedure
+    .input(listDraftsZodSchema)
+    .query(async ({ ctx, input }) => {
+      const clientUsers =
+        await emailMessageService.getAccessibleClientUsers(
+          ctx.session.user.id,
+        );
+      return await emailMessageService.listDrafts({
+        currentUserId: ctx.session.user.id,
+        clientUsers,
+        credentialId: input.credentialId,
+        limit: input.limit,
+        cursor: input.cursor,
+      });
+    }),
+
+  discardDraft: employeeProcedure
+    .input(discardDraftZodSchema)
+    .mutation(async ({ ctx, input }) => {
+      const clientUsers =
+        await emailMessageService.getAccessibleClientUsers(
+          ctx.session.user.id,
+        );
+      return await emailMessageService.discardDraft(input.id, clientUsers);
     }),
 });

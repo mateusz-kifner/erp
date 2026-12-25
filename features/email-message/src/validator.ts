@@ -177,3 +177,74 @@ export type ThreadInput = z.infer<typeof threadZodSchema>;
 // not a copy — the two lists cannot drift apart.
 export const listThreadsZodSchema = listEmailMessagesZodSchema;
 export type ListThreadsInput = ListEmailMessagesInput;
+
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S7 — drafts (plan §7 row S7: `email.saveDraft` (upsert by
+// id, mailbox='Drafts'), `email.listDrafts`, `email.discardDraft`; §4.4
+// "debounced autosave (2 s) + on close ... opening a draft restores
+// fields; sending deletes the draft row"; §3.2 DB-only drafts).
+// ---------------------------------------------------------------------------
+
+/**
+ * Caps mirroring the S6 send boundary (features/email/src/validator.ts):
+ * the same varchar(255) `to`/`subject` column widths and the same
+ * best-judgment 1 MB body cap. Duplicated rather than imported because
+ * the workspace dependency runs email → email-message; both files record
+ * the shared source.
+ */
+const MAX_BODY_LENGTH = 1_000_000;
+const MAX_TO_ADDRESSES = 10;
+
+export const saveDraftZodSchema = z.object({
+  // The upsert key (§7 row S7): absent => create a new draft; present =>
+  // overwrite THAT draft — the autosave path (§4.4: the client debounces
+  // and re-saves the same row; the server side is exactly this overwrite,
+  // the plan's proof column "upsert semantics, autosave overwrite").
+  id: z.number().int().positive().optional(),
+  // The mailbox account the draft belongs to (assignment-checked like
+  // send's credential gate — the row's client_user is derived from it,
+  // §3.2's Sent-row pattern applied to Drafts).
+  credentialId: z.number().int(),
+  // Recipients: DELIBERATELY loose strings, not z.email() — autosave
+  // fires while the user is still typing ("john@" must survive a save),
+  // and the send boundary re-validates format at send time (§2 row 32:
+  // v1 is To-only). The count cap and the joined-width cap (the varchar
+  // column) still apply; the service trims + drops empties + joins ", ".
+  to: z
+    .array(z.string().max(255))
+    .max(MAX_TO_ADDRESSES)
+    .refine((addresses) => addresses.join(", ").length <= 255, {
+      message: "Recipients exceed the 255-character limit",
+    })
+    .optional(),
+  // Empty subject allowed (drafts start empty); bounded to the column.
+  subject: z.string().max(255).optional(),
+  // Bodies: same cap as send, but NO "at least one non-empty" refine —
+  // a draft may legitimately be empty (unlike a send).
+  html: z.string().max(MAX_BODY_LENGTH).optional(),
+  text: z.string().max(MAX_BODY_LENGTH).optional(),
+  // Optional reply context (§4.4's carry rule): the row being answered.
+  // The server derives In-Reply-To/References + thread_key from it (the
+  // S5 handoff rule via threading.ts's buildReplyHeaders) — clients never
+  // send raw threading headers (the S6 send-boundary doctrine).
+  replyToMessageId: z.number().int().positive().optional(),
+});
+export type SaveDraftInput = z.infer<typeof saveDraftZodSchema>;
+
+export const listDraftsZodSchema = z.object({
+  // Optional account filter (the per-credential drafts view); absent =
+  // every assigned account's drafts. An unassigned credential id is
+  // NOT_FOUND (the send-boundary existence hiding).
+  credentialId: z.number().int().optional(),
+  // Same vocabulary as the S2 list: limit 1-100 default 50, {date, id}
+  // keyset cursor (draft date = last-saved, so the list orders by
+  // most-recently-edited — recorded).
+  limit: z.number().int().min(1).max(100).default(50),
+  cursor: emailListCursorZodSchema.nullable().optional(),
+});
+export type ListDraftsInput = z.infer<typeof listDraftsZodSchema>;
+
+export const discardDraftZodSchema = z.object({
+  id: z.number().int(),
+});
+export type DiscardDraftInput = z.infer<typeof discardDraftZodSchema>;

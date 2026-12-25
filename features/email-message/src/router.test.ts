@@ -1,5 +1,5 @@
 // Offline unit tests for the email-message router surface (step 6.4
-// stages S2 + S3 + S4). No database: the procedure mounting (createCaller
+// stages S2 + S3 + S4 + S7). No database: the procedure mounting (createCaller
 // shape, chat precedent) and the zod input boundaries (defaults,
 // limits, cursor shape, search-required-query; S3: the flag-mutation
 // inputs and the bulkAction op/mailbox coupling; S4: the folder
@@ -13,12 +13,15 @@ import { describe, expect, it } from "vitest";
 import { emailMessageRouter } from "./router";
 import {
   bulkActionZodSchema,
+  discardDraftZodSchema,
   emailListCursorZodSchema,
+  listDraftsZodSchema,
   listEmailMessagesZodSchema,
   listThreadsZodSchema,
   moveMessageZodSchema,
   permanentDeleteZodSchema,
   restoreZodSchema,
+  saveDraftZodSchema,
   searchEmailMessagesZodSchema,
   setSeenZodSchema,
   setStarredZodSchema,
@@ -64,6 +67,12 @@ describe("emailMessageRouter surface", () => {
   it("mounts the step 6.4 S5 threading read API", () => {
     expect(typeof caller.thread).toBe("function");
     expect(typeof caller.listThreads).toBe("function");
+  });
+
+  it("mounts the step 6.4 S7 draft lifecycle", () => {
+    expect(typeof caller.saveDraft).toBe("function");
+    expect(typeof caller.listDrafts).toBe("function");
+    expect(typeof caller.discardDraft).toBe("function");
   });
 });
 
@@ -262,5 +271,96 @@ describe("listThreadsZodSchema", () => {
     const parsed = listThreadsZodSchema.parse({});
     expect(parsed.mailbox).toBe("INBOX");
     expect(parsed.limit).toBe(50);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Step 6.4 S7 — draft lifecycle input boundaries (plan §7 row S7).
+// ---------------------------------------------------------------------------
+
+describe("saveDraftZodSchema", () => {
+  it("accepts the minimal payload — a draft may be empty (unlike send)", () => {
+    // No recipients, no subject, no bodies: a brand-new compose state.
+    expect(saveDraftZodSchema.parse({ credentialId: 1 })).toEqual({
+      credentialId: 1,
+    });
+    // And the full compose state.
+    const full = saveDraftZodSchema.parse({
+      id: 42,
+      credentialId: 1,
+      to: ["client@example.com"],
+      subject: "Re: Kubiki",
+      html: "<p>treść</p>",
+      text: "tresc",
+      replyToMessageId: 7,
+    });
+    expect(full).toMatchObject({ id: 42, credentialId: 1, replyToMessageId: 7 });
+  });
+
+  it("accepts mid-typing recipient strings (autosave fires while typing)", () => {
+    // Deliberately loose: NOT z.email() — "john@" must survive a save;
+    // the send boundary re-validates format at send time.
+    const parsed = saveDraftZodSchema.parse({
+      credentialId: 1,
+      to: ["john@", "anna@example.com"],
+    });
+    expect(parsed.to).toEqual(["john@", "anna@example.com"]);
+  });
+
+  it("bounds recipients to 10 and the joined width to varchar(255)", () => {
+    const many = Array.from({ length: 11 }, (_, i) => `user${i}@example.com`);
+    expect(() => saveDraftZodSchema.parse({ credentialId: 1, to: many })).toThrow();
+    const longAddresses = Array.from(
+      { length: 10 },
+      (_, i) => `${"a".repeat(24)}${i}@example.com`,
+    );
+    expect(longAddresses.join(", ").length).toBeGreaterThan(255);
+    expect(() =>
+      saveDraftZodSchema.parse({ credentialId: 1, to: longAddresses }),
+    ).toThrow();
+  });
+
+  it("bounds the subject to the column width and the bodies to the cap", () => {
+    expect(() =>
+      saveDraftZodSchema.parse({ credentialId: 1, subject: "x".repeat(256) }),
+    ).toThrow();
+    saveDraftZodSchema.parse({ credentialId: 1, subject: "x".repeat(255) });
+    expect(() =>
+      saveDraftZodSchema.parse({ credentialId: 1, html: "x".repeat(1_000_001) }),
+    ).toThrow();
+    saveDraftZodSchema.parse({ credentialId: 1, text: "x".repeat(1_000_000) });
+  });
+
+  it("requires the upsert id and replyToMessageId to be positive integers when given", () => {
+    expect(() => saveDraftZodSchema.parse({ credentialId: 1, id: 0 })).toThrow();
+    expect(() =>
+      saveDraftZodSchema.parse({ credentialId: 1, id: 1.5 }),
+    ).toThrow();
+    expect(() =>
+      saveDraftZodSchema.parse({ credentialId: 1, replyToMessageId: -1 }),
+    ).toThrow();
+    expect(() => saveDraftZodSchema.parse({})).toThrow(); // credentialId required
+  });
+});
+
+describe("listDraftsZodSchema", () => {
+  it("defaults like the S2 list and carries the optional account filter", () => {
+    const parsed = listDraftsZodSchema.parse({});
+    expect(parsed.limit).toBe(50);
+    expect(parsed.credentialId).toBeUndefined();
+    expect(parsed.cursor).toBeUndefined();
+    expect(() => listDraftsZodSchema.parse({ limit: 0 })).toThrow();
+    expect(() => listDraftsZodSchema.parse({ limit: 101 })).toThrow();
+    expect(listDraftsZodSchema.parse({ credentialId: 3 }).credentialId).toBe(3);
+    expect(() => listDraftsZodSchema.parse({ credentialId: 1.5 })).toThrow();
+  });
+});
+
+describe("discardDraftZodSchema", () => {
+  it("requires an integer id", () => {
+    expect(discardDraftZodSchema.parse({ id: 7 })).toEqual({ id: 7 });
+    expect(() => discardDraftZodSchema.parse({})).toThrow();
+    expect(() => discardDraftZodSchema.parse({ id: "7" })).toThrow();
+    expect(() => discardDraftZodSchema.parse({ id: 1.5 })).toThrow();
   });
 });

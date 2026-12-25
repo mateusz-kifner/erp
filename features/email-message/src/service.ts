@@ -21,6 +21,10 @@
 // thread-grouped list: latest member + count + unread per conversation,
 // one window-function pass). Both inherit the S2 scoping + the S2
 // thread-key rule (./threading.ts).
+// Step 6.4 stage S7 (same plan, §7 row S7, §3.2 Drafts, §4.4 compose
+// drafts) adds the draft lifecycle: saveDraft (the upsert behind compose
+// + autosave), listDrafts (the Drafts-folder list) and discardDraft (the
+// delete — also the send pipeline's consumption op).
 import { getDb, type DB } from "@bluevoid/db";
 import {
   email_credentials,
@@ -54,6 +58,7 @@ import {
   type EmailFlagChanges,
   type EmailServerOpTarget,
 } from "./serverOps";
+import { buildReplyHeaders, deriveThreadKey } from "./threading";
 
 type DBType = DB;
 
@@ -888,6 +893,353 @@ async function permanentDelete(
   return { deleted: deleted.length };
 }
 
+// ---------------------------------------------------------------------------
+// Step 6.4 stage S7 — drafts (plan §7 row S7: `email.saveDraft` (upsert
+// by id, mailbox='Drafts'), `email.listDrafts`, `email.discardDraft`;
+// §3.2 DB-only Drafts; §4.4 "debounced autosave (2 s) + on close ...
+// opening a draft restores fields; sending deletes the draft row").
+//
+// A draft is an email_messages row with mailbox='Drafts': no Message-ID
+// until send assigns one (its thread key falls back to normalizeSubject —
+// the seeded draft's exact shape, §3.1's third branch), no uid (DB-only:
+// the server Drafts APPEND is deferred with two-way sync, §3.2), and
+// client_user = the credential's account user (the §3.2 Sent-row pattern).
+// Nothing here talks IMAP — drafts never exist on a server in v1. The
+// send pipeline (features/email ./send.ts) consumes a draft on success by
+// calling discardDraft (§4.4).
+// ---------------------------------------------------------------------------
+
+/** The DB-side system folder every draft lives in (§3.2). */
+const DRAFTS_MAILBOX = "Drafts";
+
+export interface SaveDraftOptions {
+  currentUserId: string;
+  /** The upsert key: absent => create, present => overwrite that draft. */
+  id?: number;
+  credentialId: number;
+  to?: string[];
+  subject?: string;
+  html?: string;
+  text?: string;
+  replyToMessageId?: number;
+}
+
+/**
+ * Resolve a credential ASSIGNED to the caller — the send pipeline's gate
+ * shape (same NOT_FOUND + message; existence hidden). Draft rows derive
+ * their client_user/from from it, so an unassigned credential can never
+ * back a draft.
+ */
+async function getAssignedCredential(
+  currentUserId: string,
+  credentialId: number,
+): Promise<{ id: number; user: string | null }> {
+  const db = getDb();
+  const [row] = await db
+    .select({ id: email_credentials.id, user: email_credentials.user })
+    .from(email_credentials)
+    .innerJoin(
+      email_credentials_to_users,
+      eq(email_credentials_to_users.emailCredentialsId, email_credentials.id),
+    )
+    .where(
+      and(
+        eq(email_credentials.id, credentialId),
+        eq(email_credentials_to_users.userId, currentUserId),
+      ),
+    );
+  if (!row)
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "emailCredentials not found",
+    });
+  return row;
+}
+
+/**
+ * The draft's threading columns (the §4.4 carry rule). With a reply
+ * target: In-Reply-To/References via the shared S5-handoff rule
+ * (threading.ts's buildReplyHeaders — the SAME derivation the send path
+ * applies) and thread_key = the first reference (the draft groups into
+ * the thread it answers). Without one: the plain subject fallback —
+ * normalizeSubject (the seeded draft's shape; null for an empty subject,
+ * so the S5 keyless-singleton rule applies). Targets resolve under the
+ * caller's credential scoping — foreign/unknown => NOT_FOUND (the S2
+ * existence hiding; recorded: an autosave whose target was permanently
+ * deleted fails loudly rather than silently keeping stale threading).
+ */
+async function resolveDraftThreading(
+  currentUserId: string,
+  replyToMessageId: number | undefined,
+  subject: string | null | undefined,
+): Promise<{
+  inReplyTo: string | null;
+  messageReferences: string | null;
+  threadKey: string | null;
+}> {
+  if (replyToMessageId === undefined) {
+    return {
+      inReplyTo: null,
+      messageReferences: null,
+      threadKey: deriveThreadKey({ subject }),
+    };
+  }
+  const clientUsers = await getAccessibleClientUsers(currentUserId);
+  const db = getDb();
+  const target =
+    clientUsers.length === 0
+      ? undefined
+      : await db.query.email_messages.findFirst({
+          where: and(
+            eq(email_messages.id, replyToMessageId),
+            inArray(email_messages.clientUser, clientUsers),
+          ),
+        });
+  if (!target)
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "emailMessage not found",
+    });
+  const { inReplyTo, references } = buildReplyHeaders(target);
+  return {
+    inReplyTo,
+    messageReferences: references.length > 0 ? references.join(" ") : null,
+    threadKey: deriveThreadKey({
+      messageReferences: references,
+      // A draft has no own Message-ID — the references (or the subject
+      // fallback when the target carried neither) carry the key.
+      messageId: null,
+      subject,
+    }),
+  };
+}
+
+/**
+ * `saveDraft` — the upsert behind compose + autosave (§4.4). Create: a
+ * new Drafts row (client_user/from from the assigned credential,
+ * date = now, no Message-ID, threading per resolveDraftThreading).
+ * Update (id given): PATCH semantics — only the fields present in the
+ * input are overwritten (autosave sends the full compose state every
+ * time, but a partial save never blanks what it omits — the plan's
+ * "autosave overwrite" is exactly the repeated-same-id case); the row
+ * must resolve under the caller's scoping AND still be in Drafts
+ * (foreign/unknown/non-draft => NOT_FOUND — a draft id can never
+ * overwrite an INBOX/Sent row). Ownership follows the input
+ * credentialId (the row re-stamps client_user/from when the caller
+ * passes a different ASSIGNED account; an unassigned one 404s before any
+ * write). date = now on every save: the drafts list orders by
+ * last-edited (recorded).
+ */
+async function saveDraft(options: SaveDraftOptions): Promise<EmailMessage> {
+  const db = getDb();
+  const credential = await getAssignedCredential(
+    options.currentUserId,
+    options.credentialId,
+  );
+  const date = new Date();
+
+  // Recipients: trim, drop empties, join ", " (the `to` column / To-
+  // header shape). Absent => keep the existing value (update); an
+  // empty/cleared list => null.
+  let toColumn: string | null | undefined;
+  if (options.to !== undefined) {
+    const joined = options.to
+      .map((address) => address.trim())
+      .filter(Boolean)
+      .join(", ");
+    toColumn = joined === "" ? null : joined;
+  }
+
+  if (options.id === undefined) {
+    // ── create ──
+    const threading = await resolveDraftThreading(
+      options.currentUserId,
+      options.replyToMessageId,
+      options.subject,
+    );
+    const [created] = await db
+      .insert(email_messages)
+      .values({
+        subject: options.subject ?? null,
+        from: credential.user ?? "",
+        to: toColumn ?? null,
+        date,
+        html: options.html ?? null,
+        text: options.text ?? null,
+        // No Message-ID on drafts — send assigns one (§4.4). The seeded
+        // draft carries the same shape (S1b).
+        messageId: null,
+        mailbox: DRAFTS_MAILBOX,
+        clientUser: credential.user ?? null,
+        inReplyTo: threading.inReplyTo,
+        messageReferences: threading.messageReferences,
+        threadKey: threading.threadKey,
+        seen: false,
+        starred: false,
+        createdById: options.currentUserId,
+        updatedById: options.currentUserId,
+      })
+      .returning();
+    if (!created)
+      throw new Error("[email-message] Could not create the draft row");
+    return created;
+  }
+
+  // ── update (autosave overwrite; PATCH semantics) ──
+  const clientUsers = await getAccessibleClientUsers(options.currentUserId);
+  const [existing] = await db
+    .select()
+    .from(email_messages)
+    .where(
+      and(
+        eq(email_messages.id, options.id),
+        eq(email_messages.mailbox, DRAFTS_MAILBOX),
+        inArray(email_messages.clientUser, clientUsers),
+      ),
+    );
+  if (!existing) throw messageNotFound();
+
+  // Effective subject (PATCH: absent => keep the stored value).
+  const effectiveSubject =
+    options.subject !== undefined ? options.subject : existing.subject;
+
+  // Threading: an explicit replyToMessageId re-derives the columns (the
+  // §4.4 carry rule); otherwise the stored chain is kept and the key is
+  // recomputed — references (when present) dominate the subject, so a
+  // reply draft's key stays stable across subject edits.
+  let inReplyTo: string | null;
+  let messageReferences: string | null;
+  if (options.replyToMessageId !== undefined) {
+    const derived = await resolveDraftThreading(
+      options.currentUserId,
+      options.replyToMessageId,
+      effectiveSubject,
+    );
+    inReplyTo = derived.inReplyTo;
+    messageReferences = derived.messageReferences;
+  } else {
+    inReplyTo = existing.inReplyTo;
+    messageReferences = existing.messageReferences;
+  }
+  const threadKey = deriveThreadKey({
+    messageReferences,
+    messageId: null,
+    subject: effectiveSubject,
+  });
+
+  const [updated] = await db
+    .update(email_messages)
+    .set({
+      ...(options.subject !== undefined ? { subject: options.subject } : {}),
+      ...(toColumn !== undefined ? { to: toColumn } : {}),
+      ...(options.html !== undefined ? { html: options.html } : {}),
+      ...(options.text !== undefined ? { text: options.text } : {}),
+      from: credential.user ?? "",
+      clientUser: credential.user ?? null,
+      date,
+      inReplyTo,
+      messageReferences,
+      threadKey,
+      updatedAt: date,
+      updatedById: options.currentUserId,
+    })
+    .where(eq(email_messages.id, options.id))
+    .returning();
+  if (!updated) throw messageNotFound();
+  return updated;
+}
+
+export interface ListDraftsOptions {
+  currentUserId: string;
+  /** From getAccessibleClientUsers; empty => empty page (no query). */
+  clientUsers: string[];
+  /** Assigned-credential filter; unassigned => NOT_FOUND. */
+  credentialId?: number;
+  limit: number;
+  cursor?: EmailListCursor | null;
+}
+
+/**
+ * `listDrafts` — the Drafts-folder list (§7 row S7). Reuses the S2 list
+ * machinery (listMessages) with the mailbox pinned to 'Drafts': the same
+ * list-item shape (snippet + hasAttachment, NO full bodies — the S2
+ * payload discipline; compose restores a draft through the existing
+ * getMessage), the same keyset pagination, ordered by date DESC — the
+ * draft date is the last-saved time, so the list orders by
+ * most-recently-edited first (recorded). The optional credentialId
+ * narrows to one assigned account (the per-account drafts view); an
+ * unassigned id => NOT_FOUND (the send-boundary existence hiding).
+ */
+async function listDrafts(
+  options: ListDraftsOptions,
+): Promise<{ messages: EmailListItem[]; hasMore: boolean }> {
+  const { clientUsers, limit, cursor } = options;
+  if (clientUsers.length === 0) return { messages: [], hasMore: false };
+
+  let scopedClientUsers = clientUsers;
+  if (options.credentialId !== undefined) {
+    const credential = await getAssignedCredential(
+      options.currentUserId,
+      options.credentialId,
+    );
+    // The credential's own account — draft rows never carry a null
+    // client_user, so the filter resolves to exactly that user.
+    scopedClientUsers = credential.user === null ? [] : [credential.user];
+  }
+
+  return listMessages({
+    clientUsers: scopedClientUsers,
+    mailbox: DRAFTS_MAILBOX,
+    limit,
+    cursor,
+  });
+}
+
+/**
+ * `discardDraft(id)` — delete one draft row (§7 row S7). Scoped +
+ * Drafts-pinned: a foreign/unknown id or an id that is NOT in Drafts =>
+ * NOT_FOUND (the S2 existence hiding; the invariant "discard only
+ * discards drafts" — an INBOX/Sent row can never be discarded through
+ * it). The purge is FK-ordered (the permanentDelete shape: join rows
+ * first, then the message — a draft that ever carries attachment joins
+ * must not strand them); referenced `files` rows are kept (the legacy
+ * deleteById / S4 parity). No server ops: drafts are DB-only in v1
+ * (§3.2 — no uid, no IMAP counterpart). The send pipeline calls this as
+ * its consumption op (§4.4 "sending deletes the draft row").
+ */
+async function discardDraft(
+  id: number,
+  clientUsers: string[],
+): Promise<EmailMessage> {
+  if (clientUsers.length === 0) throw messageNotFound();
+  const db = getDb();
+  const [row] = await db
+    .select()
+    .from(email_messages)
+    .where(
+      and(
+        eq(email_messages.id, id),
+        eq(email_messages.mailbox, DRAFTS_MAILBOX),
+        inArray(email_messages.clientUser, clientUsers),
+      ),
+    );
+  if (!row) throw messageNotFound();
+
+  // FK order (the permanentDelete shape): join rows first, then the row.
+  await db
+    .delete(orders_to_email_messages)
+    .where(eq(orders_to_email_messages.emailMessageId, id));
+  await db
+    .delete(email_messages_to_files)
+    .where(eq(email_messages_to_files.emailMessageId, id));
+  const [deleted] = await db
+    .delete(email_messages)
+    .where(eq(email_messages.id, id))
+    .returning();
+  if (!deleted) throw messageNotFound();
+  return deleted;
+}
+
 const emailMessageService = {
   getById,
   getManyByIds,
@@ -910,6 +1262,10 @@ const emailMessageService = {
   // Step 6.4 S5 (threading).
   getThread,
   listThreadSummaries,
+  // Step 6.4 S7 (drafts).
+  saveDraft,
+  listDrafts,
+  discardDraft,
 };
 
 export default emailMessageService;
