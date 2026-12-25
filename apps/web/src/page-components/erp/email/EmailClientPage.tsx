@@ -36,8 +36,10 @@ import {
   SheetTitle,
 } from "@/components/ui/Sheet"
 import { useIsMobile } from "@/hooks/useIsMobile"
+import { trpc } from "@/lib/trpc"
 import { cn } from "@/utils/cn"
 
+import EmailCompose, { type ComposeIntent } from "./EmailCompose"
 import EmailListPane from "./EmailListPane"
 import EmailReadingPane from "./EmailReadingPane"
 import EmailSidebar from "./EmailSidebar"
@@ -66,8 +68,13 @@ function EmailClientPage({
 }: EmailClientPageProps) {
   const t = useTranslation()
   const navigate = useNavigate()
+  const utils = trpc.useUtils()
   const isMobile = useIsMobile()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  // S13: the compose overlay's intent (null = closed). The overlay is
+  // conditionally mounted, so every open is a fresh component (fresh
+  // prefill/autosave state) and there is no SSR surface for it.
+  const [composeIntent, setComposeIntent] = useState<ComposeIntent | null>(null)
 
   const user = String(emailConfig.user)
   const encodedMailbox = mailbox.replace("/", "-")
@@ -80,10 +87,30 @@ function EmailClientPage({
   }
 
   const selectMessage = (id: number) => {
+    // S13 (§4.4): a Drafts row opens the compose overlay in draft mode
+    // (restoring the fields) instead of navigating to the reading pane —
+    // drafts are compose state, not reading material.
+    if (mailbox === "Drafts") {
+      setComposeIntent({ mode: "draft", messageId: id })
+      return
+    }
     void navigate({
       to: "/erp/email/$user/$mailbox/$uid",
       params: { user, mailbox: encodedMailbox, uid: String(id) },
     })
+  }
+
+  const openReply = (mode: "reply" | "replyAll" | "forward") => {
+    if (selectedMessageId === null) return
+    setComposeIntent({ mode, messageId: selectedMessageId })
+  }
+
+  const closeCompose = () => {
+    setComposeIntent(null)
+    // The overlay may have created/updated draft rows (autosave,
+    // close-flush, send-consumption) — refresh every emailMessage-keyed
+    // query (prefix match, incl. the Starred fan-out's custom key).
+    void utils.emailMessage.invalidate()
   }
 
   const showReading = selectedMessageId !== null
@@ -134,6 +161,7 @@ function EmailClientPage({
             selectedMessageId={selectedMessageId}
             onSelect={selectMessage}
             onOpenSidebar={() => setSidebarOpen(true)}
+            onCompose={() => setComposeIntent({ mode: "new" })}
           />
         </ErrorBoundary>
       </aside>
@@ -153,6 +181,7 @@ function EmailClientPage({
               emailConfig={emailConfig}
               mailbox={mailbox}
               onBack={() => navigateToFolder(mailbox)}
+              onReply={openReply}
             />
           </ErrorBoundary>
         ) : (
@@ -164,6 +193,15 @@ function EmailClientPage({
           </div>
         )}
       </main>
+
+      {/* S13: the compose overlay (§4.4) — conditionally mounted. */}
+      {composeIntent && (
+        <EmailCompose
+          intent={composeIntent}
+          emailConfig={emailConfig}
+          onClose={closeCompose}
+        />
+      )}
     </div>
   )
 }

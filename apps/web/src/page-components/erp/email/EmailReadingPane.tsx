@@ -27,10 +27,13 @@ import DOMPurify from "dompurify"
 import {
   IconAlertTriangle,
   IconArrowLeft,
+  IconCornerUpLeft,
+  IconCornerUpLeftDouble,
   IconDownload,
   IconFile,
   IconLink,
   IconLoader2,
+  IconMailForward,
   IconPhoto,
   IconStarFilled,
 } from "@tabler/icons-react"
@@ -104,6 +107,8 @@ interface EmailReadingPaneProps {
   emailConfig: PublicEmailCredential
   mailbox: string
   onBack: () => void
+  /** S13 (§4.4): opens the compose overlay prefilled for this message. */
+  onReply: (mode: "reply" | "replyAll" | "forward") => void
 }
 
 function EmailReadingPane({
@@ -111,6 +116,7 @@ function EmailReadingPane({
   emailConfig,
   mailbox,
   onBack,
+  onReply,
 }: EmailReadingPaneProps) {
   const t = useTranslation()
 
@@ -327,6 +333,38 @@ function EmailReadingPane({
                   aria-label={t.emailClient.list.starred_flag}
                 />
               )}
+              {/* S13 (§4.4): the reply cluster — reply / reply-all /
+                  forward open the compose overlay (prefill lives there). */}
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={t.emailClient.reading.reply}
+                title={t.emailClient.reading.reply}
+                onClick={() => onReply("reply")}
+              >
+                <IconCornerUpLeft />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={t.emailClient.reading.reply_all}
+                title={t.emailClient.reading.reply_all}
+                onClick={() => onReply("replyAll")}
+              >
+                <IconCornerUpLeftDouble />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={t.emailClient.reading.forward}
+                title={t.emailClient.reading.forward}
+                onClick={() => onReply("forward")}
+              >
+                <IconMailForward />
+              </Button>
               <Dialog open={open} onOpenChange={handleOpenChange}>
                 <DialogTrigger asChild>
                   <Button

@@ -28,6 +28,7 @@ import {
   IconMail,
   IconMenu,
   IconPaperclip,
+  IconPencil,
   IconSearch,
   IconStarFilled,
 } from "@tabler/icons-react"
@@ -90,6 +91,9 @@ interface EmailListPaneProps {
   selectedMessageId: number | null
   onSelect: (id: number) => void
   onOpenSidebar: () => void
+  /** S13 (§4.4/§4.5): opens the compose overlay (toolbar button + the
+   *  empty-state CTA). */
+  onCompose: () => void
 }
 
 function EmailListPane({
@@ -97,6 +101,7 @@ function EmailListPane({
   selectedMessageId,
   onSelect,
   onOpenSidebar,
+  onCompose,
 }: EmailListPaneProps) {
   const t = useTranslation()
   const [query, setQuery] = useState("")
@@ -216,6 +221,17 @@ function EmailListPane({
             className="h-9 rounded-full pr-3 pl-8"
           />
         </div>
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          className="h-9 w-9 shrink-0"
+          aria-label={t.emailClient.compose.title_new}
+          title={t.emailClient.compose.title_new}
+          onClick={onCompose}
+        >
+          <IconPencil />
+        </Button>
       </div>
 
       <div
@@ -255,6 +271,18 @@ function EmailListPane({
               <IconMail className="h-6 w-6 text-muted-foreground" />
             )}
             <p className="text-sm text-muted-foreground">{emptyLabel}</p>
+            {/* §4.5: the per-folder empty state carries the compose CTA
+                (the Starred virtual folder and search results don't). */}
+            {!isStarred && !trimmedQuery && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onCompose}
+              >
+                {t.emailClient.compose.title_new}
+              </Button>
+            )}
           </div>
         ) : (
           <ul>
