@@ -163,6 +163,205 @@ export function createShapeIdFactory(): () => string {
 }
 
 // ---------------------------------------------------------------------------
+// Canvas background paint (TODO 6.14f — discriminated union)
+// ---------------------------------------------------------------------------
+//
+// S5 (6.14a) stored the background as a plain CSS color string. 6.14f adds
+// gradient and image paints, so the field becomes a DISCRIMINATED UNION —
+// every legal state has exactly one shape (illegal states are
+// unrepresentable: a color carries no stops, an image carries no angle).
+// "No fill" has ONE representation: the field absent or null (deliberately
+// NO `{ kind: "none" }` variant — two shapes for one state would be its own
+// illegal state).
+//
+// BACKWARD COMPATIBILITY (recorded judgment): drafts written by ≤6.14a
+// store `background: "#aabbcc"` (a plain string). The union is the INTERNAL
+// shape; legacy strings are normalized AT THE BOUNDARY — persistence.
+// decodeDraft runs every stored document through `normalizeCanvasBackground`
+// (string → color variant; garbage → null), so no user-visible migration and
+// no legacy shape ever reaches the renderer/serializer/commands.
+
+/** A solid CSS color (may carry alpha as #rrggbbaa — the S5 discipline). */
+export interface CanvasColorBackground {
+  kind: "color";
+  color: string;
+}
+
+/**
+ * A two-stop LINEAR gradient (recorded 6.14f judgment: angle + two stops is
+ * the minimal gradient UI that reads as a gradient; no midpoints/radial in
+ * v1). `angle` is in degrees, 0° = left→right (the SVG linearGradient's
+ * default direction — SVG-native, so the export's x1/y1/x2/y2 math needs no
+ * CSS-convention conversion), increasing CLOCKWISE in screen space (y down):
+ * 90° runs top→bottom. The reducer normalizes to [0, 360) on store.
+ */
+export interface CanvasGradientBackground {
+  kind: "gradient";
+  angle: number;
+  /** CSS color at the gradient's start (the x1/y1 end). */
+  from: string;
+  /** CSS color at the gradient's end (the x2/y2 end). */
+  to: string;
+}
+
+/**
+ * Image placement (recorded 6.14f judgment — three SVG-native placements,
+ * no tiling: tile would add pattern plumbing for a niche case, and the three
+ * cover the realistic needs):
+ *   - "cover"   → preserveAspectRatio "xMidYMid slice"  (fills, crops — the
+ *                 CSS background-image default; ALSO the default when a file
+ *                 is picked, recorded)
+ *   - "contain" → preserveAspectRatio "xMidYMid meet"   (whole image, letterboxed)
+ *   - "stretch" → preserveAspectRatio "none"            (fills, distorts)
+ */
+export type CanvasImageFit = "cover" | "contain" | "stretch";
+
+/**
+ * An image paint. `src` is a SELF-CONTAINED source — the UI feeds it data
+ * URIs (recorded 6.14f tradeoff: a data URI inflates the draft ~33% via
+ * base64 and counts against the localStorage quota; the draft writer's
+ * existing quota-failure toast is the honest failure mode. The alternative,
+ * object URLs, do not survive reload — worse than the bloat). Any string the
+ * browser can load is storable; the model does not police it (the UI is the
+ * boundary that produces data URIs).
+ */
+export interface CanvasImageBackground {
+  kind: "image";
+  src: string;
+  fit: CanvasImageFit;
+}
+
+/** The background union — "none" is the field being absent/null, not a variant. */
+export type CanvasBackground =
+  | CanvasColorBackground
+  | CanvasGradientBackground
+  | CanvasImageBackground;
+
+/** The image-fit → SVG preserveAspectRatio mapping (renderer + serializer share it — one authority). */
+export const IMAGE_FIT_PRESERVE_ASPECT_RATIO: Readonly<
+  Record<CanvasImageFit, string>
+> = {
+  cover: "xMidYMid slice",
+  contain: "xMidYMid meet",
+  stretch: "none",
+};
+
+/** Normalize a gradient angle into [0, 360) — non-finite collapses to 0 (recorded). */
+export function normalizeCanvasAngle(angle: number): number {
+  if (!Number.isFinite(angle)) return 0;
+  return ((angle % 360) + 360) % 360;
+}
+
+/**
+ * The boundary normalizer (Boundary Discipline): unknown stored/external data
+ * → the union, or null ("no fill") for anything illegal. Handles the ≤6.14a
+ * legacy shape (a plain color string) plus garbage fields; the fail-safe
+ * direction is the drafts' own rule — garbage discards to no-fill, never
+ * throws, never reaches the rest of the pipeline.
+ */
+export function normalizeCanvasBackground(
+  value: unknown,
+): CanvasBackground | null {
+  // Legacy (≤6.14a drafts): a plain CSS color string.
+  if (typeof value === "string") {
+    return value === "" ? null : { kind: "color", color: value };
+  }
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as {
+    kind?: unknown;
+    color?: unknown;
+    angle?: unknown;
+    from?: unknown;
+    to?: unknown;
+    src?: unknown;
+    fit?: unknown;
+  };
+  switch (v.kind) {
+    case "color":
+      return typeof v.color === "string" && v.color !== ""
+        ? { kind: "color", color: v.color }
+        : null;
+    case "gradient": {
+      if (typeof v.from !== "string" || v.from === "") return null;
+      if (typeof v.to !== "string" || v.to === "") return null;
+      const angle =
+        typeof v.angle === "number" ? normalizeCanvasAngle(v.angle) : 0;
+      return { kind: "gradient", angle, from: v.from, to: v.to };
+    }
+    case "image": {
+      if (typeof v.src !== "string" || v.src === "") return null;
+      const fit: CanvasImageFit =
+        v.fit === "contain" || v.fit === "stretch" ? v.fit : "cover";
+      return { kind: "image", src: v.src, fit };
+    }
+    default:
+      return null; // unknown/missing kind → no fill (fail-safe, as above)
+  }
+}
+
+/**
+ * Deep equality for the union — the reducer's no-op signal (reference
+ * identity cannot detect "the same gradient, new object", which would stack
+ * empty undo entries). Angles compare as STORED (callers normalize first —
+ * the reducer does, via normalizeCanvasAngle).
+ */
+export function sameCanvasBackground(
+  a: CanvasBackground | null,
+  b: CanvasBackground | null,
+): boolean {
+  if (a === null || b === null) return a === b;
+  if (a.kind !== b.kind) return false;
+  switch (a.kind) {
+    case "color":
+      return a.color === (b as CanvasColorBackground).color;
+    case "gradient": {
+      const other = b as CanvasGradientBackground;
+      return a.angle === other.angle && a.from === other.from && a.to === other.to;
+    }
+    case "image": {
+      const other = b as CanvasImageBackground;
+      return a.src === other.src && a.fit === other.fit;
+    }
+  }
+}
+
+/** The gradient line (x1,y1 → x2,y2) for an angle over a w×h page. */
+export interface CanvasGradientLine {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/**
+ * The userSpaceOnUse gradient line covering a w×h page at `angleDeg`
+ * (canvasGradientLine's angle convention: 0° = left→right, clockwise, y
+ * down). The line is centered on the page and spans the page's projection
+ * along the gradient direction (|w·cos θ| + |h·sin θ|), so the full page is
+ * covered at any angle (corners included at 45°). ONE function shared by the
+ * renderer and the serializer — the live canvas and the download can never
+ * disagree about gradient geometry.
+ */
+export function canvasGradientLine(
+  width: number,
+  height: number,
+  angleDeg: number,
+): CanvasGradientLine {
+  const rad = (angleDeg * Math.PI) / 180;
+  const dx = Math.cos(rad);
+  const dy = Math.sin(rad);
+  const len = Math.abs(width * dx) + Math.abs(height * dy);
+  const cx = width / 2;
+  const cy = height / 2;
+  return {
+    x1: cx - (dx * len) / 2,
+    y1: cy - (dy * len) / 2,
+    x2: cx + (dx * len) / 2,
+    y2: cy + (dy * len) / 2,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Document
 // ---------------------------------------------------------------------------
 
@@ -172,15 +371,18 @@ export interface EditorDocument {
     width: number;
     height: number;
     /**
-     * Canvas background paint (TODO 6.14a): a CSS color, or null/absent for
-     * "no fill" — the editor then shows white paper, or the checkerboard when
-     * the view's `showCheckerboard` is on (the transparency visualization).
-     * OPTIONAL on purpose: documents that predate the field (imported SVGs,
-     * old drafts, test literals) simply carry no key and read as null.
-     * Export is a DEFERRED seam (recorded 6.14a): serialize.ts does not emit
-     * it yet — 6.14f decides color/gradient/image export semantics together.
+     * Canvas background paint (TODO 6.14a, extended 6.14f): the union above,
+     * or null/absent for "no fill" — the editor then shows white paper, or
+     * the checkerboard when the view's `showCheckerboard` is on (the
+     * transparency visualization). OPTIONAL on purpose: documents that
+     * predate the field (imported SVGs, test literals) carry no key and read
+     * as null; ≤6.14a drafts store a plain color string and are normalized
+     * at the persistence boundary (normalizeCanvasBackground).
+     * Export semantics (decided 6.14f): serialize.ts EMITS the background
+     * (WYSIWYG — the paint is document state the operator set and sees);
+     * parse does not reconstruct it (recorded in serialize.ts).
      */
-    background?: string | null;
+    background?: CanvasBackground | null;
   };
   /** Document order = z-order (first = bottom, §2.1.5). */
   shapes: readonly Shape[];

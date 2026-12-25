@@ -20,12 +20,17 @@ import {
   SELECT_TOOL_ID,
   ZOOM_MAX,
   ZOOM_MIN,
+  canvasGradientLine,
   clampZoom,
   createDefaultDocument,
   createDefaultStyle,
   createDefaultView,
   createInitialState,
   createShapeIdFactory,
+  normalizeCanvasAngle,
+  normalizeCanvasBackground,
+  sameCanvasBackground,
+  type CanvasBackground,
   type EditorDocument,
   type Shape,
 } from "./model";
@@ -174,6 +179,201 @@ describe("model — canvas bounds constants", () => {
   it("canvas size bounds are the recorded 16–8192 px (§5.2 precedent)", () => {
     expect(CANVAS_MIN_SIZE).toBe(16);
     expect(CANVAS_MAX_SIZE).toBe(8192);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Canvas background union (TODO 6.14f) — normalization, equality, gradient line
+// ---------------------------------------------------------------------------
+
+describe("model — normalizeCanvasBackground (TODO 6.14f boundary)", () => {
+  it("lifts a legacy plain color string to the color variant (≤6.14a drafts)", () => {
+    expect(normalizeCanvasBackground("#aabbcc")).toEqual({
+      kind: "color",
+      color: "#aabbcc",
+    });
+    // Alpha-aware legacy strings survive verbatim (S5 discipline).
+    expect(normalizeCanvasBackground("#ff000080")).toEqual({
+      kind: "color",
+      color: "#ff000080",
+    });
+  });
+
+  it("an empty string is no-fill (null), never an empty color", () => {
+    expect(normalizeCanvasBackground("")).toBe(null);
+  });
+
+  it("null, undefined and non-objects are no-fill", () => {
+    expect(normalizeCanvasBackground(null)).toBe(null);
+    expect(normalizeCanvasBackground(undefined)).toBe(null);
+    expect(normalizeCanvasBackground(42)).toBe(null);
+    expect(normalizeCanvasBackground(true)).toBe(null);
+  });
+
+  it("passes a valid color/gradient/image union through (angle normalized)", () => {
+    const color: CanvasBackground = { kind: "color", color: "#123456" };
+    expect(normalizeCanvasBackground(color)).toEqual(color);
+    const gradient = normalizeCanvasBackground({
+      kind: "gradient",
+      angle: 400,
+      from: "#a",
+      to: "#b",
+    });
+    expect(gradient).toEqual({ kind: "gradient", angle: 40, from: "#a", to: "#b" });
+    const image = normalizeCanvasBackground({
+      kind: "image",
+      src: "data:image/png;base64,AAAA",
+      fit: "contain",
+    });
+    expect(image).toEqual({
+      kind: "image",
+      src: "data:image/png;base64,AAAA",
+      fit: "contain",
+    });
+  });
+
+  it("discards garbage variants to no-fill (fail-safe, as the drafts' own rule)", () => {
+    expect(normalizeCanvasBackground({ kind: "bogus" })).toBe(null);
+    expect(normalizeCanvasBackground({})).toBe(null);
+    // color with a missing/empty color field.
+    expect(normalizeCanvasBackground({ kind: "color" })).toBe(null);
+    expect(normalizeCanvasBackground({ kind: "color", color: "" })).toBe(null);
+    // gradient with a missing stop.
+    expect(normalizeCanvasBackground({ kind: "gradient", from: "#a" })).toBe(null);
+    expect(
+      normalizeCanvasBackground({ kind: "gradient", angle: 0, from: "#a", to: "" }),
+    ).toBe(null);
+    // image with a missing src.
+    expect(normalizeCanvasBackground({ kind: "image", fit: "cover" })).toBe(null);
+  });
+
+  it("coerces a non-finite gradient angle to 0 and an unknown fit to cover", () => {
+    expect(
+      normalizeCanvasBackground({
+        kind: "gradient",
+        angle: Number.NaN,
+        from: "#a",
+        to: "#b",
+      }),
+    ).toEqual({ kind: "gradient", angle: 0, from: "#a", to: "#b" });
+    expect(
+      normalizeCanvasBackground({
+        kind: "image",
+        src: "data:,",
+        fit: "tile",
+      }),
+    ).toEqual({ kind: "image", src: "data:,", fit: "cover" });
+  });
+});
+
+describe("model — normalizeCanvasAngle (TODO 6.14f)", () => {
+  it("folds into [0, 360) in both directions", () => {
+    expect(normalizeCanvasAngle(0)).toBe(0);
+    expect(normalizeCanvasAngle(90)).toBe(90);
+    expect(normalizeCanvasAngle(360)).toBe(0);
+    expect(normalizeCanvasAngle(400)).toBe(40);
+    expect(normalizeCanvasAngle(-90)).toBe(270);
+    expect(normalizeCanvasAngle(-360)).toBe(0);
+  });
+
+  it("non-finite collapses to 0 (recorded)", () => {
+    expect(normalizeCanvasAngle(Number.NaN)).toBe(0);
+    expect(normalizeCanvasAngle(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+});
+
+describe("model — sameCanvasBackground (TODO 6.14f deep equality)", () => {
+  it("null/absent equality", () => {
+    expect(sameCanvasBackground(null, null)).toBe(true);
+    expect(sameCanvasBackground(null, { kind: "color", color: "#a" })).toBe(false);
+  });
+
+  it("different kinds are never equal", () => {
+    expect(
+      sameCanvasBackground(
+        { kind: "color", color: "#a" },
+        { kind: "gradient", angle: 0, from: "#a", to: "#b" },
+      ),
+    ).toBe(false);
+  });
+
+  it("compares each variant's fields (new object, same values → equal)", () => {
+    expect(
+      sameCanvasBackground(
+        { kind: "color", color: "#a" },
+        { kind: "color", color: "#a" },
+      ),
+    ).toBe(true);
+    expect(
+      sameCanvasBackground(
+        { kind: "gradient", angle: 45, from: "#a", to: "#b" },
+        { kind: "gradient", angle: 45, from: "#a", to: "#b" },
+      ),
+    ).toBe(true);
+    expect(
+      sameCanvasBackground(
+        { kind: "gradient", angle: 45, from: "#a", to: "#b" },
+        { kind: "gradient", angle: 46, from: "#a", to: "#b" },
+      ),
+    ).toBe(false);
+    expect(
+      sameCanvasBackground(
+        { kind: "image", src: "data:,x", fit: "cover" },
+        { kind: "image", src: "data:,x", fit: "cover" },
+      ),
+    ).toBe(true);
+    expect(
+      sameCanvasBackground(
+        { kind: "image", src: "data:,x", fit: "cover" },
+        { kind: "image", src: "data:,x", fit: "stretch" },
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("model — canvasGradientLine (TODO 6.14f, shared by renderer + serializer)", () => {
+  it("0° runs left→right across the page's vertical middle", () => {
+    // 800×600 at 0°: direction (1,0), projection length = 800, centered.
+    const line = canvasGradientLine(800, 600, 0);
+    expect(line.x1).toBeCloseTo(0, 6);
+    expect(line.y1).toBeCloseTo(300, 6);
+    expect(line.x2).toBeCloseTo(800, 6);
+    expect(line.y2).toBeCloseTo(300, 6);
+  });
+
+  it("90° runs top→bottom across the page's horizontal middle", () => {
+    const line = canvasGradientLine(800, 600, 90);
+    expect(line.x1).toBeCloseTo(400, 6);
+    expect(line.y1).toBeCloseTo(0, 6);
+    expect(line.x2).toBeCloseTo(400, 6);
+    expect(line.y2).toBeCloseTo(600, 6);
+  });
+
+  it("45° spans the diagonal so the whole page is covered (corners included)", () => {
+    const line = canvasGradientLine(800, 600, 45);
+    // direction (√2/2, √2/2); projection = |800·c| + |600·c| = 1400·c ≈ 989.95.
+    const c = Math.SQRT1_2;
+    const half = (1400 * c) / 2;
+    expect(line.x1).toBeCloseTo(400 - half * c, 6);
+    expect(line.y1).toBeCloseTo(300 - half * c, 6);
+    expect(line.x2).toBeCloseTo(400 + half * c, 6);
+    expect(line.y2).toBeCloseTo(300 + half * c, 6);
+    // The line is centered on the page, and its length equals the page's
+    // projection onto the gradient direction — so the ramp spans the page and
+    // the two opposite corners (0,0) and (800,600) land exactly on the
+    // endpoints (coverage; the fill clamps the rest with spreadMethod=pad).
+    expect((line.x1 + line.x2) / 2).toBeCloseTo(400, 6);
+    expect((line.y1 + line.y2) / 2).toBeCloseTo(300, 6);
+    const len = Math.hypot(line.x2 - line.x1, line.y2 - line.y1);
+    expect(len).toBeCloseTo(1400 * c, 6);
+  });
+
+  it("a zero-size page degenerates to a zero-length line (no NaN)", () => {
+    const line = canvasGradientLine(0, 0, 30);
+    expect(line.x1).toBe(0);
+    expect(line.y1).toBe(0);
+    expect(line.x2).toBe(0);
+    expect(line.y2).toBe(0);
   });
 });
 

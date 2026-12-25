@@ -38,6 +38,9 @@ import {
   createDefaultDocument,
   createDefaultView,
   createInitialState,
+  normalizeCanvasAngle,
+  sameCanvasBackground,
+  type CanvasBackground,
   type EditorDocument,
   type EditorState,
   type EditorViewState,
@@ -99,9 +102,15 @@ export type EditorCommand =
     }
   | { type: "set-canvas-size"; width: number; height: number }
   | {
-      /** Canvas background paint (TODO 6.14a); null clears it back to no-fill. */
+      /**
+       * Canvas background paint (TODO 6.14a, extended 6.14f); null clears it
+       * back to no-fill. The payload is the discriminated union (color /
+       * gradient / image) — a plain legacy color string is NOT accepted here;
+       * callers normalize at their boundary (persistence.decodeDraft does for
+       * stored drafts).
+       */
       type: "set-canvas-background";
-      background: string | null;
+      background: CanvasBackground | null;
     }
   | {
       /**
@@ -369,8 +378,21 @@ export function applyCommand(
       // Absent and null are the SAME state (model.ts: no-fill) — compare
       // through the default so clearing an absent background is a no-op.
       const current = doc.canvas.background ?? null;
-      if (current === cmd.background) return doc;
-      return { ...doc, canvas: { ...doc.canvas, background: cmd.background } };
+      // Normalize the incoming paint for storage: a gradient's angle folds
+      // into [0, 360) (360° ≡ 0°, so a scrub that lands on 360 then 0 does
+      // not stack an empty entry). Non-gradient variants are returned as-is
+      // by the identity below.
+      const next =
+        cmd.background !== null && cmd.background.kind === "gradient"
+          ? {
+              ...cmd.background,
+              angle: normalizeCanvasAngle(cmd.background.angle),
+            }
+          : cmd.background;
+      // Deep equality (sameCanvasBackground): a freshly-built identical
+      // gradient/image object must NOT stack an empty undo entry.
+      if (sameCanvasBackground(current, next)) return doc;
+      return { ...doc, canvas: { ...doc.canvas, background: next } };
     }
   }
 }

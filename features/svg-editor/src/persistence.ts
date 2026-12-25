@@ -33,6 +33,7 @@
 //     throws at the app.
 
 import type { EditorDocument, Shape } from "./model";
+import { normalizeCanvasBackground } from "./model";
 
 // ---------------------------------------------------------------------------
 // The envelope contract (§2.1.4 — plan literals)
@@ -162,6 +163,22 @@ function isEditorDocument(value: unknown): value is EditorDocument {
 }
 
 /**
+ * Normalize a decoded document's canvas background to the 6.14f union. This
+ * is the ≤6.14a backward-compat seam: those drafts stored a PLAIN COLOR
+ * STRING, which `normalizeCanvasBackground` lifts to `{ kind: "color" }`
+ * (garbage → null). A document without the key is returned untouched (absent
+ * ≡ null ≡ no-fill; we never invent the key), and an already-null background
+ * keeps its reference. Runs once per restore, so the reconstruction cost is
+ * irrelevant.
+ */
+function normalizeDocumentBackground(doc: EditorDocument): EditorDocument {
+  if (!("background" in doc.canvas)) return doc;
+  const normalized = normalizeCanvasBackground(doc.canvas.background);
+  if (normalized === null && doc.canvas.background === null) return doc;
+  return { ...doc, canvas: { ...doc.canvas, background: normalized } };
+}
+
+/**
  * Decode a stored draft string (§2.1.4 signature: `{ doc } | null`).
  *
  * `raw === null` (nothing stored), corrupt JSON, a non-envelope value, a
@@ -204,5 +221,7 @@ export function decodeDraft(
   if (migrated === null) return null; // chain gap / throwing migration → discard
   if (!isEditorDocument(migrated)) return null; // garbage doc → discard
 
-  return { doc: migrated };
+  // 6.14f boundary seam: lift a ≤6.14a plain-string background to the union
+  // (and discard garbage) so no legacy shape reaches the renderer/serializer.
+  return { doc: normalizeDocumentBackground(migrated) };
 }

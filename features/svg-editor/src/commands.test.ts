@@ -688,30 +688,89 @@ describe("applyCommand — set-canvas-size", () => {
   it("keeps the canvas background paint (TODO 6.14a — a resize must not clear it)", () => {
     const doc = run(createDefaultDocument(), {
       type: "set-canvas-background",
-      background: "#ff0000",
+      background: { kind: "color", color: "#ff0000" },
     });
     const next = applyCommand(deepFreeze(doc), { type: "set-canvas-size", width: 1280, height: 720 });
-    expect(next.canvas).toEqual({ width: 1280, height: 720, background: "#ff0000" });
+    expect(next.canvas).toEqual({ width: 1280, height: 720, background: { kind: "color", color: "#ff0000" } });
   });
 });
 
-describe("applyCommand — set-canvas-background (TODO 6.14a)", () => {
-  it("sets the background paint", () => {
+describe("applyCommand — set-canvas-background (TODO 6.14a, union 6.14f)", () => {
+  it("sets a color background", () => {
     const next = run(createDefaultDocument(), {
       type: "set-canvas-background",
-      background: "#123456",
+      background: { kind: "color", color: "#123456" },
     });
-    expect(next.canvas.background).toBe("#123456");
+    expect(next.canvas.background).toEqual({ kind: "color", color: "#123456" });
   });
 
-  it("identical value → same document reference (no empty undo entry)", () => {
+  it("sets a gradient background", () => {
+    const next = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: { kind: "gradient", angle: 90, from: "#ff0000", to: "#0000ff" },
+    });
+    expect(next.canvas.background).toEqual({
+      kind: "gradient", angle: 90, from: "#ff0000", to: "#0000ff",
+    });
+  });
+
+  it("sets an image background", () => {
+    const next = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: { kind: "image", src: "data:image/png;base64,AAAA", fit: "cover" },
+    });
+    expect(next.canvas.background).toEqual({
+      kind: "image", src: "data:image/png;base64,AAAA", fit: "cover",
+    });
+  });
+
+  it("identical color value → same document reference (no empty undo entry)", () => {
     const doc = run(createDefaultDocument(), {
       type: "set-canvas-background",
-      background: "#123456",
+      background: { kind: "color", color: "#123456" },
     });
     const next = applyCommand(deepFreeze(doc), {
       type: "set-canvas-background",
-      background: "#123456",
+      background: { kind: "color", color: "#123456" },
+    });
+    expect(next).toBe(doc);
+  });
+
+  it("an equal gradient built as a NEW object → same document reference (deep equality)", () => {
+    // Reference identity cannot detect "same gradient, new object" — the deep
+    // sameCanvasBackground comparison must, or every scrub stacks empty entries.
+    const doc = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: { kind: "gradient", angle: 45, from: "#a", to: "#b" },
+    });
+    const next = applyCommand(deepFreeze(doc), {
+      type: "set-canvas-background",
+      background: { kind: "gradient", angle: 45, from: "#a", to: "#b" },
+    });
+    expect(next).toBe(doc);
+  });
+
+  it("folds a gradient angle into [0, 360) on store (360° ≡ 0°)", () => {
+    const wrapped = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: { kind: "gradient", angle: 360, from: "#a", to: "#b" },
+    });
+    expect(wrapped.canvas.background).toEqual({ kind: "gradient", angle: 0, from: "#a", to: "#b" });
+    const negative = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: { kind: "gradient", angle: -90, from: "#a", to: "#b" },
+    });
+    expect(negative.canvas.background).toEqual({ kind: "gradient", angle: 270, from: "#a", to: "#b" });
+  });
+
+  it("dispatching the folded angle again is a no-op (normalization prevents empty entries)", () => {
+    const doc = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: { kind: "gradient", angle: 360, from: "#a", to: "#b" }, // stores 0
+    });
+    const next = applyCommand(deepFreeze(doc), {
+      type: "set-canvas-background",
+      background: { kind: "gradient", angle: 0, from: "#a", to: "#b" },
     });
     expect(next).toBe(doc);
   });
@@ -728,12 +787,26 @@ describe("applyCommand — set-canvas-background (TODO 6.14a)", () => {
   it("clears a set background back to null", () => {
     const doc = run(createDefaultDocument(), {
       type: "set-canvas-background",
-      background: "#123456",
+      background: { kind: "color", color: "#123456" },
     });
     const next = applyCommand(deepFreeze(doc), {
       type: "set-canvas-background",
       background: null,
     });
     expect(next.canvas.background).toBe(null);
+  });
+
+  it("switching kind replaces the paint (color → image, no merged fields)", () => {
+    const doc = run(createDefaultDocument(), {
+      type: "set-canvas-background",
+      background: { kind: "color", color: "#123456" },
+    });
+    const next = applyCommand(deepFreeze(doc), {
+      type: "set-canvas-background",
+      background: { kind: "image", src: "data:image/gif;base64,BBBB", fit: "stretch" },
+    });
+    expect(next.canvas.background).toEqual({
+      kind: "image", src: "data:image/gif;base64,BBBB", fit: "stretch",
+    });
   });
 });

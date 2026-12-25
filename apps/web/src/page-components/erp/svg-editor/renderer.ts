@@ -58,12 +58,15 @@ import type {
   Defs,
   Ellipse,
   G,
+  Gradient,
   Line,
   Path,
   Pattern,
   Polygon,
   Polyline,
   Rect,
+  Image as SvgImage,
+  Stop,
 } from "@svgdotjs/svg.js"
 import {
   boxEdgePoint,
@@ -73,6 +76,8 @@ import {
   HANDLE_HIT_RADIUS,
   ROTATE_HANDLE_OFFSET,
   DEFAULT_GRID_SIZE,
+  canvasGradientLine,
+  IMAGE_FIT_PRESERVE_ASPECT_RATIO,
 } from "@bluevoid/svg-editor"
 import type {
   EditorDocument,
@@ -101,6 +106,14 @@ const CHECKER_PATTERN_ID = "svg-editor-checkerboard"
 const CHECKER_TILE = 8
 const CHECKER_BASE = "#eeeeee"
 const CHECKER_SQUARE = "#dddddd"
+/**
+ * Canvas-background gradient id (TODO 6.14f). One linearGradient lives in
+ * the root <defs> for the editor's lifetime; syncPage updates its geometry +
+ * stop colors when the background is a gradient, and the page paint rect
+ * references it via url(#…). Mirrors the serializer's export id so the live
+ * canvas and the download name the paint the same way (recorded).
+ */
+const BG_GRADIENT_ID = "svg-editor-canvas-bg"
 /** Page surface with no checkerboard and no background paint: white paper —
  *  the pre-6.14a canvas look, kept as the default. */
 const PAGE_BASE_FILL = "#ffffff"
@@ -241,9 +254,24 @@ export function createRenderer(svgEl: SVGSVGElement): SvgEditorRenderer {
   const checkerSq2 = checkerPattern.rect(CHECKER_TILE / 2, CHECKER_TILE / 2)
   checkerSq2.attr("fill", CHECKER_SQUARE)
 
-  // The page surface: base paint, background color over it, edge line last.
+  // The canvas-background gradient (TODO 6.14f) — one linearGradient in the
+  // same root <defs> as the grid/checker patterns (defs content is never
+  // rendered; placement is immaterial). Created once; syncPage writes its
+  // geometry + stop colors when the background is a gradient. The stops keep
+  // references so the update is attribute-only (ban-list).
+  const bgGradient: Gradient = defs.gradient("linear")
+  bgGradient
+    .attr("id", BG_GRADIENT_ID)
+    .attr("gradientUnits", "userSpaceOnUse")
+  const bgStop0: Stop = bgGradient.stop(0, "#000000")
+  const bgStop1: Stop = bgGradient.stop(1, "#ffffff")
+
+  // The page surface: base paint (white/checker), the background paint over
+  // it (color/gradient rect OR an image element — one visible at a time), and
+  // the page edge last.
   const pageBaseRect = pageGroup.rect(0, 0)
-  const pageColorRect = pageGroup.rect(0, 0)
+  const pagePaintRect = pageGroup.rect(0, 0)
+  const pageImageEl: SvgImage = pageGroup.image()
   const pageBorderRect = pageGroup.rect(0, 0)
   pageBorderRect.attr("fill", "none").attr("stroke", PAGE_BORDER)
 
@@ -397,11 +425,11 @@ export function createRenderer(svgEl: SVGSVGElement): SvgEditorRenderer {
 
   /**
    * The document surface: base paint (checkerboard when the view asks for
-   * it, white paper otherwise), the canvas background color over it (alpha
-   * in the color blends with the checkerboard — image-editor semantics),
-   * and the page edge. Depends on BOTH slices like the grid: canvas size +
-   * background (document) and showCheckerboard + zoom-scaled tile/stroke
-   * (view).
+   * it, white paper otherwise), the canvas background over it (TODO 6.14f —
+   * a color, a gradient, or an image; alpha in a color/gradient blends with
+   * the base — image-editor semantics), and the page edge. Depends on BOTH
+   * slices like the grid: canvas size + background (document) and
+   * showCheckerboard + zoom-scaled tile/stroke (view).
    */
   function syncPage(state: EditorState): void {
     const { canvas } = state.document
@@ -428,16 +456,55 @@ export function createRenderer(svgEl: SVGSVGElement): SvgEditorRenderer {
       height: h,
       fill: showCheckerboard ? `url(#${CHECKER_PATTERN_ID})` : PAGE_BASE_FILL,
     })
-    // Absent and null are the same state (model.ts) — one comparison site.
+    // The background paint (TODO 6.14f union): AT MOST ONE paint layer is
+    // visible — the paint rect (color/gradient) or the image element; both
+    // hidden for no-fill. Absent and null are the same state (model.ts) — one
+    // comparison site.
     const background = canvas.background ?? null
-    pageColorRect.attr({
-      x: 0,
-      y: 0,
-      width: w,
-      height: h,
-      fill: background ?? "none",
-    })
-    pageColorRect.attr("display", background === null ? "none" : null)
+    if (background === null) {
+      pagePaintRect.attr("display", "none")
+      pageImageEl.attr("display", "none")
+    } else if (background.kind === "image") {
+      // A dedicated <image> sized to the page; preserveAspectRatio gives
+      // cover/contain/stretch (the model's fit maps to it). Viewport clipping
+      // keeps the paint inside the page bounds (verified in the browser).
+      pageImageEl.attr({
+        x: 0,
+        y: 0,
+        width: w,
+        height: h,
+        href: background.src,
+        preserveAspectRatio:
+          IMAGE_FIT_PRESERVE_ASPECT_RATIO[background.fit],
+      })
+      pageImageEl.attr("display", null)
+      pagePaintRect.attr("display", "none")
+    } else {
+      pageImageEl.attr("display", "none")
+      if (background.kind === "color") {
+        pagePaintRect.attr("fill", background.color)
+      } else {
+        // Gradient: sync the shared linearGradient's geometry + stops, then
+        // reference it. The angle→line math is shared with the serializer
+        // (canvasGradientLine — one authority, so canvas and download agree).
+        const line = canvasGradientLine(
+          canvas.width,
+          canvas.height,
+          background.angle,
+        )
+        bgGradient.attr({
+          x1: round3(line.x1),
+          y1: round3(line.y1),
+          x2: round3(line.x2),
+          y2: round3(line.y2),
+        })
+        bgStop0.attr("stop-color", background.from)
+        bgStop1.attr("stop-color", background.to)
+        pagePaintRect.attr("fill", `url(#${BG_GRADIENT_ID})`)
+      }
+      pagePaintRect.attr({ x: 0, y: 0, width: w, height: h })
+      pagePaintRect.attr("display", null)
+    }
     pageBorderRect.attr({
       x: 0,
       y: 0,

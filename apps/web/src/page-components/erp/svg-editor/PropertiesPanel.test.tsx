@@ -196,8 +196,10 @@ describe("PropertiesPanel: selection awareness", () => {
     const { utils } = setup()
     // The delegated S5 section renders with its own controls…
     expect(utils.container.querySelector("#svg-editor-canvas-width")).not.toBeNull()
+    // The background TYPE selector is the always-present control (TODO 6.14f —
+    // the per-type hex/swatch controls only render for the document's kind).
     expect(
-      utils.container.querySelector("#svg-editor-canvas-background-hex")
+      utils.container.querySelector("#svg-editor-canvas-background-type")
     ).not.toBeNull()
     expect(
       utils.container.querySelector("#svg-editor-canvas-checkerboard")

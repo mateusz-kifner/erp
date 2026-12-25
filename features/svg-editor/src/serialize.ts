@@ -37,10 +37,15 @@
 // here.
 
 import type {
+  CanvasBackground,
   EditorDocument,
   Matrix6,
   Shape,
   Style,
+} from "./model";
+import {
+  canvasGradientLine,
+  IMAGE_FIT_PRESERVE_ASPECT_RATIO,
 } from "./model";
 
 /** Decimal places for every serialized number (§4.1 — the only normalization). */
@@ -134,6 +139,73 @@ function serializeShape(shape: Shape): string {
 }
 
 /**
+ * The canvas-background paint, serialized (TODO 6.14f export decision).
+ *
+ * DECISION (recorded): the export EMITS the background. Reasoning — the page
+ * paint is DOCUMENT state the operator deliberately set and sees on the
+ * canvas, so dropping it from the download would make the file lie about the
+ * document (the same "omission would lie" principle this serializer already
+ * applies to null paints — see the header). Gradient and image are first-
+ * class SVG constructs (linearGradient / image), so they serialize to plain,
+ * maximum-compatibility SVG with no editor metadata.
+ *
+ * The CHECKERBOARD is NOT emitted: it is VIEW state (showCheckerboard,
+ * §2.1.1 — a transparency visualization), never part of the document. A
+ * translucent color/gradient/image therefore exports over transparency, which
+ * is the honest representation of what the document holds.
+ *
+ * ONE-WAY SEAM (recorded): parse.ts does NOT reconstruct a document-level
+ * background — an imported full-canvas rect is indistinguishable from a
+ * user-drawn rect, and lifting it would be a guess. So the background is
+ * export-only; the round-trip string-stability contract (§4.2) is pinned for
+ * shape content, and a background survives a draft (JSON) round-trip, not an
+ * SVG-text one. Emitted BEFORE the shapes (bottom-most), like the live page.
+ *
+ * Returns the lines to emit (defs block for a gradient + the paint element),
+ * or an empty array when there is no background.
+ */
+function serializeBackground(
+  background: CanvasBackground | null | undefined,
+  width: number,
+  height: number,
+): string[] {
+  if (background === null || background === undefined) return [];
+  const w = fmt(width);
+  const h = fmt(height);
+  const rectOpen = `  <rect x="0" y="0" width="${w}" height="${h}"`;
+  switch (background.kind) {
+    case "color":
+      return [`${rectOpen} fill="${escapeAttr(background.color)}"/>`];
+    case "gradient": {
+      // The gradient line over the page (shared math with the renderer — one
+      // authority, canvasGradientLine). userSpaceOnUse so the angle maps
+      // directly to page coordinates.
+      const line = canvasGradientLine(width, height, background.angle);
+      const id = "svg-editor-canvas-bg";
+      return [
+        "  <defs>",
+        `    <linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${fmt(
+          line.x1,
+        )}" y1="${fmt(line.y1)}" x2="${fmt(
+          line.x2,
+        )}" y2="${fmt(line.y2)}">`,
+        `      <stop offset="0" stop-color="${escapeAttr(background.from)}"/>`,
+        `      <stop offset="1" stop-color="${escapeAttr(background.to)}"/>`,
+        "    </linearGradient>",
+        "  </defs>",
+        `${rectOpen} fill="url(#${id})"/>`,
+      ];
+    }
+    case "image":
+      return [
+        `  <image x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="${
+          IMAGE_FIT_PRESERVE_ASPECT_RATIO[background.fit]
+        }" href="${escapeAttr(background.src)}"/>`,
+      ];
+  }
+}
+
+/**
  * Serialize a document to a plain-SVG string (§4.1) — the download format,
  * the round-trip guarantee's output half, and the future PNG/SSR source.
  *
@@ -147,6 +219,13 @@ export function serializeDocument(document: EditorDocument): string {
   const height = fmt(document.canvas.height);
   const lines = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    // The background paint (TODO 6.14f) sits at the BOTTOM — defs (gradient)
+    // then the paint element — before the shapes (document order = z-order).
+    ...serializeBackground(
+      document.canvas.background,
+      document.canvas.width,
+      document.canvas.height,
+    ),
     ...document.shapes.map((shape) => serializeShape(shape)),
     "</svg>",
   ];

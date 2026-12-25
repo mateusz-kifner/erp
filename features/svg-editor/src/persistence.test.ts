@@ -126,6 +126,101 @@ describe("encode/decode round-trip", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Canvas background normalization (TODO 6.14f boundary seam)
+// ---------------------------------------------------------------------------
+
+describe("decodeDraft — canvas background normalization (TODO 6.14f)", () => {
+  /** A valid document whose `canvas.background` is set to `background`. */
+  function docWith(background: unknown): EditorDocument {
+    const base = sampleDoc();
+    return {
+      ...base,
+      canvas: { ...base.canvas, background } as EditorDocument["canvas"],
+    };
+  }
+
+  it("lifts a ≤6.14a plain color string to the color variant", () => {
+    const decoded = decodeDraft(envelopeAt(DRAFT_SCHEMA, docWith("#aabbcc")));
+    expect(decoded?.doc.canvas.background).toEqual({
+      kind: "color",
+      color: "#aabbcc",
+    });
+  });
+
+  it("keeps a legacy alpha-aware string verbatim (S5 discipline)", () => {
+    const decoded = decodeDraft(envelopeAt(DRAFT_SCHEMA, docWith("#ff000080")));
+    expect(decoded?.doc.canvas.background).toEqual({
+      kind: "color",
+      color: "#ff000080",
+    });
+  });
+
+  it("a stored null stays null (key present, no-fill)", () => {
+    const decoded = decodeDraft(envelopeAt(DRAFT_SCHEMA, docWith(null)));
+    expect(decoded?.doc.canvas.background).toBe(null);
+  });
+
+  it("a document WITHOUT the key gains no key (absent ≡ no-fill, never invented)", () => {
+    const decoded = decodeDraft(envelopeAt(DRAFT_SCHEMA, sampleDoc()));
+    expect(
+      Object.hasOwn(decoded?.doc.canvas ?? {}, "background"),
+    ).toBe(false);
+  });
+
+  it("round-trips a 6.14f gradient/image union losslessly", () => {
+    const dGradient = decodeDraft(
+      envelopeAt(
+        DRAFT_SCHEMA,
+        docWith({ kind: "gradient", angle: 90, from: "#ff0000", to: "#0000ff" }),
+      ),
+    );
+    expect(dGradient?.doc.canvas.background).toEqual({
+      kind: "gradient",
+      angle: 90,
+      from: "#ff0000",
+      to: "#0000ff",
+    });
+    const dImage = decodeDraft(
+      envelopeAt(
+        DRAFT_SCHEMA,
+        docWith({ kind: "image", src: "data:image/png;base64,AAAA", fit: "contain" }),
+      ),
+    );
+    expect(dImage?.doc.canvas.background).toEqual({
+      kind: "image",
+      src: "data:image/png;base64,AAAA",
+      fit: "contain",
+    });
+  });
+
+  it("normalizes a stored gradient angle into [0, 360)", () => {
+    const decoded = decodeDraft(
+      envelopeAt(DRAFT_SCHEMA, docWith({ kind: "gradient", angle: 400, from: "#a", to: "#b" })),
+    );
+    expect(decoded?.doc.canvas.background).toEqual({
+      kind: "gradient",
+      angle: 40,
+      from: "#a",
+      to: "#b",
+    });
+  });
+
+  it("discards a garbage background to no-fill (null), never throws", () => {
+    expect(() =>
+      decodeDraft(envelopeAt(DRAFT_SCHEMA, docWith({ kind: "bogus" }))),
+    ).not.toThrow();
+    const decoded = decodeDraft(
+      envelopeAt(DRAFT_SCHEMA, docWith({ kind: "bogus" })),
+    );
+    expect(decoded?.doc.canvas.background).toBe(null);
+    // An empty string is no-fill, not an empty color.
+    expect(
+      decodeDraft(envelopeAt(DRAFT_SCHEMA, docWith("")))?.doc.canvas.background,
+    ).toBe(null);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Discard rules — every path returns null, nothing throws (§2.1.4 fail-safe)
 // ---------------------------------------------------------------------------
 

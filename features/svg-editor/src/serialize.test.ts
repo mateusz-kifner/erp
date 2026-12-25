@@ -29,7 +29,14 @@ import {
 } from "./model";
 import { serializeDocument } from "./serialize";
 
-function doc(shapes: EditorDocument["shapes"], canvas?: { width: number; height: number }): EditorDocument {
+function doc(
+  shapes: EditorDocument["shapes"],
+  canvas?: {
+    width: number;
+    height: number;
+    background?: EditorDocument["canvas"]["background"];
+  },
+): EditorDocument {
   return { canvas: canvas ?? { width: 800, height: 600 }, shapes };
 }
 
@@ -140,6 +147,129 @@ describe("svg shell (§4.1)", () => {
     );
     const xs = [...out.matchAll(/x="(\d+)"/g)].map((m) => m[1]);
     expect(xs).toEqual(["1", "2", "3"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Canvas background paint (TODO 6.14f export decision — the background IS
+// emitted; see serializeBackground's header for the reasoning)
+// ---------------------------------------------------------------------------
+
+describe("canvas background serialization (TODO 6.14f)", () => {
+  it("no background → no defs, no image, no background rect (white paper is a view convention, not exported)", () => {
+    const out = serializeDocument(doc([rect()]));
+    expect(out).not.toContain("<defs>");
+    expect(out).not.toContain("<image");
+    expect(out).not.toContain("url(#");
+  });
+
+  it("color → a bottom-most full-canvas rect with the fill (alpha preserved)", () => {
+    const out = serializeDocument(
+      doc([], { width: 800, height: 600, background: { kind: "color", color: "#ff000080" } }),
+    );
+    expect(out).toBe(
+      [
+        SHELL_OPEN,
+        '  <rect x="0" y="0" width="800" height="600" fill="#ff000080"/>',
+        "</svg>",
+      ].join("\n") + "\n",
+    );
+  });
+
+  it("the background sits BEFORE the shapes (bottom-most, document order = z-order)", () => {
+    const out = serializeDocument(
+      doc([rect({ id: "s1" })], {
+        width: 800,
+        height: 600,
+        background: { kind: "color", color: "#ff0000" },
+      }),
+    );
+    const bgIdx = out.indexOf('width="800" height="600" fill="#ff0000"');
+    const shapeIdx = out.indexOf('width="10" height="10"');
+    expect(bgIdx).toBeGreaterThanOrEqual(0);
+    expect(shapeIdx).toBeGreaterThan(bgIdx);
+  });
+
+  it("gradient → a userSpaceOnUse linearGradient in defs + a rect referencing it (exact, angle 0)", () => {
+    const out = serializeDocument(
+      doc([], {
+        width: 800,
+        height: 600,
+        background: { kind: "gradient", angle: 0, from: "#ff0000", to: "#0000ff" },
+      }),
+    );
+    // 800×600 at 0°: the ramp runs (0,300) → (800,300), centered vertically.
+    expect(out).toBe(
+      [
+        SHELL_OPEN,
+        "  <defs>",
+        '    <linearGradient id="svg-editor-canvas-bg" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="800" y2="300">',
+        '      <stop offset="0" stop-color="#ff0000"/>',
+        '      <stop offset="1" stop-color="#0000ff"/>',
+        "    </linearGradient>",
+        "  </defs>",
+        '  <rect x="0" y="0" width="800" height="600" fill="url(#svg-editor-canvas-bg)"/>',
+        "</svg>",
+      ].join("\n") + "\n",
+    );
+  });
+
+  it("gradient angle 90 runs top→bottom (the shared canvasGradientLine math, rounded to 3 decimals)", () => {
+    const out = serializeDocument(
+      doc([], {
+        width: 800,
+        height: 600,
+        background: { kind: "gradient", angle: 90, from: "#a", to: "#b" },
+      }),
+    );
+    expect(out).toContain(
+      '<linearGradient id="svg-editor-canvas-bg" gradientUnits="userSpaceOnUse" x1="400" y1="0" x2="400" y2="600">',
+    );
+  });
+
+  it("image → an <image> sized to the page with the fit's preserveAspectRatio + href", () => {
+    const out = serializeDocument(
+      doc([], {
+        width: 400,
+        height: 300,
+        background: { kind: "image", src: "data:image/png;base64,AAAA", fit: "cover" },
+      }),
+    );
+    expect(out).toBe(
+      [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">',
+        '  <image x="0" y="0" width="400" height="300" preserveAspectRatio="xMidYMid slice" href="data:image/png;base64,AAAA"/>',
+        "</svg>",
+      ].join("\n") + "\n",
+    );
+  });
+
+  it("image fits map to the SVG-native preserveAspectRatio values (one authority: the model constant)", () => {
+    const serializeFit = (fit: "cover" | "contain" | "stretch"): string =>
+      serializeDocument(
+        doc([], { width: 100, height: 100, background: { kind: "image", src: "x", fit } }),
+      );
+    expect(serializeFit("cover")).toContain('preserveAspectRatio="xMidYMid slice"');
+    expect(serializeFit("contain")).toContain('preserveAspectRatio="xMidYMid meet"');
+    expect(serializeFit("stretch")).toContain('preserveAspectRatio="none"');
+  });
+
+  it("background paint values are XML-escaped (& < > \") like every other attribute", () => {
+    const out = serializeDocument(
+      doc([], {
+        width: 100,
+        height: 100,
+        background: { kind: "image", src: 'a&b"c<d>e', fit: "cover" },
+      }),
+    );
+    expect(out).toContain('href="a&amp;b&quot;c&lt;d&gt;e"');
+  });
+
+  it("the background rect follows the 3-decimal rounding discipline (fractional canvas)", () => {
+    const out = serializeDocument(
+      doc([], { width: 640.4567, height: 480.25, background: { kind: "color", color: "#000" } }),
+    );
+    expect(out).toContain('<rect x="0" y="0" width="640.457" height="480.25" fill="#000"/>');
   });
 });
 

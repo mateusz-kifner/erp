@@ -92,7 +92,9 @@ function gridEl(svgEl: SVGSVGElement): Element {
   return g as Element
 }
 
-/** The page-surface group (TODO 6.14a): base rect, color rect, border rect. */
+/** The page-surface group (TODO 6.14a/6.14f): base rect, paint rect, image
+ *  element, border rect. `pageRects` returns just the three rects (the image
+ *  is an <image>, not a rect). */
 function pageEl(svgEl: SVGSVGElement): Element {
   const g = svgEl.querySelector("[data-editor-page]")
   if (g === null) throw new Error("page group missing")
@@ -492,10 +494,10 @@ describe("renderer: grid", () => {
 })
 
 // ---------------------------------------------------------------------------
-// 4b. Page surface (TODO 6.14a — background paint + checkerboard + edge)
+// 4b. Page surface (TODO 6.14a/6.14f — background paint + checkerboard + edge)
 // ---------------------------------------------------------------------------
 
-describe("renderer: page surface (TODO 6.14a)", () => {
+describe("renderer: page surface (TODO 6.14a/6.14f)", () => {
   it("default: white paper base, no color rect, edge stroke at 1/zoom", () => {
     const h = mount()
     sync(h)
@@ -513,18 +515,137 @@ describe("renderer: page surface (TODO 6.14a)", () => {
     const h = mount()
     h.facade.commands.dispatch({
       type: "set-canvas-background",
-      background: "#123456",
+      background: { kind: "color", color: "#123456" },
     })
     sync(h)
     const [base, color] = pageRects(h.svgEl)
     expect(color?.getAttribute("fill")).toBe("#123456")
     expect(color?.hasAttribute("display")).toBe(false)
     expect(base?.getAttribute("fill")).toBe("#ffffff") // base stays paper
+    // The image element stays hidden while the paint is a color.
+    expect(pageEl(h.svgEl).querySelector("image")?.getAttribute("display")).toBe(
+      "none"
+    )
     h.facade.commands.dispatch({
       type: "set-canvas-background",
       background: null,
     })
     sync(h)
+    expect(pageRects(h.svgEl)[1]?.getAttribute("display")).toBe("none")
+  })
+
+  it("gradient background → paint rect references the shared linearGradient; stops + geometry follow the angle", () => {
+    const h = mount()
+    h.facade.commands.dispatch({
+      type: "set-canvas-background",
+      background: { kind: "gradient", angle: 90, from: "#ff0000", to: "#0000ff" },
+    })
+    sync(h)
+    const [, paint] = pageRects(h.svgEl)
+    expect(paint?.getAttribute("fill")).toBe("url(#svg-editor-canvas-bg)")
+    expect(paint?.hasAttribute("display")).toBe(false)
+    // The image element stays hidden while the paint is a gradient.
+    expect(pageEl(h.svgEl).querySelector("image")?.getAttribute("display")).toBe(
+      "none"
+    )
+    const gradient = h.svgEl.querySelector(
+      'linearGradient[id="svg-editor-canvas-bg"]'
+    )
+    expect(gradient).not.toBeNull()
+    expect(gradient?.getAttribute("gradientUnits")).toBe("userSpaceOnUse")
+    // 800×600 at 90°: the ramp runs (400,0) → (400,600), centered horizontally.
+    expect(gradient?.getAttribute("x1")).toBe("400")
+    expect(gradient?.getAttribute("y1")).toBe("0")
+    expect(gradient?.getAttribute("x2")).toBe("400")
+    expect(gradient?.getAttribute("y2")).toBe("600")
+    const stops = gradient?.querySelectorAll("stop")
+    expect(stops?.length).toBe(2)
+    expect(stops?.[0]?.getAttribute("stop-color")).toBe("#ff0000")
+    expect(stops?.[1]?.getAttribute("stop-color")).toBe("#0000ff")
+  })
+
+  it("a gradient angle is folded into [0, 360) before it reaches the renderer (360° ≡ 0°)", () => {
+    const h = mount()
+    h.facade.commands.dispatch({
+      type: "set-canvas-background",
+      background: { kind: "gradient", angle: 360, from: "#a", to: "#b" },
+    })
+    // The bus normalizes the stored angle…
+    const stored = h.facade.store.getSnapshot().document.canvas.background
+    expect(stored).toEqual({ kind: "gradient", angle: 0, from: "#a", to: "#b" })
+    sync(h)
+    // …and the renderer draws the 0° line: (0,300) → (800,300).
+    const gradient = h.svgEl.querySelector(
+      'linearGradient[id="svg-editor-canvas-bg"]'
+    )
+    expect(gradient?.getAttribute("x1")).toBe("0")
+    expect(gradient?.getAttribute("y1")).toBe("300")
+    expect(gradient?.getAttribute("x2")).toBe("800")
+    expect(gradient?.getAttribute("y2")).toBe("300")
+  })
+
+  it("image background → a page-sized <image> with the fit's preserveAspectRatio; paint rect hides", () => {
+    const h = mount()
+    h.facade.commands.dispatch({
+      type: "set-canvas-background",
+      background: {
+        kind: "image",
+        src: "data:image/png;base64,AAAA",
+        fit: "cover",
+      },
+    })
+    sync(h)
+    const image = pageEl(h.svgEl).querySelector("image")
+    expect(image).not.toBeNull()
+    expect(image?.getAttribute("href")).toBe("data:image/png;base64,AAAA")
+    expect(image?.getAttribute("preserveAspectRatio")).toBe("xMidYMid slice")
+    expect(image?.getAttribute("width")).toBe("800")
+    expect(image?.getAttribute("height")).toBe("600")
+    expect(image?.hasAttribute("display")).toBe(false) // visible
+    // The color/gradient paint rect hides while the image shows.
+    expect(pageRects(h.svgEl)[1]?.getAttribute("display")).toBe("none")
+  })
+
+  it("image fits map to the SVG-native preserveAspectRatio values", () => {
+    const h = mount()
+    const par = (fit: "cover" | "contain" | "stretch"): string => {
+      h.facade.commands.dispatch({
+        type: "set-canvas-background",
+        background: { kind: "image", src: "x", fit },
+      })
+      sync(h)
+      return pageEl(h.svgEl).querySelector("image")?.getAttribute(
+        "preserveAspectRatio"
+      ) ?? ""
+    }
+    expect(par("cover")).toBe("xMidYMid slice")
+    expect(par("contain")).toBe("xMidYMid meet")
+    expect(par("stretch")).toBe("none")
+  })
+
+  it("switching kind swaps the visible paint layer (color → image → none)", () => {
+    const h = mount()
+    const image = () => pageEl(h.svgEl).querySelector("image")
+    h.facade.commands.dispatch({
+      type: "set-canvas-background",
+      background: { kind: "color", color: "#123456" },
+    })
+    sync(h)
+    expect(pageRects(h.svgEl)[1]?.getAttribute("display")).toBe(null) // paint shown
+    expect(image()?.getAttribute("display")).toBe("none") // image hidden
+    h.facade.commands.dispatch({
+      type: "set-canvas-background",
+      background: { kind: "image", src: "data:,x", fit: "contain" },
+    })
+    sync(h)
+    expect(image()?.getAttribute("display")).toBe(null) // image shown
+    expect(pageRects(h.svgEl)[1]?.getAttribute("display")).toBe("none") // paint hidden
+    h.facade.commands.dispatch({
+      type: "set-canvas-background",
+      background: null,
+    })
+    sync(h)
+    expect(image()?.getAttribute("display")).toBe("none")
     expect(pageRects(h.svgEl)[1]?.getAttribute("display")).toBe("none")
   })
 
