@@ -75,7 +75,11 @@ const navigationData: { [key: string]: NavigationData } = {
     entryName: "chat",
     gradient: { from: "#1098AD", to: "#099268", deg: 105 },
   },
-  svgEditor: {
+  // Key MUST equal entryName / the route's last segment: Navigation.tsx
+  // resolves the brand row with `navigationData[pathname.split("/")[2]]`,
+  // so a key of "svgEditor" fell through to the fallback entry (logo icon +
+  // default teal) on /erp/svg-editor while every sibling section resolved.
+  "svg-editor": {
     label: "Edytor SVG",
     Icon: IconPaint,
     href: "/erp/svg-editor",

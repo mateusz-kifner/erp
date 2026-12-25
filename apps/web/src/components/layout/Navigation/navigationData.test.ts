@@ -9,7 +9,7 @@ import navigationData from "./navigationData"
 
 describe("svg editor navigation entry", () => {
   it("is present, visible, and wired to /erp/svg-editor", () => {
-    const entry = navigationData["svgEditor"]
+    const entry = navigationData["svg-editor"]
     expect(entry).toBeDefined()
     expect(entry?.label).toBe("Edytor SVG")
     expect(entry?.href).toBe("/erp/svg-editor")
@@ -28,10 +28,10 @@ describe("svg editor navigation entry", () => {
 
   it("has no gradient collision with any other entry", () => {
     const others = Object.entries(navigationData).filter(
-      ([key]) => key !== "svgEditor"
+      ([key]) => key !== "svg-editor"
     )
     for (const [, other] of others) {
-      expect(other.gradient).not.toEqual(navigationData["svgEditor"]?.gradient)
+      expect(other.gradient).not.toEqual(navigationData["svg-editor"]?.gradient)
     }
   })
 })
