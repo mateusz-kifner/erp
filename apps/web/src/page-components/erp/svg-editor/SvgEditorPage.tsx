@@ -33,6 +33,7 @@ import {
 } from "@bluevoid/svg-editor"
 
 import { CanvasSizeControls } from "./CanvasSizeControls"
+import { useDraftPersistence } from "./draft-persistence"
 import { LayersPanel } from "./LayersPanel"
 import { PropertiesPanel } from "./PropertiesPanel"
 import { SvgCanvas } from "./SvgCanvas"
@@ -43,6 +44,14 @@ export function SvgEditorPage() {
   // at page level (S6 handoff note 1).
   const [facade] = useState(() => createEditorStore())
   const [registry] = useState(() => createDefaultToolRegistry())
+
+  // Autosave + client-only restore (S10, §2.1.4) — mounted at the PAGE OWNER
+  // (S9 handoff note 1): a subscriber beside the panels, never a fourth
+  // source of state. The controller's newDocument() is the clear-on-new
+  // signal S11's toolbar "New" button will call (S9 handoff note 3's gap —
+  // the bus's single reset() funnel gives a subscriber no new-canvas signal,
+  // so the controller owns the New flow atomically).
+  useDraftPersistence(facade)
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] flex-col">

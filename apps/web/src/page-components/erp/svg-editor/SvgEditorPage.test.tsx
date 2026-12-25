@@ -3,13 +3,34 @@
 // instance flows toolbar → store → canvas end-to-end in jsdom (a real
 // draw gesture through the REAL tools); and two mounted pages are
 // independent instances (§3.4 rule 1 — the per-instance factory).
+//
+// S10 addition (persistence wiring, §2.1.4): the page owner mounts the
+// autosave hook — these tests add (a) STORAGE HYGIENE (the hook flushes a
+// pending write on unmount, so one test's draft must never leak into the
+// next test's mount-restore) and (b) the page-level restore/persist proofs.
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  DRAFT_STORAGE_KEY,
+  decodeDraft,
+  encodeDraft,
+  type EditorDocument,
+} from "@bluevoid/svg-editor"
+import { toast } from "sonner"
 
 import { SvgEditorPage } from "./SvgEditorPage"
 
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}))
+
 afterEach(() => {
   cleanup()
+  // S10 hygiene: the persistence hook flushes pending writes on unmount —
+  // clear the slot so each test mounts against a known-empty draft.
+  localStorage.clear()
+  vi.clearAllMocks()
+  vi.restoreAllMocks()
 })
 
 const CANVAS_SELECTOR = 'svg[aria-label="SVG editor canvas"]'
@@ -289,5 +310,99 @@ describe("SvgEditorPage: shell", () => {
         ?.click()
     })
     expect(domOrder()).toEqual([idA, idB])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// S10 — draft persistence wiring at the PAGE level (§2.1.4): the page owner
+// mounts the autosave hook; a stored draft restores through the REAL canvas
+// on mount, and a drawn edit lands in localStorage after the debounce.
+// ---------------------------------------------------------------------------
+
+describe("SvgEditorPage: draft persistence wiring (S10)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("restores a stored draft on mount — the REAL canvas renders it", () => {
+    const restored: EditorDocument = {
+      canvas: { width: 800, height: 600 },
+      shapes: [
+        {
+          id: "s1",
+          kind: "rect",
+          x: 0,
+          y: 0,
+          width: 120,
+          height: 60,
+          style: {
+            fill: "#123456",
+            stroke: null,
+            strokeWidth: 1,
+            fillOpacity: 1,
+            strokeOpacity: 1,
+          },
+          transform: [1, 0, 0, 1, 0, 0],
+        },
+        {
+          id: "s2",
+          kind: "rect",
+          x: 200,
+          y: 0,
+          width: 40,
+          height: 40,
+          style: {
+            fill: "#abcdef",
+            stroke: null,
+            strokeWidth: 1,
+            fillOpacity: 1,
+            strokeOpacity: 1,
+          },
+          transform: [1, 0, 0, 1, 0, 0],
+        },
+      ],
+    }
+    localStorage.setItem(DRAFT_STORAGE_KEY, encodeDraft(restored, 1))
+
+    const { container } = render(<SvgEditorPage />)
+    const svgEl = container.querySelector(CANVAS_SELECTOR) as SVGSVGElement
+    const shapeEls = svgEl.querySelectorAll("[data-editor-shapes] > *")
+    expect(shapeEls).toHaveLength(2)
+    expect(shapeEls[0]?.getAttribute("fill")).toBe("#123456")
+    act(() => {
+      vi.advanceTimersByTime(0) // flush the deferred restore toast
+    })
+    expect(toast.success).toHaveBeenCalledWith("Draft restored")
+  })
+
+  it("persists a drawn edit after the debounce window (draw → draft)", () => {
+    const { container } = render(<SvgEditorPage />)
+    const svgEl = container.querySelector(CANVAS_SELECTOR) as SVGSVGElement
+    stubIdentityCtm(svgEl)
+
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Rectangle"]')
+        ?.click()
+    })
+    firePointer(svgEl, "pointerdown", { clientX: 100, clientY: 100 })
+    firePointer(svgEl, "pointermove", { clientX: 200, clientY: 150 })
+    firePointer(svgEl, "pointerup", { clientX: 200, clientY: 150 })
+
+    // Before the debounce elapses: nothing written yet.
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull()
+
+    vi.advanceTimersByTime(500)
+    const decoded = decodeDraft(localStorage.getItem(DRAFT_STORAGE_KEY))
+    expect(decoded?.doc.shapes).toHaveLength(1)
+    expect(decoded?.doc.shapes[0]).toMatchObject({
+      kind: "rect",
+      width: 100,
+      height: 50,
+    })
   })
 })
