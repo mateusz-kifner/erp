@@ -55,6 +55,15 @@ import { Link } from "@tanstack/react-router"
 import { useEffect, useRef, useState, type ChangeEvent } from "react"
 import TurndownService from "turndown"
 
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/Attachment"
 import Button from "@/components/ui/Button"
 import {
   Dialog,
@@ -680,31 +689,47 @@ function EmailCompose({ intent, emailConfig, onClose }: EmailComposeProps) {
         {attachments.length > 0 && (
           <ul className="flex flex-wrap gap-2" aria-label={c.attach}>
             {attachments.map((chip, index) => (
-              <li
-                key={`${chip.fileId}-${index}`}
-                className="flex items-center gap-1.5 rounded-full border py-1 pr-1 pl-3 text-xs"
-              >
-                {chip.mimetype?.startsWith("image/") ? (
-                  <IconPhoto className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                ) : (
-                  <IconFile className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                )}
-                <span className="max-w-40 truncate font-medium">{chip.name}</span>
-                {formatFileSize(chip.size) && (
-                  <span className="text-muted-foreground">
-                    {formatFileSize(chip.size)}
-                  </span>
-                )}
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="h-5 w-5"
-                  aria-label={c.remove_attachment}
-                  onClick={() => removeAttachment(index)}
-                >
-                  <IconX className="h-3 w-3" />
-                </Button>
+              <li key={`${chip.fileId}-${index}`}>
+                {/* 6.5 B3 (plan C3): the hand-rolled chip becomes the
+                    Attachment primitive (registry radix-vega — landed in
+                    B1): size xs, state done, icon media by mimetype
+                    (its xs auto-size-3.5 matches the old h-3.5 icon),
+                    title = name (max-w-40 cap kept), description =
+                    size, remove via AttachmentAction — its icon-xs
+                    ghost default (size-6) replaces the old h-5 w-5
+                    button (recorded delta). The ul aria-label + the
+                    sr-only file input + the global "Uploading…" line
+                    stay: per-file uploading states are a behavior
+                    change beyond the sweep's bar (plan C3, recorded as
+                    a future option). */}
+                <Attachment size="xs" state="done">
+                  <AttachmentMedia>
+                    {chip.mimetype?.startsWith("image/") ? (
+                      <IconPhoto />
+                    ) : (
+                      <IconFile />
+                    )}
+                  </AttachmentMedia>
+                  <AttachmentContent>
+                    <AttachmentTitle className="max-w-40">
+                      {chip.name}
+                    </AttachmentTitle>
+                    {formatFileSize(chip.size) && (
+                      <AttachmentDescription>
+                        {formatFileSize(chip.size)}
+                      </AttachmentDescription>
+                    )}
+                  </AttachmentContent>
+                  <AttachmentActions>
+                    <AttachmentAction
+                      type="button"
+                      aria-label={c.remove_attachment}
+                      onClick={() => removeAttachment(index)}
+                    >
+                      <IconX className="h-3 w-3" />
+                    </AttachmentAction>
+                  </AttachmentActions>
+                </Attachment>
               </li>
             ))}
           </ul>

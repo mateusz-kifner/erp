@@ -43,6 +43,14 @@ import {
 import { useEffect, useRef, useState } from "react"
 
 import ApiList from "@/components/ApiList"
+import {
+  Attachment,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentMedia,
+  AttachmentTitle,
+  AttachmentTrigger,
+} from "@/components/ui/Attachment"
 import { Avatar, AvatarFallback } from "@/components/ui/Avatar"
 import Button from "@/components/ui/Button"
 import {
@@ -477,34 +485,58 @@ function EmailReadingPane({
             <ul className="grid gap-2 sm:grid-cols-2">
               {attachments.map((file) => (
                 <li key={file.id}>
-                  <a
-                    href={attachmentHref(file)}
-                    className="flex items-center gap-3 rounded-md border p-2.5 transition-colors hover:bg-accent/60"
-                  >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted">
+                  {/* 6.5 B3 (plan C4): the hand-rolled card becomes the
+                      Attachment primitive (registry radix-vega — landed
+                      in B1), default size (text-sm title matches the old
+                      card; media square 36→40px + icon 18→16px —
+                      recorded deltas; the muted icon square keeps its
+                      bg-muted look). The whole-card download is
+                      preserved via AttachmentTrigger asChild wrapping
+                      the existing anchor — the trigger's absolute-inset
+                      overlay IS the card, so any click downloads; the
+                      anchor carries the accessible name (filename +
+                      download label) since the overlay has no text of
+                      its own (the old IconDownload aria-label moves
+                      there; the icon goes decorative). Recorded
+                      decision (plan §7.3): no extra AttachmentAction —
+                      the card-level anchor is the primary affordance
+                      and an action button would nest interactive
+                      elements. The heading + grid stay. */}
+                  <Attachment state="done" className="w-full">
+                    <AttachmentTrigger asChild>
+                      <a
+                        href={attachmentHref(file)}
+                        aria-label={`${
+                          file.originalFilename ||
+                          file.filename ||
+                          t.emailClient.reading.unknown_file
+                        } — ${t.emailClient.reading.download}`}
+                      />
+                    </AttachmentTrigger>
+                    <AttachmentMedia>
                       {file.mimetype?.startsWith("image/") ? (
-                        <IconPhoto className="h-4.5 w-4.5 text-muted-foreground" />
+                        <IconPhoto />
                       ) : (
-                        <IconFile className="h-4.5 w-4.5 text-muted-foreground" />
+                        <IconFile />
                       )}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
+                    </AttachmentMedia>
+                    <AttachmentContent>
+                      <AttachmentTitle>
                         {file.originalFilename ||
                           file.filename ||
                           t.emailClient.reading.unknown_file}
-                      </span>
+                      </AttachmentTitle>
                       {formatFileSize(file.size) && (
-                        <span className="block text-xs text-muted-foreground">
+                        <AttachmentDescription>
                           {formatFileSize(file.size)}
-                        </span>
+                        </AttachmentDescription>
                       )}
-                    </span>
+                    </AttachmentContent>
                     <IconDownload
                       className="h-4 w-4 shrink-0 text-muted-foreground"
-                      aria-label={t.emailClient.reading.download}
+                      aria-hidden
                     />
-                  </a>
+                  </Attachment>
                 </li>
               ))}
             </ul>
