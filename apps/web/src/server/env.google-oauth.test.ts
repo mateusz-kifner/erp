@@ -49,11 +49,9 @@ describe("env — the Google OAuth group (§5.1)", () => {
     }
   })
 
-  it("GOOGLE_OAUTH is a boolean (not the raw string)", async () => {
-    vi.stubEnv("EMAIL_GOOGLE_OAUTH", "true")
-    const env = await loadEnv()
-    expect(typeof env.GOOGLE_OAUTH).toBe("boolean")
-  })
+  // Test-purge (2026-12-26): the "GOOGLE_OAUTH is a boolean" test was
+  // removed as types-already-prove — the strict toBe(true/false) matrix
+  // above fails on any non-boolean value, so the typeof check added nothing.
 
   it("passes GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET through untouched", async () => {
     vi.stubEnv("GOOGLE_CLIENT_ID", "s11-mock-client-id.apps.googleusercontent.com")

@@ -102,13 +102,13 @@ type BrowserDomParserIsInjectable =
   typeof DOMParser extends SvgDomParserConstructor ? true : false;
 const _s11WiringCheck: BrowserDomParserIsInjectable = true;
 
-const ONE_RECT = svgWrap(`<rect width="5" height="5"/>`);
+// Test-purge (2026-12-26): the runtime mirror of the S11 wiring check
+// (`expect(_s11WiringCheck).toBe(true)`) was removed as can-fail-never —
+// the const above is test-defined, so the assertion can never fail. The
+// compile-time proof (the conditional-type assignment) is the real check
+// and stays; the package typecheck gate catches any surface drift.
 
-describe("injection surface (§4.2)", () => {
-  it("the browser's DOMParser type satisfies SvgDomParserConstructor", () => {
-    expect(_s11WiringCheck).toBe(true);
-  });
-});
+const ONE_RECT = svgWrap(`<rect width="5" height="5"/>`);
 
 describe("typed errors — no leaks (§4.2)", () => {
   it("empty / whitespace input → SvgParseError", () => {

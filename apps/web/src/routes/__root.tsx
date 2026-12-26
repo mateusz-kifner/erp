@@ -86,7 +86,11 @@ function AppShell({ children }: { children: React.ReactNode }) {
 function RootDocument({ children }: { children: React.ReactNode }) {
   const { locale } = useLocale()
   return (
-    <html lang={locale}>
+    // suppressHydrationWarning: the blocking theme script in <head> (TODO PC29)
+    // adds class="light|dark" to <html> before hydration, but React renders no
+    // class here — an intentional, every-load attribute mismatch. Suppress it on
+    // this element only; descendants still warn on real mismatches.
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <HeadContent />
         {/* TODO PC29: theme init BEFORE first paint. The stored `user-theme`

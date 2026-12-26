@@ -1,16 +1,19 @@
 // Offline unit tests for the email-message router surface (step 6.4
-// stages S2 + S3 + S4 + S7). No database: the procedure mounting (createCaller
-// shape, chat precedent) and the zod input boundaries (defaults,
-// limits, cursor shape, search-required-query; S3: the flag-mutation
-// inputs and the bulkAction op/mailbox coupling; S4: the folder
-// lifecycle inputs). The DB-backed behavior proofs (keyset pagination,
-// scoping, counts; S3: mutations, bulk batch behavior, scope denial;
-// S4: lifecycle CRUD, FK-order purge) live in the *.integration.test.ts
-// files, gated on DATABASE_URL — the repo's DB-skip convention
-// (features/email imap.test.ts precedent, plan §7).
+// stages S2 + S3 + S4 + S7). No database: the zod input boundaries
+// (defaults, limits, cursor shape, search-required-query; S3: the
+// flag-mutation inputs and the bulkAction op/mailbox coupling; S4: the
+// folder lifecycle inputs). The DB-backed behavior proofs (keyset
+// pagination, scoping, counts; S3: mutations, bulk batch behavior, scope
+// denial; S4: lifecycle CRUD, FK-order purge) live in the
+// *.integration.test.ts files, gated on DATABASE_URL — the repo's DB-skip
+// convention (features/email imap.test.ts precedent, plan §7).
+//
+// Test-purge (2026-12-26): the six `typeof caller.X === "function"`
+// procedure-mounting tests were removed as types-already-prove — the
+// caller is typed from emailMessageRouter, so a missing procedure is a
+// compile error; the runtime check added nothing.
 import { describe, expect, it } from "vitest";
 
-import { emailMessageRouter } from "./router";
 import {
   bulkActionZodSchema,
   discardDraftZodSchema,
@@ -27,54 +30,6 @@ import {
   setStarredZodSchema,
   threadZodSchema,
 } from "./validator";
-
-// createCaller never runs the procedure bodies — building the caller
-// proves the surface exists without touching a database.
-const caller = emailMessageRouter.createCaller({
-  session: { user: { id: "s2-offline-test", role: "employee" } },
-});
-
-describe("emailMessageRouter surface", () => {
-  it("still mounts the ported legacy procedures", () => {
-    expect(typeof caller.getById).toBe("function");
-    expect(typeof caller.getManyByIds).toBe("function");
-    expect(typeof caller.create).toBe("function");
-    expect(typeof caller.deleteById).toBe("function");
-    expect(typeof caller.update).toBe("function");
-    expect(typeof caller.oldSearch).toBe("function");
-    expect(typeof caller.simpleSearch).toBe("function");
-  });
-
-  it("mounts the step 6.4 S2 inbox read API", () => {
-    expect(typeof caller.list).toBe("function");
-    expect(typeof caller.getMessage).toBe("function");
-    expect(typeof caller.folderCounts).toBe("function");
-    expect(typeof caller.search).toBe("function");
-  });
-
-  it("mounts the step 6.4 S3 flag mutations + bulk action", () => {
-    expect(typeof caller.setSeen).toBe("function");
-    expect(typeof caller.setStarred).toBe("function");
-    expect(typeof caller.bulkAction).toBe("function");
-  });
-
-  it("mounts the step 6.4 S4 folder lifecycle", () => {
-    expect(typeof caller.moveMessage).toBe("function");
-    expect(typeof caller.restore).toBe("function");
-    expect(typeof caller.permanentDelete).toBe("function");
-  });
-
-  it("mounts the step 6.4 S5 threading read API", () => {
-    expect(typeof caller.thread).toBe("function");
-    expect(typeof caller.listThreads).toBe("function");
-  });
-
-  it("mounts the step 6.4 S7 draft lifecycle", () => {
-    expect(typeof caller.saveDraft).toBe("function");
-    expect(typeof caller.listDrafts).toBe("function");
-    expect(typeof caller.discardDraft).toBe("function");
-  });
-});
 
 describe("listEmailMessagesZodSchema", () => {
   it("defaults the mailbox to INBOX and the limit to 50", () => {
