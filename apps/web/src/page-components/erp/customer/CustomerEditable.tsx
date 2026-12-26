@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/DropdownMenu"
 import { useState } from "react"
 import api from "@/hooks/api"
+import { toast } from "sonner"
 
 //TODO: Remake Array type
 
@@ -69,9 +70,25 @@ function CustomerEditable(props: CustomerEditableProps) {
     onSuccess: () => {
       refetch().catch((err) => console.log(err))
     },
+    // TODO PC11: a rejected update died in `.catch(console.log)` below, so an
+    // over-cap edit (firstname/username/... are varchar(255); measured 400
+    // "too_big") vanished on the next reload with no signal. Surface it like
+    // the other error toasts in the app (TaskView/ExpenseEditable, PC7/PC8).
+    onError: () => {
+      toast("Nie udało się zapisać zmian")
+    },
   })
 
-  const { deleteCustomerAsync } = api.customer.useDelete()
+  // TODO PC11: the delete rejection died in `.catch(console.log)` below, so a
+  // failed delete (the row already gone — stale cache after a delete
+  // elsewhere) closed the dialog with no signal and left the user on the
+  // detail page for a deleted row. Same silent-fault class as PC9's expense
+  // delete.
+  const { deleteCustomerAsync } = api.customer.useDelete({
+    onError: () => {
+      toast("Nie udało się usunąć klienta")
+    },
+  })
 
   const apiUpdate = (key: string | number, val: any) => {
     if (!isLoaded) return

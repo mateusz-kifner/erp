@@ -45,10 +45,13 @@ const EditableText = (props: EditableTextProps) => {
   const onFocus = () => !disabled && setFocus(true)
 
   const onSubmitValue = (text: string) => {
-    // if text empty and the field had a value, submit undefined (clear);
-    // an already-empty field must not commit (the blur effect also runs on mount)
+    // if text empty and the field had a value, submit "" (clear); undefined
+    // leaves drizzle no columns to SET ("No values to set" -> 500) so the
+    // clear never persisted — "" matches the sibling EditableShortText and
+    // the columns' "" default. An already-empty field must not commit (the
+    // blur effect also runs on mount).
     if (text.length === 0 && (value ?? "") !== "") {
-      onSubmit?.(undefined)
+      onSubmit?.("")
     } else if (text !== (value ?? "")) {
       onSubmit?.(text)
     }
