@@ -5,7 +5,12 @@ import { Label } from "../ui/Label";
 import { IconX } from "@tabler/icons-react";
 
 import { Badge } from "@/components/ui/Badge";
-import { Command, CommandGroup, CommandItem } from "@/components/ui/Command";
+import {
+  Command,
+  CommandGroup,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/Command";
 import { CommandInput as CommandPrimitiveInput } from "cmdk";
 import { ScrollArea } from "../ui/ScrollArea";
 
@@ -135,44 +140,55 @@ function EditableMultiSelect(props: EditableMultiSelectProps) {
           {open && (selectables.length > 0 || freeInput) ? (
             <div className="absolute top-0 z-10 w-full animate-in rounded-md border bg-popover text-popover-foreground shadow-md outline-none">
               <ScrollArea className="max-h-60">
-                <CommandGroup className="h-full overflow-auto">
-                  {freeInput &&
-                  inputValue.length > 0 &&
-                  !selected.includes(inputValue) ? (
-                    <CommandItem
-                      key={`${uuid}freeinput:`}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onSelect={(_v) => {
-                        setSelected([...selected, inputValue]);
-                        setInputValue("");
-                      }}
-                      className={"cursor-pointer"}
-                    >
-                      {inputValue}
-                    </CommandItem>
-                  ) : null}
-                  {selectables.map((s, index) => {
-                    return (
+                {/* TODO PC24: the dropdown rendered CommandGroup/CommandItem
+                straight under ScrollArea with no CommandList, so cmdk's
+                listInnerRef stayed null and every keystroke (controlled
+                `value` -> setState("search") -> q() ->
+                Array.from(undefined)) threw "undefined is not iterable" and
+                crashed the tab (measured: typing "fio" into Dane on
+                /erp/global-properties/2 hit the error boundary). CommandList
+                added around the group — the structure every other cmdk
+                consumer in the app uses. */}
+                <CommandList className="max-h-none">
+                  <CommandGroup className="h-full overflow-auto">
+                    {freeInput &&
+                    inputValue.length > 0 &&
+                    !selected.includes(inputValue) ? (
                       <CommandItem
-                        key={`${uuid}${s}:${index}`}
+                        key={`${uuid}freeinput:`}
                         onMouseDown={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
                         }}
                         onSelect={(_v) => {
+                          setSelected([...selected, inputValue]);
                           setInputValue("");
-                          setSelected([...selected, s]);
                         }}
                         className={"cursor-pointer"}
                       >
-                        {s}
+                        {inputValue}
                       </CommandItem>
-                    );
-                  })}
-                </CommandGroup>
+                    ) : null}
+                    {selectables.map((s, index) => {
+                      return (
+                        <CommandItem
+                          key={`${uuid}${s}:${index}`}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onSelect={(_v) => {
+                            setInputValue("");
+                            setSelected([...selected, s]);
+                          }}
+                          className={"cursor-pointer"}
+                        >
+                          {s}
+                        </CommandItem>
+                      );
+                    })}
+                  </CommandGroup>
+                </CommandList>
               </ScrollArea>
             </div>
           ) : null}

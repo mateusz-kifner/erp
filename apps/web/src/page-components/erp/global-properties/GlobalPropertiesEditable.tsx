@@ -34,6 +34,7 @@ import {
 } from "@tabler/icons-react"
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
+import { toast } from "sonner"
 
 interface GlobalPropertiesEditableProps {
   id: number | null
@@ -56,9 +57,25 @@ function GlobalPropertiesEditable(props: GlobalPropertiesEditableProps) {
     onSuccess: () => {
       refetch().catch((err) => console.log(err))
     },
+    // TODO PC24: the rejected update died in `.catch(console.log)` below, so a
+    // failed edit (measured: rename to an existing name -> 500 unique violation,
+    // no toast, the value reverted on reload) vanished with no signal. Surface
+    // it like the sibling error toasts (ProductEditable/ExpenseEditable/
+    // CustomerEditable/OrderEditable).
+    onError: () => {
+      toast("Nie udało się zapisać zmian")
+    },
   })
+  // TODO PC24: the delete rejection died in `.catch(console.log)` below, so a
+  // failed delete (measured: the row already gone -> 500) closed the dialog with
+  // no signal and left the user on the deleted row's detail. Same silent-fault
+  // class as the product/customer/order deletes.
   const { mutateAsync: deleteById } =
-    trpc.globalProperty.deleteById.useMutation()
+    trpc.globalProperty.deleteById.useMutation({
+      onError: () => {
+        toast("Nie udało się usunąć właściwości")
+      },
+    })
 
   const apiUpdate = (key: Key, val: any) => {
     if (!isLoaded) return
