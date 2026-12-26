@@ -10,6 +10,7 @@ import type { OrderWithoutRelations } from "@/server/api/order/validator";
 import _ from "lodash";
 import Editable from "@/components/editable/Editable";
 import api from "@/hooks/api";
+import { toast } from "sonner";
 
 interface OrderAddModalProps {
   opened: boolean;
@@ -29,7 +30,15 @@ const OrderAddModal = ({ opened, onClose }: OrderAddModalProps) => {
   //   enabled: template !== null && template.id !== undefined,
   // });
 
-  const { createOrderAsync } = api.order.useCreate();
+  const { createOrderAsync } = api.order.useCreate({
+    // TODO PC12: same defect as the new tree's copy — a rejected create died
+    // in `.catch(console.log)` below, so a failed create (measured: 260-char
+    // name -> zod too_big 400) left the modal open with no signal at all.
+    // Same silent-fault class as PC7/PC8/PC9/PC11.
+    onError: () => {
+      toast("Nie udało się utworzyć zamówienia");
+    },
+  });
 
   useEffect(() => {
     if (!opened) {

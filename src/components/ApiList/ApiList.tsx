@@ -38,6 +38,11 @@ interface ApiListProps<TData> extends ApiListTableProps<TData> {
   onChange?: (val: number) => void;
   onRefresh?: () => void;
   filterKeys?: string[];
+  // TODO PC12: forwarded to simpleSearch (the order list asks for the
+  // "Szablon" template exclusion through these). They used to fall into
+  // `...moreProps` and die in ApiListTable, which never read them.
+  excludeKey?: string;
+  excludeValue?: string;
   defaultSearch?: string;
   leftSection?: ReactNode;
   rightSection?: ReactNode;
@@ -68,6 +73,8 @@ function ApiList<TData extends Record<string, any>[]>(
     onChange,
     onRefresh,
     filterKeys = [],
+    excludeKey,
+    excludeValue,
     leftSection,
     rightSection,
     columns,
@@ -114,6 +121,8 @@ function ApiList<TData extends Record<string, any>[]>(
     keys: filterKeys,
     query: debouncedQuery?.trim(),
     sort,
+    excludeKey,
+    excludeValue,
   });
 
   const items = data?.results as TData | undefined;

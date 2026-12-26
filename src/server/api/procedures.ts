@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { db, type schemaType } from "@/server/db";
-import { asc, ilike, not, or, sql, desc, eq } from "drizzle-orm";
+import { and, asc, ilike, not, or, sql, desc, eq } from "drizzle-orm";
 import { employeeProcedure } from "./trpc";
 import { createInsertSchema } from "drizzle-zod";
 import idRequiredZodSchema from "@/types/idRequiredZodSchema";
@@ -166,10 +166,25 @@ export function createProcedureSimpleSearch<TSchema extends schemaType>(
           .default({ desc: true, id: "updatedAt" }),
         currentPage: z.number().default(1),
         itemsPerPage: z.number().default(10),
+        // TODO PC12: same defect as the new tree's copy — the order list
+        // passes excludeKey/excludeValue ("Szablon") through ApiList, but
+        // simpleSearch never accepted them, so template orders leaked into
+        // the list. The pre-refactor ApiList honored the same props against
+        // `search`/oldSearch (prefix ilike). Wire them here too.
+        excludeKey: z.string().optional(),
+        excludeValue: z.string().optional(),
       }),
     )
     .query(async ({ input }) => {
-      const { keys, query, sort, currentPage, itemsPerPage } = input;
+      const {
+        keys,
+        query,
+        sort,
+        currentPage,
+        itemsPerPage,
+        excludeKey,
+        excludeValue,
+      } = input;
 
       const queryParam = query && query.length > 0 ? `%${query}%` : undefined;
 
@@ -203,10 +218,27 @@ export function createProcedureSimpleSearch<TSchema extends schemaType>(
           : updatedAtColumn !== undefined
             ? [desc(updatedAtColumn)]
             : [];
+      // TODO PC12: the exclusion the order list asks for (see the input
+      // above) used to be dead props. oldSearch applied it only when no
+      // query was present; here it is AND-ed with the search predicate
+      // instead, so a search cannot re-admit the excluded rows — the task
+      // list excludes "Szablon"-named entries unconditionally, and the count
+      // must keep the same predicate as the results (PC8).
+      const where = and(
+        queryParam ? or(...search) : undefined,
+        excludeKey && excludeValue
+          ? not(
+              ilike(
+                schema[excludeKey as keyof typeof schema.$inferSelect],
+                `${excludeValue}%`,
+              ),
+            )
+          : undefined,
+      );
       const results = await db
         .select()
         .from<TSchema>(schema)
-        .where(queryParam ? or(...search) : undefined)
+        .where(where)
         .limit(itemsPerPage)
         .offset((currentPage - 1) * itemsPerPage)
         .orderBy(...order);
@@ -217,7 +249,7 @@ export function createProcedureSimpleSearch<TSchema extends schemaType>(
       const totalItems = await db
         .select({ count: sql<number>`count(*)` })
         .from<TSchema>(schema)
-        .where(queryParam ? or(...search) : undefined);
+        .where(where);
 
       return {
         results,
