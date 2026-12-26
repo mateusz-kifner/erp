@@ -15,6 +15,20 @@
 // silently empty. This latent legacy bug never surfaced because the page is
 // only reachable from the (unported) settings button. Fixed by sorting on
 // `name` (the column the list filters on), so the list renders real rows.
+//
+// Recorded bug fix #3 (PC23): the row-click `onChange` built its URL from
+// `entryName`, but `entryName` is the tRPC ROUTER key ("globalProperty"),
+// not the route path — so every row click navigated to `/erp/globalProperty/
+// <id>`, a route that does not exist (the detail route is
+// `/erp/global-properties/$id`), and hit the 404 page instead of the
+// detail (measured live: clicking "kolory" -> /erp/globalProperty/2 -> 404).
+// The sibling lists get away with `/erp/${entryName}/${id}` only because
+// their router key equals their route path; global-properties is the one
+// page where they differ (camelCase router vs kebab-case route). The
+// AddModal flow already used the kebab path (GlobalPropertiesPage's own
+// `entryName`), which is why create-then-open worked while clicking an
+// existing row did not. Fixed to navigate to the kebab route path; the
+// identical fault sits verbatim in the legacy list and is fixed there too.
 // The rest is faithful; `useRouter` -> `useNavigate`, schema from
 // @bluevoid/global-property.
 import { useNavigate } from "@tanstack/react-router"
@@ -67,7 +81,7 @@ const GlobalPropertiesList = ({
       selectedId={selectedId}
       selectedColor={gradient ? gradientCSS : undefined}
       onChange={(id: number) =>
-        void navigate({ href: `/erp/${entryName}/${id}` })
+        void navigate({ href: `/erp/global-properties/${id}` })
       }
       rightSection={
         <Button

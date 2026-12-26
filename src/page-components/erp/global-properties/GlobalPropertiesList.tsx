@@ -44,7 +44,11 @@ const GlobalPropertiesList = ({
       entryName={entryName}
       selectedId={selectedId}
       selectedColor={gradient ? gradientCSS : undefined}
-      onChange={(id: number) => void router.push(`/erp/${entryName}/${id}`)}
+      // PC23: navigate by the kebab-case ROUTE path, not `entryName` —
+      // `entryName` is the tRPC router key ("globalProperty"), so the old
+      // `/erp/${entryName}/${id}` hit the nonexistent /erp/globalProperty/<id>
+      // (404) instead of the /erp/global-properties/$id detail route.
+      onChange={(id: number) => void router.push(`/erp/global-properties/${id}`)}
       rightSection={
         <Button
           size="icon"
