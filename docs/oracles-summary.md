@@ -6,6 +6,10 @@
 > TODO.migration.md + TODO.cleanup.md, and every finding. Unattended run —
 > the operator was asleep; every judgment call is recorded here and in the
 > commit message. Nothing below blocks on a question.
+>
+> **PC35 (2026-12-26)** extends this record: §13 carries the per-task oracle
+> RESULTS run — four oracles built, one scoped deferral, every §8.1
+> classification verified. Sections 1–12 are the unchanged PC34 record.
 
 This file is the single committed findings summary. There is deliberately
 **no `oracles-feedback.md`** (no developer consent to keep one). Milestone /
@@ -545,3 +549,235 @@ The leaves read for this work (named as required):
    run. Reversible if the operator prefers a gated/separate invocation.
 5. **`@tanstack/oracles@0.0.7`** — pinned to the newest mature version under the
    floor; revisit when 0.0.11 matures past 7 days (§2).
+
+---
+
+## 13. PC35 results — per-task oracle testing (2026-12-26)
+
+> **PC35** (TODO.oracles.md): a dedicated oracle-style pass for EVERY task line
+> of TODO.migration.md — build the real oracles PC34 proposed where documented
+> authority carries them (§9), verify every `covered`/`n/a` classification of
+> §8.1, and record per-task results. Same unattended bar as PC34 (§1): laws
+> only with documented authority; fix only proven violations of documented
+> authority, oracle-first, minimal; design questions recorded, never blocked
+> on. Sections 1–12 are the unchanged PC34 record; everything PC35 added or
+> changed lives here.
+
+**Scope mapping.** The PC35 line says "S1–S10 + 6.1–6.14 incl. 6.14a–f"; no
+"S1–S10" label exists as a task line in either TODO file — the S-labels belong
+to internal plans (email stages S1–S15 live inside line 6.4, SVG editor stages
+S0–S12 inside line 6.8; both lines are covered below). Recorded
+interpretation: cover every §8.1 line (Prep + Steps 1–5 + 6.1–6.14) plus the
+6.14a–f sub-items via §8.2 — the full task-line surface of TODO.migration.md.
+
+### 13.1 The oracles built (4 of the 5 proposals)
+
+All four are green, run in their package's normal vitest suite (the PC34
+pattern), and reuse the floor-compliant `@tanstack/oracles@0.0.7` +
+`fast-check@4.11.1` as devDeps (floor + exclude list untouched; lockfile diff =
+exactly two importer sections; the `@tanstack/oracles` build script was NOT
+approved). Every model is an independent restatement of the documented law
+(ORC-002): the model functions call no production logic — only the drivers do,
+through the public interface.
+
+| oracle | file | law (abridged — verbatim in the file) | setup | histories | tests |
+|---|---|---|---|---|---|
+| `chat-send-rate-token-bucket` | `features/chat/src/limiter.oracle.property.test.ts` | fresh bucket starts FULL; N ≤ capacity back-to-back allows succeed and the (N+1)th fails; waiting T ms refills min(capacity, tokens + T·refillPerMs), never exceeding capacity; a failed allow consumes nothing; a backward clock refills nothing; every result equals the model | 50 runs, fixedSeeds [1] | 7 fixed + 4 calibrations | **23** |
+| `chat-event-queue-fifo` | `features/chat/src/queue.oracle.property.test.ts` | accepted pushes deliver FIFO; a push before any pull buffers; a push while a pull is pending resolves that pull; next() on an empty open queue waits, resolved by the next push or by close() (done); close() resolves a pending pull as done, drops later pushes, is idempotent; a next() after close() drains; every result equals the simulated queue | 60 runs, fixedSeeds [1] | 8 fixed + 4 calibrations | **25** |
+| `chat-fanout-registry-delivery` | `features/chat/src/registry.oracle.property.test.ts` | settled regime: a user is online while ≥ 1 live registration; the FIRST registration fires an online transition and the LAST unregistration an offline one, delivered to contacts only (self excluded, §5.3 privacy filter); publish is best-effort (a failing lookup is logged, never thrown); zero live subscribers → no DB read; every delivered event, snapshot, and DB-call count equals the model | 40 runs, fixedSeeds [1] | 9 fixed + 4 calibrations | **27** |
+| `svg-import-surface-fidelity` | `packages/svg-editor/src/import-surface.oracle.property.test.ts` | every imported document equals the independently simulated import — a non-stub parser, a non-`<svg>` root, or zero supported shapes surfaces as SvgParseError and nothing else; on success the canvas is the viewBox w/h when positive, else per-dimension width/height, else …; owns `["src/parse.ts"]` | 40 runs, fixedSeeds [1] | 26 fixture-cited fixed + 5 calibrations | **62** |
+
+Authority per law: limiter — module JSDoc + `docs/step4-ws-design.md` §5.5 /
+decision #8; queue — module JSDoc "recorded decisions" + design §5.3/§4;
+registry — module JSDoc + design §5.3/§4/#6; import-surface — `parse.test.ts`
+fixture pins (each of the 26 fixed histories cites the fixture line or JSDoc it
+mirrors; the malformed-`d` and invalid-points members are fixture-exact). The
+import-surface model simulates the whole documented import contract with no
+production imports at all.
+
+Recorded limitations (each in its file's `limits`): the registry oracle tests
+the SETTLED regime — the fake-sink model does not interleave mid-delivery async
+turns; the queue's close-vs-buffer semantics were probed and confirmed intended
+before the law was written (§13.5); the import-surface generator gives
+unsupported elements primitive children only, and hostile-parser messages are
+compared at class/name level (parse.test.ts:145-169 checks the class).
+
+### 13.2 Scoped deferral — trpc `simpleSearch` (§9.4)
+
+The fifth proposal (§9.4: "for any subset of sort/filter keys, only columns
+present on the table are used; invalid keys are dropped; an all-invalid search
+is inert (no WHERE), never invalid SQL / 500") was inspected and **deferred on
+inspection** — recorded weaker, never blocked on, no law invented:
+
+1. The law needs a DB/drizzle (§9.4 itself says integration-level). A
+   unit-level oracle would need three layers of fragile drizzle-internals
+   mocking.
+2. What remains are brittle SQL-substring assertions — they pin drizzle's
+   rendering (implementation), not observable behavior.
+3. The model would have to restate the query builder itself — the thing under
+   test — violating ORC-002's spirit.
+
+The guards themselves were verified present and working: the PC10 sort-path
+guard (+ guarded fallback) and the PC26 filter-path guard (invalid keys
+dropped; all-invalid → inert) were read directly in
+`packages/trpc/src/procedures.ts`. The prepared seam stays:
+`packages/trpc/vitest.config.ts` (src-only include, NODE environment, comment
+records this deferral) + the package's two oracle devDeps; its suite reports no
+tests (`--passWithNoTests`) until an oracle lands.
+
+### 13.3 Suite + `oracle-gaps` results
+
+**Suites** (every number re-measured this session, per prove-it-works):
+
+| suite | before (PC34 record) | after (PC35) |
+|---|---|---|
+| svg-editor | 786 passed / 30 files | **848 passed / 31 files** (+62/1 import-surface; zero skips) |
+| features/chat | — (no oracle baseline) | **126 passed + 14 skipped** (7 + 2 files) — new recorded baseline; the 2 skipped files are the DB-gated `events.integration.test.ts` + `router.integration.test.ts` |
+| apps/web | 99 / 12 | 99 / 12 (unchanged) |
+| packages/ui | — | 316 / 54 (verification run, Step 3) |
+| features/email | — | 152 passed + 63 skipped (15 + 6 files; DB-gated) — verification run, 6.3/6.4 |
+
+**`oracle-gaps` svg-editor** (`--source src/serialize.ts,src/parse.ts --seed
+20261226`, comparable to PC34 run4; report
+`/tmp/oracle-gaps-790bb7a8201c/out/2026-12-26T12-30-32-084Z-91010302/`):
+
+- 675 mutants (0 authored), 2 source files, 2 oracle files, 29 ordinary test
+  files. **545 killed / 130 gaps** (95 survived + 28 unreached + 7 crashed),
+  0 unowned, provisional false, baseline: all oracle files pass.
+- vs PC34 run4 (377 killed / 298 gaps): **+168 kills, −168 gaps**. The whole
+  delta is in parse.ts (kills 313 → 481); serialize.ts is unchanged at 64 —
+  exactly the import surface (§5.3–5.4) the new oracle was proposed for.
+- The 7 crashed mutants are the same serialize.ts class as PC34 (the
+  round-trip driver does not record errors as observations) — recorded, not
+  closed (§5 policy).
+- First law to reject, by law (report accounting): "every imported document
+  equals the independently simulated import" — 445; "lossless within the
+  documented normalization" (round-trip) — 96; "bounded work" — 3; "an in-domain
+  import skips nothing" — 1.
+
+**`oracle-gaps` chat** (`--source src/limiter.ts,src/queue.ts,src/registry.ts`;
+report `/tmp/oracle-gaps-85aaa7ed33dc/out/2026-12-26T12-30-32-073Z-d408a143/`):
+
+- 156 mutants (0 authored), 3 source files, 3 oracle files, 6 ordinary test
+  files. **94 killed / 62 gaps** (24 survived + 19 unreached + 19 crashed),
+  0 unowned, provisional false, baseline: all oracle files pass.
+- Kills by source: registry 56/95, queue 24/39, limiter 14/22.
+- 3 ordinary files excluded (they fail with no mutant active): the two DB-gated
+  integration files + `router.test.ts` — the latter passes in the normal suite
+  and fails to load only inside the gaps-scan bundle (environment artifact,
+  recorded not closed).
+- First law to reject, by law (report accounting): registry model law — 56;
+  queue law — 20; limiter law — 14; "no progress" — 5.
+
+### 13.4 Per-task RESULTS (every §8.1 line + 6.14a–f)
+
+| task | PC34 scan status | PC35 result | evidence |
+|---|---|---|---|
+| Prep — rebrand; placeholder logo | n/a | **n/a verified** | manifest/asset work, no logic surface |
+| Step 1 — workspace; scaffold; scripts | n/a | **n/a verified** | config/scaffold |
+| Step 2 — Better Auth; tRPC; Drizzle; pages | covered / proposed | **proposed → deferred (§13.2)**; guards verified present | `procedures.ts` PC10 + PC26 guards read directly |
+| Step 3 — packages/ui | covered | **covered verified** | re-run: 316 passed / 54 files |
+| Step 4 — WS design; live text chat | proposed (§9.1–9.3) | **built — all three** (§13.1) | 23+25+27 = 75 tests green; chat suite 126+14; gaps 94/156 |
+| Step 5 — PWA | covered / n/a | **covered verified** | `pwa-manifest.test.ts` = exactly 4 tests, green inside apps/web 99/12 |
+| 6.1 seed script | n/a | **n/a verified** | data script |
+| 6.2 demo mode | n/a | **n/a verified** | env flag |
+| 6.3 / 6.4 email | covered | **covered verified** | re-run: 152 passed + 63 skipped (21 files) |
+| 6.5 shadcn sweep | n/a | **n/a verified** | UI |
+| 6.6 welcome tour | n/a | **n/a verified** | UI |
+| 6.7 verification pass | n/a | **n/a verified** | QA |
+| 6.8 SVG editor program (round-trip) | built (§3) | **built — maintained** | round-trip 23 tests green; suite 848/31 |
+| 6.8 geometry/model/path/commands/persistence | covered / proposed | **covered verified** | gaps baseline: geometry 74, model 31, path 53, commands 59, persistence 26 — all green |
+| 6.9 keyboard shortcuts | covered / proposed | **covered verified** | gaps baseline: shortcuts 35 green |
+| 6.10 script ergonomics + floor | n/a | **n/a verified — floor honored** | `pnpm-workspace.yaml` no diff; lockfile = two importer sections; devDeps reuse 0.0.7/4.11.1 |
+| 6.11 auth base URL (LAN) | n/a | **n/a verified** | config/env |
+| 6.12 crash fix (session degrade) | n/a | **n/a verified** | integration |
+| 6.13 color picker | n/a | **n/a verified** | UI (hue slider) |
+| 6.14 viewport revision | built / n/a | **built side verified** | serialize side owned by the round-trip oracle; 6.14f background → DQ-0 (§6.3, unchanged) |
+| 6.14a–f (via §8.2) | built / n/a | **n/a verified except 6.14f** | viewport UI sub-items; 6.14f stays a recorded design question |
+
+### 13.5 Production fixes: ZERO. New design questions: ZERO.
+
+**No production file was modified this stage.** Every probe against a documented
+authority came back compliant: the simpleSearch guards are present (§13.2), the
+queue's close-vs-buffer behavior matched its JSDoc when probed (the discrepancy
+was resolved as intended before the law was written), and the gaps runs surfaced
+no surviving mutant that a documented authority condemns. Production-fix oracle
+counts before/after: 0 → 0. DQ-0/DQ-1/DQ-2 + rounding ties stand as recorded in
+§6 — not re-reported, not re-fixed.
+
+Recorded items (judgment calls, per the unattended bar):
+
+1. **trpc simpleSearch scoped deferral** (§13.2) — weaker on inspection; the
+   prepared seam (config + devDeps) stays for a future integration-level pass.
+2. **Registry oracle typecheck repairs** — the chat gaps scan's typecheck notes
+   flagged 5 strict-mode errors in the oracle file itself (the root tsconfig
+   includes `**/*.ts`, so they would have pushed legacy:typecheck past 886):
+   `plan.participants[i]` indexed read → cast pinned by the plan tuple's
+   length; `activeSinkIndicesOf` + `sinks[i]` → `activeSinksOf` returning
+   `ModelSink[]` (no unchecked indexed reads); `normalize` narrows
+   `presence && kind === "update"` explicitly, handles `conversation`
+   explicitly, and throws loudly on a snapshot (snapshots belong to the router —
+   unreachable in the delivery surface, proven by the 27 green tests).
+3. **Import-surface design deviations** — each fixture-backed: history 3's
+   malformed `d` → fixture-exact `"M 0 0 L"` (INVALID_D member); history 5's
+   single pair → `"7 8"` (VALID_POINTS member); `"blue !important"` added to
+   DECL_VALUES (fixture :423 exact) and used in history 7; `""` added to
+   PAINT_VALUES (fixture :430 pins `fill=""` → ignored); history 11's defs/svg
+   children → primitive rects (the generator gives unsupported elements
+   primitive children only — structural law + strongest recursion detector,
+   mirrors the fixture's defs>rect / svg>rect).
+4. **Queue close-vs-buffer** probed and confirmed intended → encoded in the law.
+5. **Registry settled-regime limitation** recorded in `limits`.
+6. **Chat suite new baseline** 126+14 (7+2 files, DB-gated skips) — recorded,
+   not a PC34 gate.
+7. **Crashed-gap classes recorded, not closed** (§5 policy): 7 svg
+   (serialize.ts) + 19 chat; the chat scan's 3 excluded ordinary files likewise.
+8. **Biome FORMAT is not a gate** — 60/61 svg-editor files are format-red at
+   baseline, no script runs it, and the precedents (round-trip/parse.test/
+   model.ts) are red; the new files keep the repo's hand-formatted compact
+   style. LINT adds = 0.
+9. **`@tanstack/oracles` build script NOT approved** (operator instruction).
+
+### 13.6 Gates (measured before → after)
+
+| gate | before | after |
+|---|---|---|
+| apps/web typecheck | clean | clean (exit 0) |
+| apps/web tests | 99 / 12 | 99 / 12 |
+| apps/web lint | 0 errors / 13 warnings | 0 / 13 |
+| svg-editor suite | 786 / 30 | **848 / 31** |
+| svg-editor typecheck | clean | clean (exit 0) |
+| svg-editor biome lint | 11 errors + 14 warnings (pre-existing-red) | 11 + 14 — **adds 0** |
+| legacy:typecheck | exactly 886 | **exactly 886** (ANSI-stripped `grep -c "error TS"`) |
+| chat lint | — | clean (16 files) |
+| floor / lockfile | — | `pnpm-workspace.yaml` no diff; lockfile = two importer sections (devDeps only) |
+
+### 13.7 Leaf principles + operator double-check additions
+
+Principles applied (read in full this session):
+
+- **sequence-verifiable-units** — each oracle landed as its own green unit
+  (limiter → queue → registry → import-surface), the take-back probe validated
+  every fixed plan before the scans ran, and every gate was measured before the
+  next change.
+- **prove-it-works** — every number above was re-measured against the real
+  artifact: per-file test counts re-run individually (23/25/27/62), gaps splits
+  counted from each report's `results.json`, the ui/email suites re-run, the
+  guards read from source. The take-back probe
+  (`/tmp/opencode/build-oracle-probe.mjs`) verified all 26 import-surface fixed
+  plans take back + a 300-plan model smoke (0 throws).
+- **test-behavior-not-implementation** — the oracles assert what callers
+  observe (delivered events, snapshot contents, DB-call counts, parse results),
+  never internal call order; the trpc deferral is partly on this principle:
+  SQL-substring assertions pin drizzle's rendering, not behavior.
+
+Operator double-check additions (beyond §12):
+
+1. **trpc deferral** — accept §13.2, or want the integration-level oracle
+   anyway (DB mock despite the ORC-002 concerns)?
+2. **Registry settled regime** — is a future interleave-aware registry oracle
+   worth building, or is the settled regime enough?
+3. **The 26 crashed mutants** (7 svg + 19 chat) — recorded per §5; judging them
+   would need error-path observations in the drivers.
+4. **The chat DB-gated skips** (14 tests) — a CI database job is out of scope
+   (TODO.migration.md: deployment/CI/CD), so they stay skipped locally.
