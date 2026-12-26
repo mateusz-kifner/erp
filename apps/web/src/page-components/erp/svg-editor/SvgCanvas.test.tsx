@@ -27,7 +27,7 @@
 //     in src/test-setup.ts (S6 addition, packages/ui pattern).
 //   - WheelEvent + KeyboardEvent exist; window keydown/keyup carry Space.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   createDefaultStyle,
@@ -39,6 +39,7 @@ import {
 import type { EditorStoreFacade, RectShape } from "@bluevoid/svg-editor"
 
 import { SvgCanvas } from "./SvgCanvas"
+import { centeredPan } from "./shortcuts"
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -575,5 +576,63 @@ describe("SvgCanvas: context-menu gate (6.14d)", () => {
     fireEvent.contextMenu(svgEl, { clientX: 700, clientY: 500 })
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(screen.queryByRole("menu")).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// PC28 — per-document centering (the Open/New papercut).
+// ---------------------------------------------------------------------------
+
+/**
+ * Stub the pane measurement: the component's ResizeObserver fires
+ * SYNCHRONOUSLY on observe, so setup() returns with a measured pane.
+ */
+function stubMeasuredPane(width: number, height: number): void {
+  class StubResizeObserver {
+    #callback: (entries: unknown[]) => void
+    constructor(callback: (entries: unknown[]) => void) {
+      this.#callback = callback
+    }
+    observe(): void {
+      this.#callback([
+        { contentRect: { width, height } } as unknown as ResizeObserverEntry,
+      ])
+    }
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  vi.stubGlobal("ResizeObserver", StubResizeObserver)
+}
+
+describe("SvgCanvas: per-document centering (PC28)", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("centers after open/New (reset parks the view at the origin default) and never on canvas resize", () => {
+    stubMeasuredPane(1000, 800)
+    const { facade } = setup()
+    const view = () => facade.store.getSnapshot().view
+
+    // Fresh mount: the default 800x600 page is centered in the pane.
+    expect([view().panX, view().panY]).toEqual(
+      centeredPan({ width: 800, height: 600 }, 1, { width: 1000, height: 800 })
+    )
+
+    // A reset (Open / New / draft restore) parks the view at the origin
+    // default — pre-fix that left the page corner-parked under the 6.14a
+    // full-bleed viewport; now it re-centers per document.
+    act(() => {
+      facade.commands.reset({ canvas: { width: 200, height: 100 }, shapes: [] })
+    })
+    expect([view().panX, view().panY]).toEqual(
+      centeredPan({ width: 200, height: 100 }, 1, { width: 1000, height: 800 })
+    )
+
+    // A canvas resize MUTATES the document (same reference): the user's
+    // view stands — no re-center, no jump.
+    const before = [view().panX, view().panY]
+    act(() => {
+      facade.commands.dispatch({ type: "set-canvas-size", width: 1280, height: 720 })
+    })
+    expect([view().panX, view().panY]).toEqual(before)
   })
 })

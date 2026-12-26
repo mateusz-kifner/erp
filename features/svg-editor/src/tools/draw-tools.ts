@@ -24,7 +24,12 @@
 //
 // Shapes commit with DEFAULT_STYLE + identity transform (S1's recorded
 // defaults — the SVG spec's initial presentation values); restyling is the
-// properties panel's job (S8).
+// properties panel's job (S8). PC28 exception: a LINE carries a visible
+// stroke (LINE_DEFAULT_STROKE) — the spec's initial stroke value is `none`,
+// and a stroke-less line renders NOTHING in any viewer: the line tool drew
+// an invisible draft and committed an invisible shape (PC28 dev-run). The
+// fill-first spec default stays right for rect/ellipse (their fill IS the
+// shape); for a line the stroke IS the shape. Restyling is unchanged.
 //
 // Pure TS, no DOM: user-space coordinates only (CTM injected at the app
 // boundary — §3.7/§8.15).
@@ -43,6 +48,14 @@ import {
 } from "./types";
 
 type DraftKind = "rect" | "ellipse" | "line";
+
+/**
+ * PC28 — the line tool's committed stroke. The spec's initial stroke value
+ * (`none`, in DEFAULT_STYLE) makes a line invisible in every viewer, canvas
+ * included; the line's visible extent IS its stroke, so creation seeds one.
+ * Rect/ellipse keep the fill-first spec default (their fill is the shape).
+ */
+const LINE_DEFAULT_STROKE = "#000000";
 
 interface DraftState {
   readonly id: string;
@@ -131,7 +144,8 @@ function buildShape(
         y1: draft.originY,
         x2,
         y2,
-        style,
+        // PC28: a stroke-less line is invisible everywhere — seed the ink.
+        style: { ...style, stroke: LINE_DEFAULT_STROKE },
         transform: IDENTITY_MATRIX,
       };
     }

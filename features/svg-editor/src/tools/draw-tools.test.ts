@@ -237,6 +237,23 @@ describe("line tool (§3.5, #7)", () => {
     expect(snap(h).selection).toEqual([line.id]);
   });
 
+  it("drafts and commits a VISIBLE stroke (PC28 — stroke-none is invisible in every viewer)", () => {
+    const h = setup({ tool: createLineTool() });
+    h.down(0, 0);
+    h.move(30, 40);
+    // Mid-gesture: the draft chrome carries the stroke (the drag is visible).
+    expect(h.overlays.at(-1)?.draftShape).toMatchObject({
+      kind: "line",
+      style: { stroke: "#000000" },
+    });
+    h.up(30, 40);
+    const line = shapesOf(h)[0] as LineShape;
+    expect(line.style.stroke).toBe("#000000");
+    // The rest of the spec default style is untouched (line-only exception).
+    expect(line.style.fill).toBe(createDefaultStyle().fill);
+    expect(line.style.strokeWidth).toBe(createDefaultStyle().strokeWidth);
+  });
+
   it("Shift axis-locks to the DOMINANT axis (plan's words, recorded)", () => {
     const h = setup({ tool: createLineTool() });
     // Horizontal dominant (|30| > |10|) → y locks to the origin's y.

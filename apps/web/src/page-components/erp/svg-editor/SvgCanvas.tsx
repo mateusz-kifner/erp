@@ -77,7 +77,10 @@
 //     (jsdom, no RO callback) reports 0×0 and the viewBox falls back to the
 //     canvas size — the pre-6.14a geometry, which keeps the S6 test battery
 //     honest. On the FIRST measured size the view centers the page
-//     (centeredPan); later resizes never re-center (editor convention).
+//     (centeredPan); PC28: centering is keyed on the DOCUMENT reference — a
+//     reset (open/New/restore) parks the view at the origin default, so it
+//     re-centers per document, while a mutated document (canvas resize)
+//     keeps the user's view (viewport resizes never re-center — convention).
 //     The white-bg + ring chrome moved onto the page rect (renderer).
 //
 //   - 6.14d (context menu): the <svg> is wrapped by CanvasContextMenu
@@ -108,6 +111,7 @@ import {
   zoomAtPoint,
 } from "@bluevoid/svg-editor"
 import type {
+  EditorDocument,
   EditorState,
   EditorStoreFacade,
   Matrix6,
@@ -315,16 +319,33 @@ export function SvgCanvas({ facade, registry }: SvgCanvasProps) {
 
   // -- first-measure centering (TODO 6.14a) -------------------------------------
 
-  const centeredOnceRef = useRef(false)
+  // PC28: centering is keyed on the DOCUMENT, not on "once per mount". A
+  // document reset (open / New / draft restore) clears the view to the
+  // origin default — which under the 6.14a full-bleed viewport parks the
+  // page in the pane's TOP-LEFT corner (the pre-6.14a geometry, where the
+  // svg element WAS the canvas). Once-per-mount left those documents
+  // corner-parked; centering per document matches the fresh-mount
+  // convention. A MUTATED document (canvas resize) keeps the user's view:
+  // its view is only ever at the origin default right after a reset, which
+  // is exactly the case that needs centering.
+  const centeredDocRef = useRef<EditorDocument | null>(null)
   useEffect(() => {
-    if (centeredOnceRef.current) return // center ONCE per mount, never on resize
     if (size.width <= 0 || size.height <= 0) return // unmeasured (headless) — no-op
-    centeredOnceRef.current = true
     // Event-time read (§3.5 discipline): the snapshot, not the render closure.
     const snap = facade.store.getSnapshot()
+    if (centeredDocRef.current === snap.document) return // centered for this document
+    const isFirst = centeredDocRef.current === null
+    centeredDocRef.current = snap.document
+    if (!isFirst) {
+      // A mutated document (canvas resize) keeps the user's view; the view
+      // is only at the origin default right after a reset — center that.
+      const atOriginDefault =
+        snap.view.zoom === 1 && snap.view.panX === 0 && snap.view.panY === 0
+      if (!atOriginDefault) return
+    }
     const [panX, panY] = centeredPan(snap.document.canvas, snap.view.zoom, size)
     facade.commands.setView({ panX, panY })
-  }, [size, facade])
+  }, [size, state.document, facade])
 
   // -- wheel zoom (native listener: React's onWheel is passive at the root) ----
 
