@@ -1,11 +1,12 @@
-// Behavior tests for the Slider (radix slider primitive). Observable
-// contract: role=slider thumbs carrying aria-valuemin/max/now/text,
-// keyboard interaction (arrows step, Home/End jump to the bounds) updating
-// the value and reporting through onValueChange/onValueCommit, range
-// mode rendering one thumb per value, and disabled blocking input.
+// Test-purge (2026-12-26): the four Radix-slider keyboard tests (arrows,
+// Home/End, step scaling, disabled) were removed as framework-testing. The
+// two tests below pin OUR local logic: the wrapper renders one thumb per
+// `_values` entry — including the verbatim-port quirk that a defaulted
+// [min, max] range leaves the second thumb display:none (radix has no
+// internal values to back it).
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { Slider } from "./slider";
 
@@ -42,81 +43,5 @@ describe("Slider", () => {
     expect(visible.getAttribute("aria-valuenow")).toBe("10");
     expect(visible.getAttribute("aria-valuemin")).toBe("10");
     expect(visible.getAttribute("aria-valuemax")).toBe("20");
-  });
-
-  it("arrow keys step the value and commit it", () => {
-    const onValueChange = vi.fn();
-    const onValueCommit = vi.fn();
-    render(
-      <Slider
-        defaultValue={[50]}
-        min={0}
-        max={100}
-        onValueChange={onValueChange}
-        onValueCommit={onValueCommit}
-      />,
-    );
-    const thumb = screen.getByRole("slider");
-
-    fireEvent.keyDown(thumb, { key: "ArrowRight" });
-    expect(onValueChange).toHaveBeenLastCalledWith([51]);
-    expect(onValueCommit).toHaveBeenLastCalledWith([51]);
-    expect(thumb.getAttribute("aria-valuenow")).toBe("51");
-
-    fireEvent.keyDown(thumb, { key: "ArrowLeft" });
-    expect(onValueChange).toHaveBeenLastCalledWith([50]);
-  });
-
-  it("Home/End jump to the bounds", () => {
-    const onValueChange = vi.fn();
-    render(
-      <Slider
-        defaultValue={[50]}
-        min={0}
-        max={100}
-        onValueChange={onValueChange}
-      />,
-    );
-    const thumb = screen.getByRole("slider");
-
-    fireEvent.keyDown(thumb, { key: "Home" });
-    expect(onValueChange).toHaveBeenLastCalledWith([0]);
-    expect(thumb.getAttribute("aria-valuenow")).toBe("0");
-
-    fireEvent.keyDown(thumb, { key: "End" });
-    expect(onValueChange).toHaveBeenLastCalledWith([100]);
-    expect(thumb.getAttribute("aria-valuenow")).toBe("100");
-  });
-
-  it("the step prop scales the arrow increments", () => {
-    const onValueChange = vi.fn();
-    render(
-      <Slider
-        defaultValue={[0]}
-        min={0}
-        max={100}
-        step={10}
-        onValueChange={onValueChange}
-      />,
-    );
-    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
-    expect(onValueChange).toHaveBeenLastCalledWith([10]);
-  });
-
-  it("disabled blocks keyboard input", () => {
-    const onValueChange = vi.fn();
-    render(
-      <Slider
-        defaultValue={[50]}
-        disabled
-        onValueChange={onValueChange}
-      />,
-    );
-    const thumb = screen.getByRole("slider");
-    expect(thumb.getAttribute("data-disabled")).toBe("");
-
-    fireEvent.keyDown(thumb, { key: "ArrowRight" });
-    expect(onValueChange).not.toHaveBeenCalled();
-    expect(thumb.getAttribute("aria-valuenow")).toBe("50");
   });
 });

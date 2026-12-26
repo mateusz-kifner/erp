@@ -98,19 +98,10 @@ describe("createEditorStore — the command bus is the ONLY mutation path (struc
     expect((store as { getListenerCount?: unknown }).getListenerCount).toBeUndefined();
   });
 
-  it("commands expose exactly the §3.4 interface (8 methods, nothing more)", () => {
-    const { commands } = createEditorStore();
-    expect(Object.keys(commands).sort()).toEqual([
-      "dispatch",
-      "endGesture",
-      "redo",
-      "reset",
-      "select",
-      "setTool",
-      "setView",
-      "undo",
-    ]);
-  });
+  // Test-purge (2026-12-26): the "commands expose exactly the §3.4
+  // interface (8 methods)" Object.keys listing was removed as
+  // types-already-prove — commands is a typed literal, so tsc catches any
+  // drift; the listing exercised no runtime behavior.
 
   it("two facades are independent instances (no shared document or stacks)", () => {
     const a = createEditorStore();

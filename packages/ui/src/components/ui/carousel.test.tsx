@@ -1,15 +1,18 @@
 // Behavior tests for the Carousel (embla-carousel behind the shadcn
-// wrapper). The observable contract: the root is a role=region carousel,
-// each slide is a role=group with aria-roledescription="slide", the
-// Previous/Next buttons carry their sr-only names and wire to the embla
-// api handed to `setApi`, and arrow keys on the region drive the scroll.
+// wrapper). Test-purge (2026-12-26): the vendored-markup tests (region/
+// slide-group roles, sr-only nav names, jsdom disabled-button states,
+// orientation layout classes) were removed as framework-testing. The two
+// tests below pin OUR code: the setApi effect wiring, and the arrow-key
+// handler — which pins a real ported bug fix (the handler used to compare
+// event.key against "IconArrowLeft", the icon component name, so the left
+// arrow never navigated).
 //
 // jsdom note: embla computes scrollability from layout measurements; with
-// zero-size boxes it reports no scrollable slides, so both nav buttons
-// start disabled and scrollNext cannot move a snap — asserted as-is (the
-// disabled state is the jsdom outcome, not a component defect).
+// zero-size boxes it reports no scrollable slides, so scrollNext cannot
+// move a snap — asserted as-is (the outcome is the jsdom artifact, not a
+// component defect).
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -44,43 +47,6 @@ function renderCarousel(props: { orientation?: "horizontal" | "vertical" } = {})
 }
 
 describe("Carousel", () => {
-  it("renders a carousel region with slide groups", () => {
-    renderCarousel();
-    const region = document.querySelector('[data-slot="carousel"]');
-    expect(region).toBeTruthy();
-    expect(region?.getAttribute("role")).toBe("region");
-    expect(region?.getAttribute("aria-roledescription")).toBe("carousel");
-
-    const slides = document.querySelectorAll('[data-slot="carousel-item"]');
-    expect(slides.length).toBe(3);
-    for (const slide of slides) {
-      expect(slide.getAttribute("role")).toBe("group");
-      expect(slide.getAttribute("aria-roledescription")).toBe("slide");
-    }
-    expect(screen.getByText("slide 1")).toBeTruthy();
-    expect(screen.getByText("slide 3")).toBeTruthy();
-  });
-
-  it("the nav buttons carry their sr-only names and the carousel slots", () => {
-    renderCarousel();
-    const previous = screen.getByRole("button", { name: /Previous slide/ });
-    const next = screen.getByRole("button", { name: /Next slide/ });
-    expect(previous.getAttribute("data-slot")).toBe("carousel-previous");
-    expect(next.getAttribute("data-slot")).toBe("carousel-next");
-  });
-
-  it("both nav buttons start disabled: embla measures zero-size slides in jsdom (no scrollable snaps)", () => {
-    renderCarousel();
-    expect(
-      (screen.getByRole("button", { name: /Previous slide/ }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
-    expect(
-      (screen.getByRole("button", { name: /Next slide/ }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
-  });
-
   it("setApi receives the embla api", () => {
     const { setApi } = renderCarousel();
     expect(setApi).toHaveBeenCalled();
@@ -118,51 +84,5 @@ describe("Carousel", () => {
     // the embla scroll helpers (the scroll outcome itself is not observable
     // in jsdom — zero-size slides, see the file header).
     expect(left.defaultPrevented).toBe(true);
-  });
-
-  it("clicking a disabled nav button is inert", () => {
-    renderCarousel();
-    const next = screen.getByRole("button", {
-      name: /Next slide/,
-    }) as HTMLButtonElement;
-    expect(() => fireEvent.click(next)).not.toThrow();
-  });
-
-  it("orientation switches the layout classes (horizontal row vs vertical column)", () => {
-    const { unmount } = render(
-      <Carousel>
-        <CarouselContent>
-          <CarouselItem>a</CarouselItem>
-        </CarouselContent>
-      </Carousel>,
-    );
-    // horizontal (default): the content flex row carries the gutter class
-    const horizontalContent = document.querySelector(
-      '[data-slot="carousel-content"] > div',
-    ) as HTMLElement;
-    expect(horizontalContent.className).toContain("-ml-4");
-    expect(horizontalContent.className).not.toContain("flex-col");
-    const horizontalItem = document.querySelector(
-      '[data-slot="carousel-item"]',
-    ) as HTMLElement;
-    expect(horizontalItem.className).toContain("pl-4");
-    unmount();
-
-    render(
-      <Carousel orientation="vertical">
-        <CarouselContent>
-          <CarouselItem>a</CarouselItem>
-        </CarouselContent>
-      </Carousel>,
-    );
-    const verticalContent = document.querySelector(
-      '[data-slot="carousel-content"] > div',
-    ) as HTMLElement;
-    expect(verticalContent.className).toContain("flex-col");
-    expect(verticalContent.className).toContain("-mt-4");
-    const verticalItem = document.querySelector(
-      '[data-slot="carousel-item"]',
-    ) as HTMLElement;
-    expect(verticalItem.className).toContain("pt-4");
   });
 });
