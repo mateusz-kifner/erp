@@ -5,6 +5,7 @@ import { validateBarcodeParity } from "./validator";
 
 const BarcodeReader = () => {
   const webcamRef = useRef<Webcam>(null);
+  const scannedRef = useRef(false);
   const [scanned, setScanned] = useState(false);
   const [result, setResult] = useState<string>("");
   const [webcamReady, setWebcamReady] = useState(false);
@@ -54,23 +55,23 @@ const BarcodeReader = () => {
     );
 
     const onDetected = (data: QuaggaJSResultObject) => {
-      if (!scanned) {
-        setScanned((currentScanned) => {
-          // Use the functional form to ensure the most up-to-date value
-          if (!currentScanned) {
-            if (data.codeResult.code !== null) {
-              const code = Number.parseInt(data.codeResult.code);
-              if (validateBarcodeParity(code)) {
-                setCodes((prev) => [...prev, code]);
-                setResult(data.codeResult.code);
-              } else {
-                setResult("[Kod błędny]");
-              }
-            }
-            return true;
-          }
-          return currentScanned;
-        });
+      // Synchronous ref guard instead of a functional updater: the updater
+      // form ran setCodes/setResult INSIDE it, and React's dev StrictMode
+      // double-invokes updaters with the threaded current value, so every
+      // scanned code was appended twice (the PC1 theme-toggle class). The
+      // ref flips once before any re-render, so rapid repeat detections of
+      // the same code still register a single entry.
+      if (scannedRef.current) return;
+      scannedRef.current = true;
+      setScanned(true);
+      if (data.codeResult.code !== null) {
+        const code = Number.parseInt(data.codeResult.code);
+        if (validateBarcodeParity(code)) {
+          setCodes((prev) => [...prev, code]);
+          setResult(data.codeResult.code);
+        } else {
+          setResult("[Kod błędny]");
+        }
       }
     };
 
@@ -93,7 +94,9 @@ const BarcodeReader = () => {
       />
       {scanned && <p>Scanned Result: {result}</p>}
       {codes.map((code) => (
-        <div className="rounded bg-slate-800 p-2">{code}</div>
+        // explicit light text: the hardcoded dark chip otherwise inherits the
+        // light theme's dark foreground (unreadable dark-on-dark; PC3/PC4 class)
+        <div className="rounded bg-slate-800 p-2 text-slate-100">{code}</div>
       ))}
     </div>
   );
