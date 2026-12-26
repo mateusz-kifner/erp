@@ -18,7 +18,7 @@ import {
   useId,
   useState,
 } from "react"
-import { useTranslation } from "@bluevoid/i18n"
+import { useLocale, useTranslation } from "@bluevoid/i18n"
 import dayjs, { type WeekdayNames } from "dayjs"
 import type { OrderWithoutRelations } from "@bluevoid/order"
 import Button from "@/components/ui/Button"
@@ -37,6 +37,9 @@ function CalendarMonth(props: CalendarMonthProps) {
 
   const uuid = useId()
   const t = useTranslation()
+  // App locale for dayjs formatting: currentMonth's instance locale is frozen
+  // at creation, before routes/erp.tsx applies the locale in a post-paint effect.
+  const { locale } = useLocale()
 
   useEffect(() => {
     // Fetch and set locale data dynamically
@@ -96,7 +99,7 @@ function CalendarMonth(props: CalendarMonthProps) {
   return (
     <div className="flex flex-grow flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h2 className="flex-grow">{dayjs(currentMonth).format("MMMM YYYY")}</h2>
+        <h2 className="flex-grow">{dayjs(currentMonth).locale(locale).format("MMMM YYYY")}</h2>
         <Button
           onClick={() => {
             changeMonth(-1)

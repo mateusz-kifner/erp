@@ -42,10 +42,11 @@ function CalendarView() {
 
   const { data } = trpc.order.getByCompletionDateRange.useQuery({
     rangeStart: currentMonth.startOf("month").format("YYYY-MM-DD HH:mm:ss"),
-    rangeEnd: currentMonth
-      .add(1, "month")
-      .startOf("month")
-      .format("YYYY-MM-DD HH:mm:ss"),
+    // The router filters with gte/lte, both inclusive against a DATE column,
+    // so the end must be the month's last day: "start of next month" (the old
+    // value) pulled the 1st's orders into this month, duplicating them on the
+    // day-1 cell (they also showed on the next month's day-1 cell).
+    rangeEnd: currentMonth.endOf("month").format("YYYY-MM-DD HH:mm:ss"),
     currentUserOnly: dataMode === "user",
   })
 

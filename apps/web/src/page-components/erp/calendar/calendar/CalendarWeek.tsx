@@ -4,7 +4,7 @@
 // Same recorded bug fix as CalendarMonth (stage C): the legacy "today"
 // highlight compared `currentMonth.date()` against the month/year — fixed
 // to `.month()`/`.year()`. Unused getRandomColor imports dropped (lint).
-import { useTranslation } from "@bluevoid/i18n"
+import { useLocale, useTranslation } from "@bluevoid/i18n"
 import {
   type Dispatch,
   type SetStateAction,
@@ -35,6 +35,9 @@ function CalendarWeek(props: CalendarWeekProps) {
 
   const uuid = useId()
   const t = useTranslation()
+  // App locale for dayjs formatting: currentMonth's instance locale is frozen
+  // at creation, before routes/erp.tsx applies the locale in a post-paint effect.
+  const { locale } = useLocale()
 
   useEffect(() => {
     // Fetch and set locale data dynamically
@@ -58,8 +61,8 @@ function CalendarWeek(props: CalendarWeekProps) {
   let firstDayOfMonth = currentMonth.startOf("month").day() - firstDayOfWeek // Adjust for Monday as the first day of the week
   firstDayOfMonth = firstDayOfMonth < 0 ? 6 : firstDayOfMonth // Ensure the result is within [0, 6]
 
-  const startOfWeek = currentMonth.startOf("week")
-  const endOfWeek = currentMonth.endOf("week")
+  const startOfWeek = currentMonth.startOf("week").locale(locale)
+  const endOfWeek = currentMonth.endOf("week").locale(locale)
 
   let currentDay = startOfWeek
 
