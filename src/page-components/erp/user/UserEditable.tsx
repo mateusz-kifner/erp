@@ -27,6 +27,7 @@ import { IconDotsVertical, IconTrashX } from "@tabler/icons-react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/router";
 import { useState } from "react";
+import { toast } from "sonner";
 
 interface UserEditableProps {
   id: number | string | null;
@@ -49,9 +50,26 @@ function UserEditable(props: UserEditableProps) {
     onSuccess: () => {
       refetch().catch((err) => console.log(err));
     },
+    // TODO PC18: the rejected update died in `.catch(console.log)` below, so a
+    // failed edit vanished with no signal (measured: clearing Email -> zod
+    // z.email 400 on user.update, the field re-shows the old value on reload;
+    // a manager picking "admin" in the Rola enum -> 401 role guard). Surface
+    // it like the other error toasts in the app (PC15's ProductEditable and
+    // the customer/order/expense edits).
+    onError: () => {
+      toast("Nie udało się zapisać zmian");
+    },
   });
-
-  const { mutateAsync: deleteById } = trpc.user.deleteById.useMutation();
+  // TODO PC18: the delete rejection died in `.catch(console.log)` below, so a
+  // failed delete closed the dialog with no signal (measured: a manager
+  // deleting an admin row -> 401 role guard, the delete menu item is NOT
+  // disabled on admin rows; a user referenced by orders_to_users -> 500 FK
+  // violation). Same silent-fault class as PC9/PC11/PC15's deletes.
+  const { mutateAsync: deleteById } = trpc.user.deleteById.useMutation({
+    onError: () => {
+      toast("Nie udało się usunąć pracownika");
+    },
+  });
 
   const apiUpdate = (key: Key, val: any) => {
     if (!isLoaded) return;
