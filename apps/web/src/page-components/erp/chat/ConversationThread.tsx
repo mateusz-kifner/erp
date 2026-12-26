@@ -116,6 +116,14 @@ function ConversationThread({
 
   // Scroll management (design §7.2: auto-scroll on new events when
   // already near bottom; load-more keeps the reading position).
+  // The scroller opts out of the browser's scroll anchoring
+  // (`overflow-anchor: none`, see the scroller div below): when older
+  // messages are prepended, native anchoring already shifts scrollTop to
+  // keep the viewport steady, so the manual anchor restore in the
+  // layout effect below would compensate a SECOND time and the viewport
+  // would jump ~2× the prepended height (measured: scrollTop 20 → 2494
+  // instead of 1257 for a 1237px prepend). With anchoring off, the
+  // manual restore is the only compensation.
   const handleScroll = () => {
     const el = scrollRef.current
     if (!el) return
@@ -233,7 +241,7 @@ function ConversationThread({
             size="icon"
             variant="ghost"
             onClick={handleBack}
-            aria-label="back"
+            aria-label={t.chat.back}
             className="md:hidden"
           >
             <IconArrowLeft />
@@ -313,7 +321,7 @@ function ConversationThread({
             {(error as Error).message}
           </p>
           <RefetchButton
-            aria-label="retry"
+            aria-label={t.chat.retry}
             onClick={() =>
               void queryClient.invalidateQueries({ queryKey: threadKey })
             }
@@ -336,6 +344,7 @@ function ConversationThread({
           ref={scrollRef}
           onScroll={handleScroll}
           className="flex-1 overflow-y-auto p-4"
+          style={{ overflowAnchor: "none" }}
         >
           {thread?.hasMore && (
             <div className="mb-3 flex justify-center">

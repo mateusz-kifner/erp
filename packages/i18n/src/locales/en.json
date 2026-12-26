@@ -184,6 +184,8 @@
     "pick_members": "Pick members",
     "message_placeholder": "Write a message…",
     "send": "Send",
+    "back": "Back",
+    "retry": "Retry",
     "online": "online",
     "offline": "offline",
     "no_conversations": "No conversations yet",
