@@ -55,6 +55,10 @@ minimumReleaseAgeExclude:
   - '@svgdotjs/svg.js@3.2.12'
   - '@tabler/icons-react@3.60.0'
   - '@tabler/icons@3.60.0'
+  # New pin (TODO PC36, 2026-12-26), not part of the grandfathered set
+  # above: 0.0.11 was published 2026-12-24, younger than the floor at
+  # bump time; ages past the cutoff 2026-12-31 and can be dropped then.
+  - '@tanstack/oracles@0.0.11'
   - '@tanstack/query-core@5.108.9'
   - '@tanstack/react-query@5.108.9'
   - '@trpc/client@11.37.2'

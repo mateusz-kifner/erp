@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@bluevoid/config": "workspace:*",
-    "@tanstack/oracles": "0.0.7",
+    "@tanstack/oracles": "0.0.11",
     "fast-check": "^4.11.1",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
