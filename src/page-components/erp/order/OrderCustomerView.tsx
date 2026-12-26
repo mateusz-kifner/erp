@@ -66,10 +66,16 @@ function OrderCustomerView(props: OrderCustomerViewProps) {
       refetch?.();
       // .catch((err) => console.log(err));
     },
+    // TODO PC13: a rejected update died in `.catch(console.log)` below, so a
+    // failed address edit (measured: 256-char streetName -> zod too_big 400)
+    // vanished on the next reload with no signal. Surface it like the other
+    // error toasts in the app (TaskView/ExpenseEditable/CustomerEditable).
+    onError: () => {
+      toast("Nie udało się zapisać zmian");
+    },
   });
 
   const apiUpdateAddress = (key: Key, val: any) => {
-    console.log(key, val);
     if (!isLoaded) return;
     if (!addressData) return;
 

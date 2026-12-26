@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/DropdownMenu";
 import RefetchButton from "@/components/ui/RefetchButton";
 import api from "@/hooks/api";
+import { toast } from "sonner";
 
 const entryName = "order";
 
@@ -63,9 +64,27 @@ function OrderEditable(props: OrderEditableProps) {
     onSuccess: () => {
       refetch().catch((err) => console.log(err));
     },
+    // TODO PC13: a rejected update died in `.catch(console.log)` below, so a
+    // failed edit (measured: over-cap Notatki -> zod too_big 400; the seed's
+    // order-3 note is an unclosed 255-char fit so any edit trips it) vanished
+    // on the next reload with no signal. Surface it like the other error
+    // toasts in the app (TaskView/ExpenseEditable/CustomerEditable).
+    onError: () => {
+      toast("Nie udało się zapisać zmian");
+    },
   });
 
-  const { deleteOrderAsync } = api.order.useDelete();
+  // TODO PC13: the delete rejection died in `.catch(console.log)` below, so a
+  // failed delete (the row already gone — stale cache after a delete
+  // elsewhere) closed the dialog with no signal and left the user on the
+  // detail page for a deleted row. Same silent-fault class as PC9's expense
+  // delete / PC11's customer delete (pattern-verified, not live-tested:
+  // deleting a seeded order would break the seed).
+  const { deleteOrderAsync } = api.order.useDelete({
+    onError: () => {
+      toast("Nie udało się usunąć zamówienia");
+    },
+  });
 
   const apiUpdate = (key: Key, val: any) => {
     if (typeof key !== "string") return;

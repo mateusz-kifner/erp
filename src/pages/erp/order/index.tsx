@@ -49,6 +49,7 @@ import OrderProductionView from "@/page-components/erp/order/OrderProductionView
 import api from "@/hooks/api";
 import { createRedirectByRole } from "@/utils/redirectByRole";
 import NavigationPortal from "@/components/layout/Navigation/NavigationPortal";
+import { toast } from "sonner";
 
 const entryName = "order";
 
@@ -69,6 +70,13 @@ const OrdersPage: NextPage = () => {
     onSuccess: () => {
       refetch().catch((err) => console.log(err));
     },
+    // TODO PC13: a rejected update died in `.catch(console.log)` below, so a
+    // failed edit (measured: over-cap Notatki -> zod too_big 400 from the
+    // Kontakt/Produkcja tabs) vanished on the next reload with no signal.
+    // Surface it like the other error toasts in the app.
+    onError: () => {
+      toast("Nie udało się zapisać zmian");
+    },
   });
 
   const apiUpdate = (key: Key, val: any) => {
@@ -78,11 +86,23 @@ const OrdersPage: NextPage = () => {
 
     update({ id: orderData.id, [key]: val }).catch(console.log);
   };
+  // TODO PC13: the create/delete rejections died in `.catch(console.log)`
+  // below, so a failed spreadsheet create/delete (delete: the row already
+  // gone — stale cache after a delete elsewhere, the PC9/PC11 class) left
+  // the user with no signal at all.
   const { mutateAsync: createSpreadsheetMutation } =
-    trpc.spreadsheet.create.useMutation({});
+    trpc.spreadsheet.create.useMutation({
+      onError: () => {
+        toast("Nie udało się utworzyć arkusza");
+      },
+    });
 
   const { mutateAsync: deleteSpreadsheetMutation } =
-    trpc.spreadsheet.deleteById.useMutation({});
+    trpc.spreadsheet.deleteById.useMutation({
+      onError: () => {
+        toast("Nie udało się usunąć arkusza");
+      },
+    });
 
   // const { mutateAsync: createDesignMutation } = trpc.design.create.useMutation(
   //   {},
@@ -175,8 +195,8 @@ const OrdersPage: NextPage = () => {
       );
 
       if (title_row !== undefined) {
-        // @ts-ignore It is array
-        new_table.insert(0, title_row);
+        // @ts-ignore title_row carries undefined cells (see TODO PC13)
+        new_table.unshift(title_row);
       }
 
       return [
