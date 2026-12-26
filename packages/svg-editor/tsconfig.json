@@ -1,0 +1,16 @@
+{
+  "extends": "@bluevoid/config/tsconfig.base.json",
+  "compilerOptions": {
+    // PC33 bridge: the moved UI layer (src/ui) still imports the app's
+    // shared primitives via `@/` (see vitest.config.ts for the full
+    // rationale — the package must not depend on apps/web, and the app
+    // resolves `@/` natively, so only this package's OWN tsc needs the
+    // mapping). Relative to this file, like apps/web's own paths.
+    "paths": {
+      "@/*": ["../../apps/web/src/*"]
+    }
+  },
+  "include": [
+    "src"
+  ]
+}

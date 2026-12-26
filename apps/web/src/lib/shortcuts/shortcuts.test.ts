@@ -20,7 +20,7 @@ import { getDictionary } from "@bluevoid/i18n"
 import {
   handleEditorShortcut,
   type ShortcutKeyEvent as EditorKeyEvent,
-} from "@/page-components/erp/svg-editor/shortcuts"
+} from "@bluevoid/svg-editor/shortcuts"
 import {
   isTypingTarget,
   matchAppShortcut,

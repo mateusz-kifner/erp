@@ -1,7 +1,7 @@
 // shortcuts.ts — the APP-WIDE keyboard bindings (TODO 6.9, operator-requested
 // 2026-12-25): the most obvious actions in the whole application, in ONE
 // pure matcher the shared provider composes into. The SVG editor's
-// page-components/erp/svg-editor/shortcuts.ts (stage S11) is the freshest
+// shortcuts.ts (packages/svg-editor/src/ui, stage S11) is the freshest
 // precedent and the pattern source: PURE handler (structural event in,
 // binding/null out), the §4.6 TYPING GUARD inside the pure module, modifier
 // hygiene, and a collision matrix against the editor's scoped set (pinned in
@@ -33,10 +33,10 @@
 //      handler may too). The matcher stands down: first-consumer wins.
 //   2. TYPING GUARD — input/textarea/select/contenteditable stand down from
 //      EVERY binding (the §4.6 pattern, duplicated here on purpose: the
-//      editor's copy lives in a page-component module, and lib → page-
-//      components would be a layering violation that drags @bluevoid/svg-
-//      editor into the app-wide chunk. Two small, stable copies; the
-//      collision matrix pins the semantics).
+//      editor's copy lives in the svg-editor package (PC33), and lib →
+//      @bluevoid/svg-editor would be a layering violation that drags the
+//      editor package into the app-wide chunk. Two small, stable copies;
+//      the collision matrix pins the semantics).
 //   3. DISJOINT KEY SETS — the editor owns bare V/R/C/L, arrows, Delete/
 //      Backspace, Escape, +/=/- /0 and Ctrl/Cmd+Z/Y; this layer owns ONLY
 //      Alt-combos, "/" and "?". The intersection is empty (matrix test).

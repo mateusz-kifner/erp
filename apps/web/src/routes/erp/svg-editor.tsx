@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
-import { SvgEditorPage } from "@/page-components/erp/svg-editor/SvgEditorPage"
+import { SvgEditorPage } from "@bluevoid/svg-editor/page"
 import { requireEmployee } from "@/server/rbac"
 
 /**
@@ -8,8 +8,10 @@ import { requireEmployee } from "@/server/rbac"
  * §5.1): a GREENFIELD route (no legacy page; the chat precedent — the gate
  * is the plan's stated `requireEmployee`, the authenticated-ERP-screen
  * convention like every `/erp/*` page). The route is thin (calendar's
- * shape): the gate + redirect here, the whole page body lives in
- * page-components/erp/svg-editor/ (§3.1 — the app owns the UI glue).
+ * shape): the gate + redirect here, the whole page body lives in the
+ * editor package's UI layer (packages/svg-editor/src/ui — PC33 moved the
+ * whole editor, UI included, out of the app; the app keeps only this
+ * route).
  *
  * The editor has NO server surface (no schema, no router — §2 #27), so
  * there is nothing to load besides the gate; the editor instance is

@@ -1,0 +1,40 @@
+{
+  "name": "@bluevoid/svg-editor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./page": "./src/ui/SvgEditorPage.tsx",
+    "./shortcuts": "./src/ui/shortcuts.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "lint": "biome lint src"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "react-dom": ">=19"
+  },
+  "dependencies": {
+    "@mantine/hooks": "7.12.0",
+    "@svgdotjs/svg.js": "3.2.12",
+    "@tabler/icons-react": "3.60.0",
+    "sonner": "1.5.0",
+    "tinycolor2": "1.6.0"
+  },
+  "devDependencies": {
+    "@bluevoid/config": "workspace:*",
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/tinycolor2": "1.4.6",
+    "jsdom": "^24.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
