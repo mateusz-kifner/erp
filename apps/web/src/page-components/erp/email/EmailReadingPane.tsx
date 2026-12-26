@@ -91,7 +91,7 @@ interface AttachmentFile {
  * `?download` switches the API route to attachment headers). */
 function attachmentHref(file: AttachmentFile): string {
   const token =
-    file.token && file.token.length > 0 ? `?token=${file.token}&` : ""
+    file.token && file.token.length > 0 ? `?token=${file.token}&` : "?"
   return `/api/files/${file.filename ?? ""}${token}download`
 }
 
