@@ -6,13 +6,13 @@
 //
 // Proof areas:
 //   - typed errors, no leaks (malformed input, non-SVG root, zero shapes,
-//     missing/hostile injection — the ONLY escaping error is SvgParseError)
+//     missing/hostile injection, §14 DQ-1/DQ-2 fatal rejects — the ONLY escaping error is SvgParseError)
 //   - canvas resolution (viewBox wins; attribute fallback; 800×600 default)
 //   - per-kind geometry: all seven source kinds, circle→ellipse, absent
 //     attributes → spec initial 0, present-but-invalid → skip, negative
 //     extents → skip (spec error), negative coordinates legal
 //   - `d` VERBATIM identity through the DOM (§2.1.8 pin)
-//   - points separator tolerance (commas/newlines/tabs/whitespace)
+//   - points separator tolerance (commas/newlines/tabs/whitespace) + the §14 DQ-1/DQ-2 boundary rejects (char-ref control ws; |v|>1e300 rejected, 1e300 accepted)
 //   - style: five properties from attributes AND inline declarations,
 //     cascade order, invalid-declaration fall-through, opacity clamping,
 //     group + root inheritance (§2.1.6 recorded judgments)
@@ -321,9 +321,9 @@ describe("per-kind geometry (§4.2)", () => {
     expect(rules).toEqual(["evenodd", "evenodd", "nonzero", "nonzero"]);
   });
 
-  it("polygon/polyline: points tolerant of commas, whitespace, newlines, tabs", () => {
+  it("polygon/polyline: points tolerant of commas, whitespace, newlines, tabs — literal ws normalizes to space at XML parse; char-ref-smuggled ones REJECT (§14 DQ-1, below)", () => {
     const r = parse(
-      svgWrap(`<polygon points="10,10 20 20&#10;30,40"/><polyline points="1 2,&#9;3 4, 5 6"/>`),
+      svgWrap(`<polygon points="10,10 20 20\n30,40"/><polyline points="1 2,\t3 4, 5 6"/>`),
     );
     expect(shapeAt(r, "polygon").points).toEqual([
       [10, 10],
@@ -712,5 +712,155 @@ describe("skip counting — the §4.2 toast fuel", () => {
     const r = parse(svgWrap(`<RECT width="5" height="5"/><rect width="5" height="5"/>`));
     expect(r.document.shapes).toHaveLength(1);
     expect(r.skipped.kinds).toEqual({ RECT: 1 });
+  });
+});
+
+describe("§14 import-boundary rejects (TODO PC38 — docs/oracles-summary.md §14.1)", () => {
+  // The two fatal whole-file rejects, fixture-pinned (the import-surface
+  // oracle states them as a law over generated documents). DQ-1: attribute
+  // values decoding to contain \t/\n/\r — scanned RAW, pre-trim. DQ-2:
+  // finite parsed numbers with |v| > 1e300 — strict >, finiteness-gated.
+  // Literal control chars in a source attribute value normalize to space at
+  // XML parse (§14.3a, probe-verified) — ONLY char refs (&#9;/&#10;/&#13;)
+  // deliver them, which is why every DQ-1 fixture below uses char refs.
+
+  it("DQ-1: smuggled control whitespace in fill/stroke paints rejects the file", () => {
+    expect(() =>
+      parse(svgWrap(`<rect width="5" height="5" fill="red&#9;"/>`)),
+    ).toThrow(SvgParseError);
+    expect(() =>
+      parse(svgWrap(`<rect width="5" height="5" stroke="&#10;red"/>`)),
+    ).toThrow(SvgParseError);
+    expect(() =>
+      parse(svgWrap(`<rect width="5" height="5" fill="re&#13;ed"/>`)),
+    ).toThrow(SvgParseError);
+  });
+
+  it("DQ-1: root paint taint rejects — the root's style is read pre-walk", () => {
+    expect(() =>
+      parse(svgWrap(`<rect width="5" height="5"/>`, `fill="&#10;red"`)),
+    ).toThrow(SvgParseError);
+  });
+
+  it("DQ-1: the WHOLE style attribute is the surface — prop taint and trimmable value taint reject (raw scan, pre-trim)", () => {
+    // The trailing tab trims away in a per-declaration scan; the RAW
+    // attribute scan rejects it. "fil&#9;l"/"stroke&#13;" taint the PROP —
+    // invisible to a post-trim scan, caught by the raw one.
+    expect(() =>
+      parse(svgWrap(`<rect width="5" height="5" style="fill: red&#9;"/>`)),
+    ).toThrow(SvgParseError);
+    expect(() =>
+      parse(svgWrap(`<rect width="5" height="5" style="fil&#9;l: red"/>`)),
+    ).toThrow(SvgParseError);
+    expect(() =>
+      parse(svgWrap(`<rect width="5" height="5" style="stroke&#13;: red"/>`)),
+    ).toThrow(SvgParseError);
+  });
+
+  it("DQ-1: smuggled control whitespace in d and points rejects the file", () => {
+    expect(() =>
+      parse(svgWrap(`<path d="M0 0&#9;L10 10"/>`)),
+    ).toThrow(SvgParseError);
+    expect(() => parse(svgWrap(`<polygon points="1&#9;2"/>`))).toThrow(SvgParseError);
+  });
+
+  it("DQ-1: a clip-skipped element's style values are still read — taint rejects", () => {
+    expect(() =>
+      parse(
+        svgWrap(`<rect width="5" height="5" clip-path="url(#c)" fill="red&#9;"/>`),
+      ),
+    ).toThrow(SvgParseError);
+  });
+
+  it("DQ-1 scope: taint in never-read positions is invisible — no rejection", () => {
+    // A transform-skipped group's subtree is never walked; a clip-skipped
+    // element's d is never read (the oracle's GREEN scope pin, fixture form).
+    const r = parse(
+      svgWrap(
+        `<rect width="5" height="5"/>` +
+          `<g transform="bogus("><rect width="5" height="5" fill="red&#9;"/></g>` +
+          `<path d="M0 0&#9;L10 10" clip-path="url(#c)"/>`,
+      ),
+    );
+    expect(r.document.shapes).toHaveLength(1);
+    expect(r.skipped.kinds).toEqual({ g: 1, path: 1 });
+  });
+
+  it("DQ-1 scope: numeric surfaces tokenize control ws as ordinary separators — skip, not reject", () => {
+    // The model holds no strings from numeric surfaces, so no DQ-1 member is
+    // generated there (§14 limits): "1&#9;2" is garbage to the length grammar
+    // → the element's recorded invalid/skip verdict stands.
+    const r = parse(
+      svgWrap(`<rect x="1&#9;2" width="5" height="5"/><rect width="5" height="5"/>`),
+    );
+    expect(r.document.shapes).toHaveLength(1);
+    expect(r.skipped.kinds).toEqual({ rect: 1 });
+  });
+
+  it("DQ-2: finite coordinates/extents/radii over 1e300 reject the file — negative too", () => {
+    expect(() =>
+      parse(svgWrap(`<rect x="1e301" width="5" height="5"/>`)),
+    ).toThrow(SvgParseError);
+    expect(() => parse(svgWrap(`<circle r="9.9e307"/>`))).toThrow(SvgParseError);
+    expect(() =>
+      parse(svgWrap(`<rect width="-9.9e307px" height="5"/>`)),
+    ).toThrow(SvgParseError);
+  });
+
+  it("DQ-2: finite stroke-width over 1e300 rejects the file — negative too (the cap precedes the ≥ 0 rule)", () => {
+    expect(() =>
+      parse(svgWrap(`<rect width="5" height="5" stroke-width="1e301"/>`)),
+    ).toThrow(SvgParseError);
+    expect(() =>
+      parse(svgWrap(`<rect width="5" height="5" stroke-width="-1e305"/>`)),
+    ).toThrow(SvgParseError);
+  });
+
+  it("DQ-2: finite points/viewBox tokens over 1e300 reject the file", () => {
+    expect(() =>
+      parse(svgWrap(`<polyline points="0 0 9.9e307 9.9e307"/>`)),
+    ).toThrow(SvgParseError);
+    expect(() =>
+      parse(svgWrap(`<rect width="1" height="1"/>`, `viewBox="0 0 1e301 300"`)),
+    ).toThrow(SvgParseError);
+  });
+
+  it("DQ-2: finite root width/height over 1e300 reject the file — negative too, and UNCONDITIONALLY (a winning viewBox does not exempt them)", () => {
+    expect(() =>
+      parse(svgWrap(`<rect width="1" height="1"/>`, `width="9.9e307"`)),
+    ).toThrow(SvgParseError);
+    expect(() =>
+      parse(svgWrap(`<rect width="1" height="1"/>`, `height="-1e305"`)),
+    ).toThrow(SvgParseError);
+    expect(() =>
+      parse(
+        svgWrap(`<rect width="1" height="1"/>`, `viewBox="0 0 400 300" width="1e301"`),
+      ),
+    ).toThrow(SvgParseError);
+  });
+
+  it("DQ-2 boundary: |v| = 1e300 exactly is ACCEPTED — the cap is strict > not ≥", () => {
+    const r = parse(svgWrap(`<rect x="1e300" y="-1e300" width="5" height="5"/>`));
+    expect(shapeAt(r, "rect")).toMatchObject({ x: 1e300, y: -1e300 });
+    const r2 = parse(svgWrap(`<rect width="1" height="1"/>`, `viewBox="0 0 1e300 300"`));
+    expect(r2.document.canvas).toEqual({ width: 1e300, height: 300 });
+  });
+
+  it("DQ-2: non-finite tokens keep their recorded verdicts — skip, not reject (finiteness gate)", () => {
+    // "1e999" parses to Infinity → NOT finite → the cap gate skips it; the
+    // element's recorded invalid/skip path stands (the points/transform
+    // flavors stay pinned at the old fixtures above).
+    const r = parse(
+      svgWrap(`<rect x="1e999" width="5" height="5"/><rect width="5" height="5"/>`),
+    );
+    expect(r.document.shapes).toHaveLength(1);
+    expect(r.skipped.kinds).toEqual({ rect: 1 });
+  });
+
+  it("DQ-2 scope: d stays VERBATIM — huge numbers in d never reject (§14.2-2: no fmt path)", () => {
+    const d = "M0 0 L1e301 1e301";
+    const r = parse(svgWrap(`<path d="${d}"/>`));
+    expect(shapeAt(r, "path").d).toBe(d);
+    expect(r.skipped.count).toBe(0);
   });
 });

@@ -1031,11 +1031,17 @@ oracleProperty({
       "recorded) — so in-domain documents carry none; (DQ-1) control whitespace " +
       "in `d`/paints reaches the model only via char-ref smuggling (e.g. " +
       "d=\"M 0 0&#xD;L 10 10\") and then breaks byte-identity on " +
-      "export→reimport (XML attribute-value normalization) — a probed design " +
-      "question, outside the grammar; (DQ-2) magnitudes above ~1.8e305 overflow " +
-      "fmt's ×1000 to Infinity, emitting an unparseable \"Infinity\" — reachable " +
-      "only from pathological finite coordinates the parser accepts — a probed " +
-      "design question, outside the grammar (cap 1e300); (3) rounding ties " +
+      "export→reimport (XML attribute-value normalization) — REJECTED AT IMPORT " +
+      "since TODO PC38 (parse.ts fails the whole file with SvgParseError on any " +
+      "attribute value decoding to contain \\t/\\n/\\r — raw, pre-trim; " +
+      "docs/oracles-summary.md §14.1), so this domain's control-free strings " +
+      "can never meet the reject; (DQ-2) magnitudes above ~1.8e305 overflow " +
+      "fmt's ×1000 to Infinity, emitting an unparseable \"Infinity\" — REJECTED " +
+      "AT IMPORT since TODO PC38: parse.ts fails the whole file on any parsed " +
+      "finite number with |v| > 1e300 (the grammar's provably-safe cap — strict " +
+      ">, finiteness-gated; `d` stays verbatim, no fmt path — §14.1 + " +
+      "interpretation 2), so this domain's |components| ≤ 1e300 matches the " +
+      "parser's boundary exactly; (3) rounding ties " +
       "(x×1000 exactly .5): no authority states the tie direction — excluded " +
       "from the grammar; (4) values the editor cannot construct (negative " +
       "extents/radii, stroke-width < 0, opacity outside [0,1], negative canvas, " +

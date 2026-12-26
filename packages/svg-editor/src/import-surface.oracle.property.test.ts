@@ -27,6 +27,13 @@
 // canonical/invalid alphabets whose every member's verdict is fixture-pinned
 // or follows directly from the documented grammar; the model's decoders
 // restate that grammar. The `limits` field records what the control excludes.
+//
+// PC38 (operator decisions 2026-12-26, docs/oracles-summary.md §14): the
+// alphabets carry the two REJECT domains — DQ-1 char-ref-smuggled control
+// whitespace (attribute values decoding to contain \t/\n/\r) and DQ-2
+// pathological magnitudes (finite parsed numbers with |v| > 1e300). Both are
+// FATAL whole-file SvgParseError rejects; the model expects them at the read
+// points production reads them. RED half of PC38: parse.ts still accepts.
 
 import fc from "fast-check";
 import {
@@ -59,6 +66,10 @@ const CANON_NUMS = [
   "100", "180", "300", "360", "400", "480", "500", "640", "800", "1000", "-1",
   "-5", "-10", "-20", "-45", "-90", "-1.5", "-0.5", "0.25", "0.5", "1.5",
   "2.5", "3.5", "4.5", "12.5", "60.25", "1e2", "0.001", "10000",
+  // §14 DQ-2 boundary: |v| = 1e300 exactly is FINITE and NOT over the cap
+  // (the reject is strict >) — canonical accepted on every surface this
+  // alphabet feeds (geometry values + transform args).
+  "1e300", "-1e300",
 ] as const;
 
 /** Length values with a (case-insensitive, optionally padded) px unit. */
@@ -161,6 +172,96 @@ const INVALID_VIEWBOXES = [
 const ROOT_SIZES = [
   "800", "640", "500", "480", "480PX", "2.5px", "0", "50%", "-1", "abc",
   "10PX", "1e2",
+] as const;
+
+// ---------------------------------------------------------------------------
+// PC38 §14 REJECT domains — the two rejected alphabets. Their verdicts follow
+// from the recorded operator decisions (docs/oracles-summary.md §14.1 + §14.2
+// interpretations 1–2), not from parse.test.ts fixtures: DQ-1 rejects any
+// attribute value that DECODES to contain a literal \t, \n or \r, and DQ-2
+// rejects any parsed FINITE number with |v| > 1e300 — both fatal, whole-file
+// SvgParseError. The plan's strings ARE the decoded values (the stub's
+// getAttribute returns them verbatim; char-ref resolution happens in the real
+// DOM parser before parse.ts sees the value — literal control chars in source
+// normalize to space at parse, probe-verified §14.3a, so ONLY char refs
+// (&#9;/&#10;/&#13;) deliver them).
+// ---------------------------------------------------------------------------
+
+/** DQ-1 paints — the §14.2-1 surface (fill/stroke). Every position × character
+ *  plus multi-char-ref combinations ("red\t\n" = &#9;&#10; adjacent). Leading/
+ *  trailing control chars are trim-sensitive TODAY (the paint trims clean) —
+ *  they pin that the reject scans the RAW decoded value, pre-trim. */
+const SMUGGLED_PAINTS = [
+  "red\t", "\tred", "re\ted",
+  "red\n", "\nred", "re\ned",
+  "red\r", "\rred", "re\red",
+  "red\t\n", "red\r\n", "\n\tblue",
+] as const;
+
+/** DQ-1 inline-style declaration values — the whole style attribute value is
+ *  the surface (a declaration's control chars taint the attribute value even
+ *  when the declaration is ignored). No ":" or ";" (they would corrupt the
+ *  materialized style attribute — the DECL_VALUES rule). */
+const SMUGGLED_DECL_VALUES = [
+  "red\t", "\tred", "re\ted",
+  "blue\n", "\nblue",
+  "green\r", "\rgreen",
+  "red\t\n", "2\npx", "teal\r\n", "\t0\t5\t",
+] as const;
+
+/** DQ-1 declaration PROPS (rare) — a prop's control chars taint the style
+ *  attribute value even when the prop is unknown/trimmed to a known one
+ *  ("stroke\r" trims to "stroke" — a per-declaration post-trim scan misses
+ *  it; the raw attribute-value scan does not). */
+const SMUGGLED_DECL_PROPS = ["fil\tl", "fill\n", "stroke\r"] as const;
+
+/** DQ-1 `d` — all members are VALID d today (the path tokenizer treats
+ *  \t/\n/\r as separators, path.ts:89), so they import verbatim; §2.1.8 keeps
+ *  d verbatim, which is exactly why a smuggled control char there breaks
+ *  byte-identity on re-export (§6.1). */
+const SMUGGLED_D = [
+  "M0 0\tL10 10", "M0\n0 L1 1", "M0 0\rz",
+  "\tM0 0", "M0 0 L10 10\n", "M1,1\tC2.5,3 4,5 6,7 z",
+] as const;
+
+/** DQ-1 points — valid-or-malformed today; the raw value carries the control
+ *  chars either way. ("\t" alone tokenizes to zero numbers → skips today.) */
+const SMUGGLED_POINTS = [
+  "1\t2", "0 0\n10 20", "\t", "1e2\t0 200 100",
+  "5 5\r5 5 5 5", "1,2\t3,4",
+] as const;
+
+/** DQ-2 magnitudes — FINITE numbers with |v| > 1e300, the grammar's
+ *  provably-safe cap (§6.2: 1e300·1000 < Number.MAX_VALUE ≈ 1.8e308; the
+ *  probe table shows 1e306+ overflowing fmt's ×1000 rounding to "Infinity").
+ *  They parse fine today (NUMBER_RE accepts exponent form) and would flow
+ *  into the document. Signed, positive and negative, up to Number.MAX_VALUE
+ *  itself. Non-finite tokens ("1e999") are NOT DQ-2 cases: they stay on
+ *  their recorded invalid/skip paths (they never reach fmt — §6.2). */
+const HUGE_GEOM_VALUES = [
+  "1e301", "1e301px", "-1e301", "9.9e307", "1.7e308", "-9.9e307px",
+] as const;
+
+/** DQ-2 stroke-width (the LENGTH_VALUES surface — a length). */
+const HUGE_LENGTH_VALUES = ["1e301", "9.9e307px", "-1e305"] as const;
+
+/** DQ-2 points — even token counts ≥ 2 (unambiguous under both scanner and
+ *  count-check placements of the reject); separators varied. */
+const HUGE_POINTS = [
+  "1e301 0", "0 0 9.9e307 9.9e307", "-1e305 -1e305", "1e301,2e301 3,4",
+] as const;
+
+/** DQ-2 viewBox — four clean tokens each (count-unambiguous). */
+const HUGE_VIEWBOXES = [
+  "0 0 1e301 300", "1e301 0 400 300", "-9.9e307 0 100 100",
+  "0 0 400 -1e305", "0 0 1.7976931348623157e308 300",
+] as const;
+
+/** DQ-2 root width/height (the ROOT_SIZES surface) — negative members fall
+ *  back per dimension today; DQ-2 rejects them at parse, before the ≥ 0
+ *  check (the cap lives in the shared length grammar). */
+const HUGE_ROOT_SIZES = [
+  "1e301", "9.9e307", "-1e305", "1.7976931348623157e308",
 ] as const;
 
 /** The six standard transform function names (case-sensitive). */
@@ -455,6 +556,138 @@ function modelResolveCanvas(root: RootPlan): {
     width: modelParseSize(root.rootWidth) ?? 800,
     height: modelParseSize(root.rootHeight) ?? 600,
   };
+}
+
+// --- the §14 REJECT domains (PC38) — DQ-1 control whitespace + DQ-2
+// --- pathological magnitudes, both fatal whole-file SvgParseError. The
+// --- checks sit at the same read points production reads them (the oracle's
+// --- law is about the FIXED parser, recorded in §14.1 — the model restates
+// --- the decision, not the unfixed code): readElementStyle reads the style
+// --- values + parses stroke-width for EVERY walked element BEFORE the
+// --- caller's clip/mask and transform skip decisions (parse.ts:709-725);
+// --- buildShape reads d/points/geometry (parse.ts:571-684); resolveCanvas
+// --- reads the root viewBox/width/height (parse.ts:830-833 — only when
+// --- shapes > 0, and with zero shapes the document rejects anyway, so the
+// --- outcome is the same either way). The root's OWN transform is never
+// --- read (parse.ts:811-813) and children of skipped subtrees are never
+// --- walked — taint there is invisible, not rejected.
+
+/** DQ-1: the three control characters a char ref can smuggle past XML
+ *  attribute-value normalization (§14.3a — literal ones normalize to space). */
+const CTRL_WS_RE = /[\t\n\r]/;
+
+/** DQ-2 cap: the grammar's provably-safe 1e300 (§6.2/§14.1). The check is
+ *  STRICT (> not ≥) and gates on FINITENESS — non-finite tokens ("1e999")
+ *  stay on their recorded invalid/skip paths. */
+const MODEL_MAGNITUDE_CAP = 1e300;
+
+function modelCarriesCtrlWs(value: string): boolean {
+  return CTRL_WS_RE.test(value);
+}
+
+/** DQ-1 on the style values readElementStyle reads that the model can HOLD:
+ *  the fill/stroke paint attributes + the whole style attribute (every
+ *  declaration's prop AND value materializes into it — a per-declaration
+ *  post-trim scan would miss prop taint and trimmable leading/trailing
+ *  control chars; the raw attribute value carries them all). The other five
+ *  presentation attributes (stroke-width/opacities/fill-rule/clip-path/mask)
+ *  are outside the §14.2-1 reject surface — and tokenize \t/\n/\r as ordinary
+ *  whitespace, so no control chars are generated there. */
+function modelStyleCarriesCtrlWs(style: StyleAttrs): boolean {
+  if (style.fill !== null && modelCarriesCtrlWs(style.fill)) return true;
+  if (style.stroke !== null && modelCarriesCtrlWs(style.stroke)) return true;
+  return style.styleDecls.some(
+    ({ prop, value }) => modelCarriesCtrlWs(prop) || modelCarriesCtrlWs(value),
+  );
+}
+
+/** DQ-2 on one raw value through the shared parseLengthValue grammar
+ *  (readNumberAttr geometry, stroke-width, root sizes): the reject fires on
+ *  a FINITE parsed number over the cap — before any unit/sign/extent/
+ *  validity check downstream (the cap lives in the length grammar itself). */
+function modelLengthCarriesHugeNumber(raw: string): boolean {
+  const n = modelParseLength(raw);
+  return n !== undefined && Math.abs(n) > MODEL_MAGNITUDE_CAP;
+}
+
+/** DQ-2 on one stroke-width declaration value (a length). */
+function modelStyleCarriesHugeLength(style: StyleAttrs): boolean {
+  return (
+    style.strokeWidth !== null && modelLengthCarriesHugeNumber(style.strokeWidth)
+  );
+}
+
+/** DQ-2 on a token-scanned surface (points, viewBox): any FINITE token over
+ *  the cap — the reject fires inside the scanner, before the count/
+ *  validity checks. Generated members are clean whole tokens, so the
+ *  scanner-vs-Number distinction is unambiguous. */
+function modelTokensCarryHugeNumber(raw: string): boolean {
+  for (const token of raw.split(/[,\s]+/)) {
+    if (token === "") continue;
+    const n = Number(token);
+    if (Number.isFinite(n) && Math.abs(n) > MODEL_MAGNITUDE_CAP) return true;
+  }
+  return false;
+}
+
+/** DQ-1 on d/points — the surfaces buildShape reads that the model holds as
+ *  strings (d VERBATIM per §2.1.8; points raw-tolerant). Checked only where
+ *  buildShape reads them: supported primitives that reach it (NOT clip- or
+ *  transform-skipped, NOT inside a skipped subtree). */
+function modelPrimitiveCarriesSmuggledCtrlWs(el: PrimitivePlan): boolean {
+  if (el.tag === "path") {
+    return el.geom.d !== null && modelCarriesCtrlWs(el.geom.d);
+  }
+  if (el.tag === "polygon" || el.tag === "polyline") {
+    return el.geom.points !== null && modelCarriesCtrlWs(el.geom.points);
+  }
+  return false;
+}
+
+/** DQ-2 on the geometry surface buildShape reads (coordinates, extents,
+ *  radii — all through readNumberAttr) + points tokens. `d` is EXCLUDED
+ *  (§14.2-2: verbatim, never flows through fmt — no magnitude path). */
+function modelPrimitiveCarriesHugeNumber(el: PrimitivePlan): boolean {
+  switch (el.tag) {
+    case "rect":
+      return [el.geom.x, el.geom.y, el.geom.width, el.geom.height].some(
+        (raw) => raw !== null && modelLengthCarriesHugeNumber(raw),
+      );
+    case "circle":
+      return [el.geom.cx, el.geom.cy, el.geom.r].some(
+        (raw) => raw !== null && modelLengthCarriesHugeNumber(raw),
+      );
+    case "ellipse":
+      return [el.geom.cx, el.geom.cy, el.geom.rx, el.geom.ry].some(
+        (raw) => raw !== null && modelLengthCarriesHugeNumber(raw),
+      );
+    case "line":
+      return [el.geom.x1, el.geom.y1, el.geom.x2, el.geom.y2].some(
+        (raw) => raw !== null && modelLengthCarriesHugeNumber(raw),
+      );
+    case "polygon":
+    case "polyline":
+      return (
+        el.geom.points !== null && modelTokensCarryHugeNumber(el.geom.points)
+      );
+    case "path":
+      return false; // d stays verbatim (§14.2-2) — never magnitude-checked
+  }
+}
+
+/** DQ-2 on the root canvas attributes (viewBox tokens + width/height
+ *  lengths) — resolveCanvas reads them; with zero shapes the document
+ *  rejects anyway, so checking unconditionally is outcome-equivalent. */
+function modelRootCanvasCarriesHugeNumber(root: RootPlan): boolean {
+  if (root.viewBox !== null && modelTokensCarryHugeNumber(root.viewBox)) {
+    return true;
+  }
+  if (root.rootWidth !== null && modelLengthCarriesHugeNumber(root.rootWidth)) {
+    return true;
+  }
+  return (
+    root.rootHeight !== null && modelLengthCarriesHugeNumber(root.rootHeight)
+  );
 }
 
 // --- style import (§2.1.6 cascade + §4.2 attributes + inline declarations) --
@@ -873,6 +1106,8 @@ type ModelWalkCtx = {
   shapes: NormShape[];
   nextId: () => string;
   skipped: Record<string, number>;
+  /** §14 DQ-1/DQ-2: a fatal whole-file reject was found — the walk aborts. */
+  fatal: boolean;
 };
 
 function modelRecordSkip(ctx: ModelWalkCtx, tag: string): void {
@@ -894,6 +1129,14 @@ function modelWalkChildren(
 ): void {
   for (const el of children) {
     const tag = el.tag;
+    // §14 DQ-1/DQ-2: readElementStyle reads the style values + parses
+    // stroke-width for EVERY walked element (any tag) BEFORE the caller's
+    // clip/mask and transform skip decisions (parse.ts:709, :712-725) — a
+    // reject here kills the whole file, skipped or not.
+    if (modelStyleCarriesCtrlWs(el.style) || modelStyleCarriesHugeLength(el.style)) {
+      ctx.fatal = true;
+      return;
+    }
     const styleRead = modelReadStyle(el.style);
     if (styleRead.hasClipOrMaskRef) {
       modelRecordSkip(ctx, tag);
@@ -915,6 +1158,16 @@ function modelWalkChildren(
       continue;
     }
     if (isPrimitivePlan(el)) {
+      // §14 DQ-1/DQ-2: buildShape reads d/points/geometry (parse.ts:571-684)
+      // — only here, and only for elements that reached it (NOT clip- or
+      // transform-skipped, NOT inside a skipped subtree).
+      if (
+        modelPrimitiveCarriesSmuggledCtrlWs(el) ||
+        modelPrimitiveCarriesHugeNumber(el)
+      ) {
+        ctx.fatal = true;
+        return;
+      }
       const shape = modelBuildShape(
         el,
         worldTransform,
@@ -932,12 +1185,27 @@ function modelWalkChildren(
 
 /** modelSimulate — the whole import law: parser flavor → root tag → walk →
  *  zero-shape rejection → canvas. The root's own transform/clip/mask are
- *  IGNORED (parse.ts:811-813, recorded); its paint seeds inheritance. */
+ *  IGNORED (parse.ts:811-813, recorded); its paint seeds inheritance. The §14
+ *  reject domains are checked at the same read points production reads them:
+ *  the root's style values + stroke-width (readElementStyle, parse.ts:814),
+ *  each walked element's style values + stroke-width, each primitive's
+ *  d/points/geometry (buildShape), and the root canvas attributes
+ *  (resolveCanvas — outcome-equivalent to the zero-shape check: with zero
+ *  shapes the document rejects anyway). */
 function modelSimulate(plan: ImportPlan): ModelResult {
   if (plan.parser !== "stub") {
     return { outcome: "error", errorName: "SvgParseError" };
   }
   if (plan.root.rootTag !== "svg") {
+    return { outcome: "error", errorName: "SvgParseError" };
+  }
+  // §14 DQ-1/DQ-2: the root's style values are read (and stroke-width
+  // parsed) before the walk — the root's own transform is NEVER read
+  // (parse.ts:811-813), so it carries no reject surface.
+  if (
+    modelStyleCarriesCtrlWs(plan.root.style) ||
+    modelStyleCarriesHugeLength(plan.root.style)
+  ) {
     return { outcome: "error", errorName: "SvgParseError" };
   }
   // createShapeIdFactory (model.ts:157-163): "s1", "s2", … per import.
@@ -946,7 +1214,7 @@ function modelSimulate(plan: ImportPlan): ModelResult {
     next += 1;
     return `s${next}`;
   };
-  const ctx: ModelWalkCtx = { shapes: [], nextId, skipped: {} };
+  const ctx: ModelWalkCtx = { shapes: [], nextId, skipped: {}, fatal: false };
   const rootStyleRead = modelReadStyle(plan.root.style);
   modelWalkChildren(
     plan.root.children,
@@ -955,7 +1223,15 @@ function modelSimulate(plan: ImportPlan): ModelResult {
     rootStyleRead.fillRule ?? "nonzero",
     ctx,
   );
+  if (ctx.fatal) {
+    return { outcome: "error", errorName: "SvgParseError" };
+  }
   if (ctx.shapes.length === 0) {
+    return { outcome: "error", errorName: "SvgParseError" };
+  }
+  // §14 DQ-2: resolveCanvas reads viewBox/width/height only when shapes > 0;
+  // with zero shapes the document rejects anyway — same outcome either way.
+  if (modelRootCanvasCarriesHugeNumber(plan.root)) {
     return { outcome: "error", errorName: "SvgParseError" };
   }
   return {
@@ -1473,6 +1749,149 @@ const fixed: FixedHistory<ImportPlan>[] = [
       rectPrim("abc", "0", "5", "5"),
     ]),
   },
+  // --- PC38 §14 REJECT domains (RED half: parse.ts still accepts). Each red
+  // --- history pairs the tainted element with a valid sibling so today's
+  // --- outcome is a clean import — the failure is precisely "expected
+  // --- SvgParseError, parser accepted". The two GREEN pins (DQ-1 scope +
+  // --- DQ-2 boundary) hold before AND after the fix: they pin the reject's
+  // --- read-point scope and its strict > cap.
+  {
+    // §14.1 DQ-1 + §14.2-1: paints on children AND the root. "re\ted" is the
+    // §6.1 shape (internal control char — held by the model today); "red\r\n"
+    // and "\nred" are multi-char-ref + trim-sensitive (raw-scan semantics).
+    name: "DQ-1: char-ref-smuggled control whitespace in paints rejects the whole file (§14.1)",
+    history: makePlan(
+      [
+        rectPrim("0", "0", "5", "5"),
+        rectPrim("0", "0", "5", "5", styleAttrs({ fill: "re\ted" })),
+        rectPrim("0", "0", "5", "5", styleAttrs({ stroke: "red\r\n" })),
+      ],
+      { style: styleAttrs({ fill: "\nred" }) },
+    ),
+  },
+  {
+    // §14.1 DQ-1 + §2.1.8: d is VERBATIM — a smuggled control char there is
+    // exactly the §6.1 byte-identity break (valid d today: \t is a path
+    // tokenizer separator, path.ts:89).
+    name: "DQ-1: smuggled control whitespace in d rejects the whole file (§14.1)",
+    history: makePlan([
+      rectPrim("0", "0", "5", "5"),
+      pathPrim("M0 0\tL10 10"),
+    ]),
+  },
+  {
+    // §14.1 DQ-1: points — the raw value carries the control char even though
+    // the tokenizer treats it as a separator (valid points today).
+    name: "DQ-1: smuggled control whitespace in points rejects the whole file (§14.1)",
+    history: makePlan([
+      rectPrim("0", "0", "5", "5"),
+      polyPrim("polygon", "1\t2"),
+    ]),
+  },
+  {
+    // §14.1 DQ-1: a style declaration VALUE — the trailing tab trims away
+    // today (the model never sees it), pinning that the reject scans the RAW
+    // decoded style-attribute value, pre-trim (prop taint is generated).
+    name: "DQ-1: smuggled control whitespace in a style declaration rejects the whole file — raw scan, pre-trim (§14.1)",
+    history: makePlan([
+      rectPrim("0", "0", "5", "5"),
+      rectPrim(
+        "0",
+        "0",
+        "5",
+        "5",
+        styleAttrs({ styleDecls: [decl("fill", "red\t")] }),
+      ),
+    ]),
+  },
+  {
+    // §14.1 DQ-1 + parse.ts:709-715: readElementStyle reads the style values
+    // BEFORE the clip/mask skip decision — a clip-skipped element's taint is
+    // still read, so it still rejects.
+    name: "DQ-1: a clip-skipped element's style values are still read — taint rejects (§14.1)",
+    history: makePlan([
+      rectPrim("0", "0", "5", "5"),
+      rectPrim(
+        "0",
+        "0",
+        "5",
+        "5",
+        styleAttrs({ clipPath: "url(#c)", fill: "red\t" }),
+      ),
+    ]),
+  },
+  {
+    // §14 scope pin (GREEN before AND after the fix): taint in positions
+    // production never reads is invisible — a transform-skipped group's
+    // subtree is never walked, and a clip-skipped element's d is never read.
+    // Today: the group + path skip, the rect imports → ok.
+    name: "DQ-1 scope: taint in never-read positions is invisible — no rejection (GREEN pin)",
+    history: makePlan([
+      rectPrim("0", "0", "5", "5"),
+      groupEl(
+        "g",
+        [rectPrim("0", "0", "5", "5", styleAttrs({ fill: "red\t" }))],
+        styleAttrs({ transform: tfBad("abc") }),
+      ),
+      pathPrim("M0 0\tL10 10", styleAttrs({ clipPath: "url(#c)" })),
+    ]),
+  },
+  {
+    // §14.1 DQ-2 + §6.2: finite coordinates/radii over the 1e300 cap — they
+    // parse today (NUMBER_RE accepts exponent form) and would overflow fmt's
+    // ×1000 rounding on export.
+    name: "DQ-2: a finite coordinate/radius over 1e300 rejects the whole file (§14.1)",
+    history: makePlan([
+      rectPrim("0", "0", "5", "5"),
+      rectPrim("1e301", "0", "5", "5"),
+      circlePrim("0", "0", "9.9e307"),
+    ]),
+  },
+  {
+    // §14.1 DQ-2: stroke-width is a LENGTH — the cap lives in the shared
+    // length grammar (parseLengthValue), before any sign/validity check.
+    name: "DQ-2: a finite stroke-width over 1e300 rejects the whole file (§14.1)",
+    history: makePlan([
+      rectPrim("0", "0", "5", "5"),
+      rectPrim("0", "0", "5", "5", styleAttrs({ strokeWidth: "1e301" })),
+    ]),
+  },
+  {
+    // §14.1 DQ-2: points tokens — the reject fires inside the scanner, before
+    // the count/validity checks (the members are clean even-token counts).
+    name: "DQ-2: a finite points number over 1e300 rejects the whole file (§14.1)",
+    history: makePlan([
+      rectPrim("0", "0", "5", "5"),
+      polyPrim("polyline", "0 0 9.9e307 9.9e307"),
+    ]),
+  },
+  {
+    // §14.1 DQ-2: viewBox tokens — the canvas would carry 1e301 today.
+    name: "DQ-2: a finite viewBox number over 1e300 rejects the whole file (§14.1)",
+    history: makePlan([rectPrim("0", "0", "5", "5")], {
+      viewBox: "0 0 1e301 300",
+    }),
+  },
+  {
+    // §14.1 DQ-2: root width/height — the negative member falls back per
+    // dimension today; DQ-2 rejects it at parse (the cap precedes the ≥ 0
+    // check in the shared length grammar).
+    name: "DQ-2: a finite root width/height over 1e300 rejects the whole file — negative too (§14.1)",
+    history: makePlan([rectPrim("0", "0", "5", "5")], {
+      rootWidth: "9.9e307",
+      rootHeight: "-1e305",
+    }),
+  },
+  {
+    // §14.1 DQ-2 BOUNDARY pin (GREEN before AND after the fix): |v| = 1e300
+    // exactly is NOT over the cap — the reject is strict (> not ≥). Both
+    // rects import today (negative coordinates are legal).
+    name: "DQ-2 boundary: |v| = 1e300 exactly stays accepted — the cap is strict > not ≥ (GREEN pin)",
+    history: makePlan([
+      rectPrim("1e300", "0", "5", "5"),
+      rectPrim("-1e300", "0", "5", "5"),
+    ]),
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -1492,6 +1911,8 @@ const geomValueArb: fc.Arbitrary<string | null> = fc.option(
     { weight: 6, arbitrary: fc.constantFrom(...CANON_NUMS) },
     { weight: 2, arbitrary: fc.constantFrom(...PX_VALUES) },
     { weight: 3, arbitrary: fc.constantFrom(...INVALID_VALUES) },
+    // PC38 §14 DQ-2: finite |v| > 1e300 — coordinates, extents, radii.
+    { weight: 2, arbitrary: fc.constantFrom(...HUGE_GEOM_VALUES) },
   ),
   { nil: null, freq: 4 },
 );
@@ -1500,6 +1921,8 @@ const dArb: fc.Arbitrary<string | null> = fc.option(
   fc.oneof(
     { weight: 5, arbitrary: fc.constantFrom(...VALID_D) },
     { weight: 2, arbitrary: fc.constantFrom(...INVALID_D) },
+    // PC38 §14 DQ-1: char-ref-smuggled control whitespace in d.
+    { weight: 2, arbitrary: fc.constantFrom(...SMUGGLED_D) },
   ),
   { nil: null, freq: 4 },
 );
@@ -1508,6 +1931,9 @@ const pointsArb: fc.Arbitrary<string | null> = fc.option(
   fc.oneof(
     { weight: 5, arbitrary: fc.constantFrom(...VALID_POINTS) },
     { weight: 3, arbitrary: fc.constantFrom(...INVALID_POINTS) },
+    // PC38 §14: DQ-1 smuggled control whitespace + DQ-2 huge finite tokens.
+    { weight: 2, arbitrary: fc.constantFrom(...SMUGGLED_POINTS) },
+    { weight: 2, arbitrary: fc.constantFrom(...HUGE_POINTS) },
   ),
   { nil: null, freq: 4 },
 );
@@ -1516,6 +1942,8 @@ const viewBoxArb: fc.Arbitrary<string | null> = fc.option(
   fc.oneof(
     { weight: 5, arbitrary: fc.constantFrom(...VALID_VIEWBOXES) },
     { weight: 3, arbitrary: fc.constantFrom(...INVALID_VIEWBOXES) },
+    // PC38 §14 DQ-2: huge finite tokens (four clean tokens each).
+    { weight: 2, arbitrary: fc.constantFrom(...HUGE_VIEWBOXES) },
   ),
   { nil: null, freq: 4 },
 );
@@ -1547,12 +1975,29 @@ const transformPlanArb: fc.Arbitrary<TransformPlan | null> = fc.option(
 );
 
 const styleAttrsArb: fc.Arbitrary<StyleAttrs> = fc.record({
-  fill: fc.option(fc.constantFrom(...PAINT_VALUES), { nil: null, freq: 4 }),
-  stroke: fc.option(fc.constantFrom(...PAINT_VALUES), { nil: null, freq: 4 }),
-  strokeWidth: fc.option(fc.constantFrom(...LENGTH_VALUES), {
-    nil: null,
-    freq: 4,
-  }),
+  // PC38 §14 DQ-1: paints carry the char-ref-smuggled control whitespace.
+  fill: fc.option(
+    fc.oneof(
+      { weight: 8, arbitrary: fc.constantFrom(...PAINT_VALUES) },
+      { weight: 2, arbitrary: fc.constantFrom(...SMUGGLED_PAINTS) },
+    ),
+    { nil: null, freq: 4 },
+  ),
+  stroke: fc.option(
+    fc.oneof(
+      { weight: 8, arbitrary: fc.constantFrom(...PAINT_VALUES) },
+      { weight: 2, arbitrary: fc.constantFrom(...SMUGGLED_PAINTS) },
+    ),
+    { nil: null, freq: 4 },
+  ),
+  // PC38 §14 DQ-2: stroke-width is a length — huge finite members reject.
+  strokeWidth: fc.option(
+    fc.oneof(
+      { weight: 8, arbitrary: fc.constantFrom(...LENGTH_VALUES) },
+      { weight: 2, arbitrary: fc.constantFrom(...HUGE_LENGTH_VALUES) },
+    ),
+    { nil: null, freq: 4 },
+  ),
   fillOpacity: fc.option(fc.constantFrom(...OPACITY_VALUES), {
     nil: null,
     freq: 4,
@@ -1569,8 +2014,16 @@ const styleAttrsArb: fc.Arbitrary<StyleAttrs> = fc.record({
   mask: fc.option(fc.constantFrom(...CLIP_VALUES), { nil: null, freq: 4 }),
   styleDecls: fc.array(
     fc.record({
-      prop: fc.constantFrom(...DECL_PROPS),
-      value: fc.constantFrom(...DECL_VALUES),
+      // PC38 §14 DQ-1: declaration props (rare) + values carry the smuggled
+      // control whitespace — the whole style-attribute value is the surface.
+      prop: fc.oneof(
+        { weight: 9, arbitrary: fc.constantFrom(...DECL_PROPS) },
+        { weight: 1, arbitrary: fc.constantFrom(...SMUGGLED_DECL_PROPS) },
+      ),
+      value: fc.oneof(
+        { weight: 8, arbitrary: fc.constantFrom(...DECL_VALUES) },
+        { weight: 2, arbitrary: fc.constantFrom(...SMUGGLED_DECL_VALUES) },
+      ),
     }),
     { minLength: 0, maxLength: 3 },
   ),
@@ -1687,14 +2140,23 @@ const rootArb: fc.Arbitrary<RootPlan> = fc.record({
   ),
   style: styleAttrsArb,
   viewBox: viewBoxArb,
-  rootWidth: fc.option(fc.constantFrom(...ROOT_SIZES), {
-    nil: null,
-    freq: 4,
-  }),
-  rootHeight: fc.option(fc.constantFrom(...ROOT_SIZES), {
-    nil: null,
-    freq: 4,
-  }),
+  // PC38 §14 DQ-2: root width/height — huge finite members reject (the
+  // negative member falls back per dimension today; the cap precedes the
+  // ≥ 0 check in the shared length grammar).
+  rootWidth: fc.option(
+    fc.oneof(
+      { weight: 8, arbitrary: fc.constantFrom(...ROOT_SIZES) },
+      { weight: 2, arbitrary: fc.constantFrom(...HUGE_ROOT_SIZES) },
+    ),
+    { nil: null, freq: 4 },
+  ),
+  rootHeight: fc.option(
+    fc.oneof(
+      { weight: 8, arbitrary: fc.constantFrom(...ROOT_SIZES) },
+      { weight: 2, arbitrary: fc.constantFrom(...HUGE_ROOT_SIZES) },
+    ),
+    { nil: null, freq: 4 },
+  ),
   children: fc.array(elArb(2), { minLength: 0, maxLength: 8 }),
 });
 
@@ -1933,7 +2395,17 @@ oracleProperty({
       "the element; unimported tags count once with their children " +
       "invisible; a malformed transform skips the whole subtree counted " +
       "once; ids are dense s1, s2, … — burned only by successful shapes; " +
-      "and d is stored VERBATIM.",
+      "and d is stored VERBATIM. Two §14 reject domains kill the WHOLE file " +
+      "with SvgParseError at the read points production reads them: (DQ-1) " +
+      "any attribute value that DECODES to contain a literal \\t, \\n or " +
+      "\\r — char-ref-smuggled control whitespace on the §14.2-1 surface " +
+      "(paints, d, points, style declarations incl. props; the raw decoded " +
+      "value, pre-trim; the root's never-read transform and never-walked " +
+      "subtrees carry no reject surface); (DQ-2) any parsed FINITE number " +
+      "with |v| > 1e300 (the grammar's provably-safe cap) — coordinates, " +
+      "extents, radii, stroke-width, points/viewBox tokens, root " +
+      "width/height; d stays verbatim (§14.2-2) and non-finite tokens " +
+      "(1e999) stay on their recorded invalid/skip paths.",
     authority:
       "parse.ts header (:1-74: full import fidelity for the supported " +
       "subset, honest counted skips, every standard transform syntax + " +
@@ -1946,9 +2418,11 @@ oracleProperty({
       ":773-784) + geometry.ts:71-178 (mul applies b first; translate/" +
       "scale/rotateDeg/rotationAround/skewXDeg/skewYDeg formulas) + model.ts " +
       "DEFAULT_STYLE :45-58, createShapeIdFactory :152-163, DEFAULT_CANVAS " +
-      ":396-397 + docs/svg-editor-plan.md §4.2 + §2.1.6/§2.1.8 + the " +
-      "parse.test.ts fixture pins (every fixed history below cites its " +
-      "fixture).",
+      ":396-397 + docs/svg-editor-plan.md §4.2 + §2.1.6/§2.1.8 + docs/" +
+      "oracles-summary.md §14.1 (the DQ-1/DQ-2 REJECT decisions) + §14.2 " +
+      "interpretations 1–2 (the reject surfaces; the 1e300 cap) + §6.1/§6.2 " +
+      "(the probes behind them) + the parse.test.ts fixture pins (every " +
+      "fixed history below cites its fixture).",
     limits:
       "Not established: text-level pre-checks (empty/whitespace input, " +
       "malformed XML → parsererror) are fixture-pinned (parse.test.ts:114-123), " +
@@ -1968,7 +2442,24 @@ oracleProperty({
       "hostile-parser messages are compared at class/name level only " +
       "(parse.test.ts:145-169 checks the class); ids are per-import (s1, " +
       "s2, … fresh every call); ±0 affine components are normalized on both " +
-      "sides (the round-trip oracle's precedent).",
+      "sides (the round-trip oracle's precedent). The §14 reject domains " +
+      "are generated only where the FIXED parser can see them: href is " +
+      "listed in §14.2-1 but parse.ts NEVER reads it (the injected DOM " +
+      "surface — parse.ts:134-140 — has no attribute enumeration), so a " +
+      "control char there is invisible before AND after the fix and no " +
+      "expectation is generated for it (recorded judgment — the decision's " +
+      "purpose, \"the model never holds them\", is unviolated: href never " +
+      "enters the model); numeric surfaces (geometry/viewBox/transform/" +
+      "opacity) tokenize \\t/\\n/\\r as ordinary separators (parse.ts:167 " +
+      "WS set) and the model holds no strings from them, so no DQ-1 " +
+      "members are generated there; DQ-2 excludes d (§14.2-2 — verbatim, " +
+      "never flows through fmt), opacity (clamped to [0,1] before export — " +
+      "no overflow path), transform args and declaration values (outside " +
+      "the §14.2-2 surface list — the existing \"translate(1e999 0)\" " +
+      "stays malformed/skip: non-finite tokens are not magnitude-checked); " +
+      "magnitude members are kept clean (no trailing garbage; points/" +
+      "viewBox even-token) so the reject's placement relative to the " +
+      "unit/count/validity checks is unambiguous.",
   },
   histories: {
     arbitrary: importPlanArb,
