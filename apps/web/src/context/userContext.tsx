@@ -57,7 +57,11 @@ export const UserContextProvider = ({ children }: { children: ReactNode }) => {
           htmlElement.classList.remove("light", "dark")
           htmlElement.classList.add(next === 0 ? "light" : "dark")
         },
-        toggleDebug: () => setDebug((val) => !val),
+        // Same mantine function-updater trap as toggleTheme above: with
+        // StrictMode the second updater pass re-writes storage with the
+        // threaded value, so the stored flag never changes (the Debug button
+        // stays dead). Plain value write — see the toggleTheme comment.
+        toggleDebug: () => setDebug(!debug),
         mobileOpen,
         setMobileOpen,
       }}

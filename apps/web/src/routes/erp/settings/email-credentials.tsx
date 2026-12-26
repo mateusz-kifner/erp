@@ -17,8 +17,15 @@ import { getQueryAsStringOrNull } from "@/utils/query"
  * routes (S11) 302 back HERE with `?google_oauth=<reason>` (the reason
  * set is S11's contract — see ./googleOAuthResult). The search validator
  * keeps the param for exactly one render; the page fires the mapped toast
- * and strips it (replace). Absent/empty => no key (the SSR canonicalizes
- * against the validated search — the /erp/user route precedent).
+ * and strips it (replace). Absent/empty => no key — BUT the validator's
+ * dropped key does NOT vanish: TanStack Router (router-core 1.172.0,
+ * router.js match pipeline) MERGES the validated search into the raw
+ * search (`match.search = {...parentSearch, ...strictSearch}`), so
+ * `?google_oauth=` still reaches useSearch as `""` (and `?google_oauth=null`
+ * as `null` — the default parser JSON-parses it). The route seam therefore
+ * normalizes empty/null to undefined so the page's `=== undefined` guard
+ * skips them (measured: empty param fired the generic error toast before
+ * this normalization, contradicting this very contract).
  */
 export const Route = createFileRoute("/erp/settings/email-credentials")({
   loader: async () => ({ config: await getClientConfig() }),
@@ -37,7 +44,12 @@ function EmailCredentialsRoute() {
   return (
     <EmailCredentialsPage
       config={config}
-      googleOAuthResult={googleOAuthResult}
+      // `|| undefined`: the router merges the raw search OVER the validated
+      // search's dropped keys (see the docblock), so "" (from `?google_oauth=`
+      // or `?google_oauth`) and null (from `?google_oauth=null`) survive to
+      // here. The page's effect only skips undefined — without this, an empty
+      // param fires the generic error toast the validator documented away.
+      googleOAuthResult={googleOAuthResult || undefined}
     />
   )
 }
