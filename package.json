@@ -6,6 +6,7 @@
     "dev": "pnpm --filter @bluevoid/web dev",
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
+    "test:oracles": "pnpm -r --if-present test:oracles",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "preview": "pnpm --filter @bluevoid/web preview",

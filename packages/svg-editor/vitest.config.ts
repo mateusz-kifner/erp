@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url"
 
-import { defineConfig } from "vitest/config"
+import { configDefaults, defineConfig } from "vitest/config"
 
 // PC33: the editor's UI layer (src/ui) moved here from apps/web's
 // page-components/erp/svg-editor. Those components still consume the app's
@@ -38,5 +38,14 @@ export default defineConfig({
     // default include would otherwise pick up test-ish files outside the
     // source (dist/, config files).
     include: ["src/**/*.test.{ts,tsx}"],
+    // PC37 (operator decision 2026-12-26, docs/oracles-summary.md §14 — the
+    // "alternative" to §12 item 4): the oracle property files LEAVE the
+    // normal run. Gating by pattern (not by narrowing the include above,
+    // which stays the single record of what the normal suite IS); vitest's
+    // default excludes are spread in so a future include-widening keeps
+    // them. The oracle-only invocation is `pnpm test:oracles` (the sibling
+    // vitest.oracle.config.ts). Typecheck coverage is unchanged: the root
+    // tsconfig's **/*.ts include still covers the oracle files.
+    exclude: [...configDefaults.exclude, "**/*.oracle.property.test.ts"],
   },
 })
