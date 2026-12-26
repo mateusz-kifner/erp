@@ -7,9 +7,8 @@ import {
 import { useTranslation } from "@bluevoid/i18n"
 import { trpc } from "@/lib/trpc"
 import { requireEmployee } from "@/server/rbac"
-import EmailSendModal from "@/page-components/erp/email/EmailSendModal"
 import Workspace from "@/components/layout/Workspace"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 
 /**
  * `/erp/email` — ported from the legacy `pages/erp/email/index.tsx`.
@@ -27,7 +26,9 @@ import { useEffect, useState } from "react"
  * - The legacy `EmailSendModal` onClose pushed to `/erp/client/${id}` —
  *   a route that never existed (dead code: the modal is never opened,
  *   the pencil Tab that toggled it is commented out in legacy too). The
- *   port keeps the dead modal but drops the dead navigation.
+ *   port kept the dead modal mount through stage D; PC31 removed it
+ *   (the stub file is deleted — it never opened and its only content
+ *   was a commented-out send action). The dead navigation stays dropped.
  * - "Loading..." / "No emails configured" are i18n keys (`loading`,
  *   `no_emails_configured`) per the stage's i18n requirement.
  */
@@ -45,7 +46,6 @@ function EmailRoute() {
       refetchOnReconnect: false,
       refetchOnWindowFocus: false,
     })
-  const [openSendModal, setOpenSendModal] = useState<boolean>(false)
   const t = useTranslation()
 
   const navigate = useNavigate()
@@ -78,12 +78,6 @@ function EmailRoute() {
           <Workspace>
             <span>{t.no_emails_configured}</span>
           </Workspace>
-          <EmailSendModal
-            opened={openSendModal}
-            onClose={() => {
-              setOpenSendModal(false)
-            }}
-          />
         </div>
       )}
     </div>

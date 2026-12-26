@@ -58,7 +58,6 @@ import { Route as ApiEmailGoogleStartRouteImport } from './routes/api/email/goog
 import { Route as ErpEmailUserIndexRouteImport } from './routes/erp/email/$user/index'
 import { Route as ErpEmailUserMailboxIndexRouteImport } from './routes/erp/email/$user/$mailbox/index'
 import { Route as ErpEmailUserMailboxUidRouteImport } from './routes/erp/email/$user/$mailbox/$uid'
-import { Route as ApiEmailUserMailboxUidDownloadFileNameRouteImport } from './routes/api/email/$user/$mailbox/$uid/download/$fileName'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -308,12 +307,6 @@ const ErpEmailUserMailboxUidRoute = ErpEmailUserMailboxUidRouteImport.update({
   path: '/email/$user/$mailbox/$uid',
   getParentRoute: () => ErpRoute,
 } as any)
-const ApiEmailUserMailboxUidDownloadFileNameRoute =
-  ApiEmailUserMailboxUidDownloadFileNameRouteImport.update({
-    id: '/api/email/$user/$mailbox/$uid/download/$fileName',
-    path: '/api/email/$user/$mailbox/$uid/download/$fileName',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -365,7 +358,6 @@ export interface FileRoutesByFullPath {
   '/erp/email/$user/': typeof ErpEmailUserIndexRoute
   '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
   '/erp/email/$user/$mailbox/': typeof ErpEmailUserMailboxIndexRoute
-  '/api/email/$user/$mailbox/$uid/download/$fileName': typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -415,7 +407,6 @@ export interface FileRoutesByTo {
   '/erp/email/$user': typeof ErpEmailUserIndexRoute
   '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
   '/erp/email/$user/$mailbox': typeof ErpEmailUserMailboxIndexRoute
-  '/api/email/$user/$mailbox/$uid/download/$fileName': typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -468,7 +459,6 @@ export interface FileRoutesById {
   '/erp/email/$user/': typeof ErpEmailUserIndexRoute
   '/erp/email/$user/$mailbox/$uid': typeof ErpEmailUserMailboxUidRoute
   '/erp/email/$user/$mailbox/': typeof ErpEmailUserMailboxIndexRoute
-  '/api/email/$user/$mailbox/$uid/download/$fileName': typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -522,7 +512,6 @@ export interface FileRouteTypes {
     | '/erp/email/$user/'
     | '/erp/email/$user/$mailbox/$uid'
     | '/erp/email/$user/$mailbox/'
-    | '/api/email/$user/$mailbox/$uid/download/$fileName'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -572,7 +561,6 @@ export interface FileRouteTypes {
     | '/erp/email/$user'
     | '/erp/email/$user/$mailbox/$uid'
     | '/erp/email/$user/$mailbox'
-    | '/api/email/$user/$mailbox/$uid/download/$fileName'
   id:
     | '__root__'
     | '/'
@@ -624,7 +612,6 @@ export interface FileRouteTypes {
     | '/erp/email/$user/'
     | '/erp/email/$user/$mailbox/$uid'
     | '/erp/email/$user/$mailbox/'
-    | '/api/email/$user/$mailbox/$uid/download/$fileName'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -639,7 +626,6 @@ export interface RootRouteChildren {
   ApiWebhooksPenpotRoute: typeof ApiWebhooksPenpotRoute
   ApiEmailGoogleCallbackRoute: typeof ApiEmailGoogleCallbackRoute
   ApiEmailGoogleStartRoute: typeof ApiEmailGoogleStartRoute
-  ApiEmailUserMailboxUidDownloadFileNameRoute: typeof ApiEmailUserMailboxUidDownloadFileNameRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -987,13 +973,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ErpEmailUserMailboxUidRouteImport
       parentRoute: typeof ErpRoute
     }
-    '/api/email/$user/$mailbox/$uid/download/$fileName': {
-      id: '/api/email/$user/$mailbox/$uid/download/$fileName'
-      path: '/api/email/$user/$mailbox/$uid/download/$fileName'
-      fullPath: '/api/email/$user/$mailbox/$uid/download/$fileName'
-      preLoaderRoute: typeof ApiEmailUserMailboxUidDownloadFileNameRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -1120,8 +1099,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWebhooksPenpotRoute: ApiWebhooksPenpotRoute,
   ApiEmailGoogleCallbackRoute: ApiEmailGoogleCallbackRoute,
   ApiEmailGoogleStartRoute: ApiEmailGoogleStartRoute,
-  ApiEmailUserMailboxUidDownloadFileNameRoute:
-    ApiEmailUserMailboxUidDownloadFileNameRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
