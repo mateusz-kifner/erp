@@ -502,7 +502,7 @@ export function gizmoRotationDeg(shapes: readonly Shape[]): number {
 export function handlePositions(
   box: WorldBox,
   rotateOffset: number = ROTATE_HANDLE_OFFSET,
-  rotationDeg: number = 0,
+  rotationDeg = 0,
 ): readonly Handle[] {
   const { x, y, width, height } = box;
   const cx = x + width / 2;
