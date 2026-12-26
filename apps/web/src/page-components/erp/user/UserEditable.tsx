@@ -30,6 +30,7 @@ import EditableDateTime from "@/components/editable/EditableDateTime"
 import EditableDebugInfo from "@/components/editable/EditableDebugInfo"
 import EditableEnum from "@/components/editable/EditableEnum"
 import EditableShortText from "@/components/editable/EditableShortText"
+import EditableSwitch from "@/components/editable/EditableSwitch"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -152,7 +153,15 @@ function UserEditable(props: UserEditableProps) {
           </DropdownMenu>
         </div>
         <EditableShortText label="Email" keyName="email" />
-        <EditableDateTime
+        {/* BUG FIX (stage PC19, recorded): emailVerified is a boolean in the
+            Better Auth schema (the legacy timestamp column became boolean in
+            cb9463e8), but this field still rendered it through EditableDateTime:
+            new Date(true) paints the epoch ("01.01.1970 01:00") and the
+            value-falsy branch falls back to new Date() ("now"), so verified and
+            unverified users both showed a meaningless date instead of their
+            verified state. EditableSwitch (disabled) is the app's read-only
+            boolean convention (TaskView's isPricePaid) and shows Tak/Nie. */}
+        <EditableSwitch
           label="Email zweryfikowano"
           keyName="emailVerified"
           disabled
