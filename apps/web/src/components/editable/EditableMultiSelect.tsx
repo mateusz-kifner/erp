@@ -71,7 +71,7 @@ function EditableMultiSelect(props: EditableMultiSelectProps) {
   )
 
   return (
-    <div className={`flex flex-grow${collapse ? "gap-3 pt-3" : "flex-col"}`}>
+    <div className={`flex flex-grow ${collapse ? "gap-3 pt-3" : "flex-col"}`}>
       <Label label={label} copyValue={value_str} required={required} />
       <Command
         onKeyDown={handleKeyDown}

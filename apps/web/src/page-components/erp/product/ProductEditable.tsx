@@ -33,6 +33,7 @@ import { trpc } from "@/lib/trpc"
 import { IconCash, IconDotsVertical, IconTrashX } from "@tabler/icons-react"
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
+import { toast } from "sonner"
 
 interface ProductEditableProps {
   id: number | null
@@ -59,8 +60,25 @@ function ProductEditable(props: ProductEditableProps) {
     onSuccess: () => {
       refetch().catch((err) => console.log(err))
     },
+    // TODO PC15: the rejected update died in `.catch(console.log)` below, so a
+    // failed edit (measured: name over the 255-char cap -> zod too_big 400,
+    // unitPrice "abc" -> 500, duplicate name -> 500 unique violation) vanished on
+    // the next reload with no signal. Surface it like the other error toasts in
+    // the app (TaskView/ExpenseEditable/CustomerEditable/OrderEditable).
+    onError: () => {
+      toast("Nie udało się zapisać zmian")
+    },
   })
-  const { mutateAsync: deleteById } = trpc.product.deleteById.useMutation()
+  // TODO PC15: the delete rejection died in `.catch(console.log)` below, so a
+  // failed delete (the row already gone — stale cache after a delete elsewhere;
+  // measured: deleteById 500) closed the dialog with no signal and left the user
+  // on the detail page for a deleted row. Same silent-fault class as the
+  // customer/order/expense deletes.
+  const { mutateAsync: deleteById } = trpc.product.deleteById.useMutation({
+    onError: () => {
+      toast("Nie udało się usunąć produktu")
+    },
+  })
 
   const apiUpdate = (key: Key, val: any) => {
     if (!isLoaded) return
