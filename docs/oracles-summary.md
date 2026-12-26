@@ -781,3 +781,72 @@ Operator double-check additions (beyond §12):
    would need error-path observations in the drivers.
 4. **The chat DB-gated skips** (14 tests) — a CI database job is out of scope
    (TODO.migration.md: deployment/CI/CD), so they stay skipped locally.
+
+---
+
+## 14. Operator decisions — grilling session (2026-12-26)
+
+> The operator reviewed every open item of §12 and §13.7 in a grilling
+> session and decided each one. This section is the record — §§1–13 stay
+> the unchanged PC34/PC35 history. The decisions close §12 items 1–5 and
+> the §13.7 additions 1–4. Deferred work lives in `TODO.manual.md`
+> (operator-triggered only, never auto-dispatched); queued implementation
+> lives in the fresh `TODO.md` (PC36–PC39).
+
+### 14.1 The ledger
+
+| item | report ref | decision |
+|---|---|---|
+| DQ-1 control-whitespace char-ref smuggling | §6.1, §12.1 | **REJECT** — the parser refuses any document whose attribute value decodes to contain a literal \t, \n or \r; fatal `SvgParseError`; the model never holds them. The chain was re-probed live this session (§14.3a). Queued: **PC38** |
+| DQ-2 fmt magnitude overflow emits "Infinity" | §6.2, §12.1 | **REJECT, FATAL** — any parsed number with \|v\| > 1e300 fails the whole file with `SvgParseError`; the cap is the grammar's provably-safe 1e300 (1e300·1000 < MAX_VALUE ≈ 1.8e308). Queued: **PC38** |
+| DQ-0 background one-way seam | §6.3, §12.2 | **DEFER** — revisit later. Research recorded in TODO.manual.md: SVG 1.1/2 define NO background carrier for the root `<svg>`; the full-canvas rect is the universal convention (what `serializeBackground` emits); the CSS route is non-standard for standalone files; Inkscape's `sodipodi:pagecolor` proves editor-private markers are established practice. Marker was the recommended mechanism at revisit |
+| trpc simpleSearch oracle | §13.2, §13.7.1 | **DEFER** — "skip for now"; the prepared seam stays (TODO.manual.md) |
+| Registry interleave oracle | §13.1 limits, §13.7.2 | **DEFER** — "not that important now"; the settled regime stands; revisit on a real concurrency bug or a documented mid-delivery guarantee (TODO.manual.md) |
+| 26 crashed mutants (7 svg + 19 chat) | §13.5.7, §13.7.3 | **DEFER — needs more info**: reproduce all 26, classify in-domain vs out-of-domain, no driver rebuild (TODO.manual.md) |
+| Rounding ties | §6.4 | stands as recorded — a stated limit, not a question (§13.5 re-affirmed); no decision needed |
+| Chat DB-gated skips (14) | §13.7.4 | **KEEP SKIPPED** — the CI database job stays out of scope |
+| svg-editor biome pre-existing-red (11 errors + 14 warnings) | §12.3 | **ATTEMPT SAFE AUTOFIX, REPORT THE REST** — `biome lint --write` only; unsafe fixes not attempted without a separate OK; format stays out of the gates (§13.5.8). Queued: **PC39** |
+| Oracle files in the normal suite | §12.4 | **GATE THEM** — `*.oracle.property.test.ts` leaves the normal vitest run; a dedicated per-package invocation; typecheck coverage unchanged (legacy:typecheck exactly 886 preserved). Queued: **PC37** |
+| `@tanstack/oracles` 0.0.7 pin | §2, §12.5 | **EXEMPT + BUMP TO 0.0.11** — operator authorization explicitly overrides PC34's "floor + exclude list untouched" rule: add `'@tanstack/oracles@0.0.11'` to `minimumReleaseAgeExclude` (published 2026-12-24, younger than the 10080-min floor; no 0.0.10 exists), bump the three carriers, re-run all five oracle suites + gates, adapt to any 0.0.8/0.0.9 API movement. Pin removal after 2026-12-31 maturity → TODO.manual.md. Queued: **PC36** |
+| Session premise | — | the committed record (§§1–13) is an accurate baseline; the TODO queues were empty at session start |
+
+### 14.2 Recorded interpretations (stated for veto; in force until dispatched)
+
+1. **DQ-1 reject surface** — ANY attribute value (paints, `d`, points, style,
+   href) decoding to \t/\n/\r triggers the fatal rejection. The report probed
+   paints only, but the uniform rule closes the whole path: literal control
+   chars cannot survive XML attribute-value normalization — only char-refs
+   deliver them to the model.
+2. **DQ-2 cap surface** — all parsed numbers (coordinates, lengths, radii,
+   points, viewBox, width/height); `d` stays verbatim per §2.1.8 — `d` never
+   flows through `fmt`, so it has no "Infinity" path.
+3. **PC38 is one task** for both rejects (same file, same mechanism, same
+   oracle-first import-surface grammar extension).
+4. **PC39 scope** — safe fixes only; everything left over is reported for
+   judgment, not auto-fixed.
+
+### 14.3 Where the decisions landed + new facts
+
+- **`TODO.manual.md`** (new — operator-triggered only, never auto-dispatched):
+  the DQ-0 revisit (with the research above), the trpc oracle, the registry
+  interleave, the crashed-mutant classification, and the oracles pin removal
+  (dated after 2026-12-31).
+- **`TODO.md`** (new queue — the old `TODO.md` was renamed to
+  `TODO.cleanup.md` in PC32, so this is a fresh file): **PC36** (oracles
+  bump), **PC37** (suite gating), **PC38** (DQ-1+DQ-2 parse rejects,
+  oracle-first), **PC39** (biome safe autofix + report). Dispatch order
+  PC36 → PC37 → PC38 → PC39, strictly sequential, commit + push each, no PRs.
+- **Execution mode**: record now, queue the rest — this session's product is
+  the decision record; PC36–PC39 await dispatch per the house rule.
+- **New facts established this session**: (a) the DQ-1 chain re-probed live
+  against the real `parse.ts`/`serialize.ts` — char-ref `&#9;` imports as a
+  literal tab, exports verbatim, re-imports as a space; §4.2 string-stability
+  is false for all three control chars (probe:
+  `/tmp/opencode/oracles-decisions/dq1-example.ts`, outside the repo per the
+  house rule); (b) `@tanstack/oracles` publish dates verified against the
+  registry — 0.0.7 = 2026-12-11, 0.0.8 = 2026-12-21, 0.0.9 = 2026-12-22,
+  0.0.11 = 2026-12-24, no 0.0.10, `latest` = 0.0.11; (c) the SVG spec has no
+  background carrier for the root `<svg>` (SVG 1.1 styling-property list +
+  user-agent stylesheet; the ecosystem convention is the full-canvas rect;
+  Inkscape uses the `sodipodi:pagecolor` namespace attribute); (d) the repo
+  has no `GLOSSARY.md`.
