@@ -179,17 +179,30 @@ export function createProcedureSimpleSearch<TSchema extends schemaType>(
           )
         : [];
 
-      const order = Array.isArray(sort)
-        ? sort.map((v) =>
-            (v.desc ? desc : asc)(
-              schema[v.id as keyof typeof schema.$inferSelect],
-            ),
-          )
-        : [
-            (sort.desc ? desc : asc)(
-              schema[sort.id as keyof typeof schema.$inferSelect],
-            ),
-          ];
+      // TODO PC10: same defect as the new tree's copy — a sort id that is
+      // not a real column resolved to schema[id] === undefined, and drizzle
+      // renders desc(undefined) as "ORDER BY  desc" (invalid SQL -> 500).
+      // Measured on the customer list: clicking the generated "fullname"
+      // header blanked the list to "Brak danych". Keep only the sort entries
+      // whose column exists; when none do, fall back to the default sort.
+      const sortEntries = (Array.isArray(sort) ? sort : [sort]).filter(
+        (v) => schema[v.id as keyof typeof schema.$inferSelect] !== undefined,
+      );
+      // Guard the fallback too: not every table has an updatedAt column
+      // (global_properties has none), and desc(undefined) would reintroduce
+      // the same invalid "ORDER BY  desc". Omit the ORDER BY there instead.
+      const updatedAtColumn =
+        schema["updatedAt" as keyof typeof schema.$inferSelect];
+      const order =
+        sortEntries.length > 0
+          ? sortEntries.map((v) =>
+              (v.desc ? desc : asc)(
+                schema[v.id as keyof typeof schema.$inferSelect],
+              ),
+            )
+          : updatedAtColumn !== undefined
+            ? [desc(updatedAtColumn)]
+            : [];
       const results = await db
         .select()
         .from<TSchema>(schema)

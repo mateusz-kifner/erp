@@ -221,9 +221,29 @@ export function createProcedureSimpleSearch<TSchema extends SchemaTable>(
         ? keys.map((key) => ilike(column(schema, key), queryParam))
         : [];
 
-      const order = Array.isArray(sort)
-        ? sort.map((v) => (v.desc ? desc : asc)(column(schema, v.id)))
-        : [(sort.desc ? desc : asc)(column(schema, sort.id))];
+      // TODO PC10: a sort id that is not a real column of the table
+      // resolved to column(schema, id) === undefined, and drizzle renders
+      // desc(undefined) as "ORDER BY  desc" — invalid SQL -> HTTP 500.
+      // Measured on the customer list: clicking the generated "fullname"
+      // header (customSortActions was meant to map it to firstname/lastname
+      // but ApiList never wired it up) blanked the whole list to
+      // "Brak danych". Keep only the sort entries whose column exists; when
+      // none do, fall back to the default sort instead of crashing.
+      const sortEntries = (Array.isArray(sort) ? sort : [sort]).filter(
+        (v) => column(schema, v.id) !== undefined,
+      );
+      // The fallback is the app's default sort (updatedAt desc), but guard it
+      // too: not every table has an updatedAt column (global_properties has
+      // none — see that page's port notes), and desc(undefined) would
+      // reintroduce the same invalid "ORDER BY  desc". Omit the ORDER BY
+      // there instead (drizzle skips an empty orderBy array).
+      const updatedAtColumn = column(schema, "updatedAt");
+      const order =
+        sortEntries.length > 0
+          ? sortEntries.map((v) => (v.desc ? desc : asc)(column(schema, v.id)))
+          : updatedAtColumn !== undefined
+            ? [desc(updatedAtColumn)]
+            : [];
       const db = getDb();
       const results = await db
         .select()
