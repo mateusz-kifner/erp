@@ -50,8 +50,12 @@ const ProductAddModal = ({ opened, onClose }: ProductAddModalProps) => {
             allowClear
             listProps={{ defaultSearch: "Szablon", filterKeys: ["username"] }}
           />
+          {/* TODO PC14: the label said "Nazwa użytkownika" (username) —
+              copy-pasted from the user/customer add modals — while the
+              field binds productName and this modal's own validation
+              error calls it "nazwa produktu". Now matches the field. */}
           <EditableText
-            label="Nazwa użytkownika"
+            label="Nazwa produktu"
             keyName="productName"
             required
           />
