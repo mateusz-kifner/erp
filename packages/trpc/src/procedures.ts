@@ -232,8 +232,20 @@ export function createProcedureSimpleSearch<TSchema extends SchemaTable>(
 
       const queryParam = query && query.length > 0 ? `%${query}%` : undefined;
 
+      // TODO PC26: a filter key that is not a real column of the table
+      // resolved to column(schema, key) === undefined, and drizzle crashed
+      // on it -> HTTP 500. Measured on the settings/editable page: the
+      // ApiEntry dialog's search box (hardcoded filterKeys ["name"]) hit
+      // customer.simpleSearch with "Jan" -> 500, because customers has no
+      // name column. Mirror the PC10 guard below for the sort path: keep
+      // only keys whose column exists. When every key is invalid the search
+      // is inert (or() over an empty list -> undefined -> no WHERE -> all
+      // rows) instead of crashing; every production caller passes real
+      // columns, so their behavior is unchanged.
       const search = queryParam
-        ? keys.map((key) => ilike(column(schema, key), queryParam))
+        ? keys
+            .filter((key) => column(schema, key) !== undefined)
+            .map((key) => ilike(column(schema, key), queryParam))
         : [];
 
       // TODO PC10: a sort id that is not a real column of the table

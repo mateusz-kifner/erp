@@ -64,7 +64,12 @@ function TestDrawer() {
           </DrawerHeader>
           <DrawerFooter>
             <Button>Submit</Button>
-            <DrawerClose>
+            {/* TODO PC26: asChild was missing here (the file's other two
+            drawers pass it) — DrawerClose rendered its own <button> around
+            the Cancel <Button>: invalid nested buttons plus two
+            validateDOMNesting console errors when the drawer opens
+            (measured). */}
+            <DrawerClose asChild>
               <Button variant="outline">Cancel</Button>
             </DrawerClose>
           </DrawerFooter>

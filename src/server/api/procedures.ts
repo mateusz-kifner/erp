@@ -188,10 +188,23 @@ export function createProcedureSimpleSearch<TSchema extends schemaType>(
 
       const queryParam = query && query.length > 0 ? `%${query}%` : undefined;
 
+      // TODO PC26: same defect as the new tree's copy — a filter key that is
+      // not a real column resolved to schema[key] === undefined, and drizzle
+      // crashed on it (HTTP 500). Measured on the settings/editable ApiEntry
+      // dialog: searching "Jan" -> customer.simpleSearch 500 (the demo
+      // hardcodes columns ["name"], but customers has no name column).
+      // Mirror the PC10 guard below: keep only keys whose column exists.
+      // When every key is invalid the search is inert (no WHERE -> all rows)
+      // instead of crashing.
       const search = queryParam
-        ? keys.map((key) =>
-            ilike(schema[key as keyof typeof schema.$inferSelect], queryParam),
-          )
+        ? keys
+            .filter(
+              (key) =>
+                schema[key as keyof typeof schema.$inferSelect] !== undefined,
+            )
+            .map((key) =>
+              ilike(schema[key as keyof typeof schema.$inferSelect], queryParam),
+            )
         : [];
 
       // TODO PC10: same defect as the new tree's copy — a sort id that is

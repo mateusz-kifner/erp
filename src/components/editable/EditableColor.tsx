@@ -161,6 +161,15 @@ const EditableColor = (props: EditableColorProps) => {
 
   useEffect(() => {
     const valueObj = tinycolor(value);
+    // TODO PC26: same defect as the new tree's copy — tinycolor(undefined/"")
+    // is invalid, but its toHsv() still returns {h:0,s:0,v:0}, and equalHSV's
+    // low-saturation branch matches the initial picker state, so mounting with
+    // an empty value wrote "#000000" into the field (measured: the
+    // settings/editable color field turned black after a pure focus cycle; the
+    // first EditableArrayColor item on the tests page rendered #000000). An
+    // invalid value has nothing to sync — the empty field is already handled
+    // (colorText null -> red border) — so skip it.
+    if (!valueObj.isValid()) return;
     const valueHSV = { ...valueObj.toHsv(), h: valueObj.toHsv().h / 360 };
     if (equalHSV(valueHSV, color)) {
       setColorViaHSVObj(valueHSV);
