@@ -93,7 +93,10 @@ const App: AppType<{ session: Session | null }> = ({
 
   useEffect(() => {
     try {
-      const userFlags: any = JSON.parse(localStorage.getItem("flags") ?? "");
+      // TODO PC16: `?? ""` fed JSON.parse an empty string — measured 2 noise
+      // lines on every fresh load with no flags stored. `"{}"` parses to the
+      // same "no flags" result the catch branch produced.
+      const userFlags: any = JSON.parse(localStorage.getItem("flags") ?? "{}");
       const rootFlags = userFlags?.root;
 
       if (typeof rootFlags?.zoom_level === "string") {

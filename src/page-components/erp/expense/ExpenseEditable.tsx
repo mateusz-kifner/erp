@@ -13,6 +13,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogTitle,
 } from "@/components/ui/AlertDialog";
 import Button from "@/components/ui/Button";
 import {
@@ -169,6 +170,13 @@ function ExpenseEditable(props: ExpenseEditableProps) {
       <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
+            {/* TODO PC8: Radix console.errors "requires an AlertDialogTitle"
+                when the alert dialog has none (measured on every entity
+                page). sr-only keeps the look; the string mirrors this
+                page's own delete menu item. */}
+            <AlertDialogTitle className="sr-only">
+              {t.delete} {t.expense.singular}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {t.operation_not_reversible}
             </AlertDialogDescription>

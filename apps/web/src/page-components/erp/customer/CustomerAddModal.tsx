@@ -13,7 +13,8 @@ import { IconPlus } from "@tabler/icons-react"
 import EditableApiEntry from "@/components/editable/EditableApiEntry"
 import EditableText from "@/components/editable/EditableText"
 import Button from "@/components/ui/Button"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/Dialog"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/Dialog"
+import { useTranslation } from "@bluevoid/i18n"
 import type { CustomerWithRelations } from "@bluevoid/customer"
 import { trpc } from "@/lib/trpc"
 import _ from "lodash"
@@ -27,6 +28,7 @@ interface CustomerAddModalProps {
 const defaultData = { username: "Klient", template: null }
 
 const CustomerAddModal = ({ opened, onClose }: CustomerAddModalProps) => {
+  const t = useTranslation()
   const [data, setData] = useState<{
     username: string
     template: Partial<CustomerWithRelations> | null
@@ -45,6 +47,12 @@ const CustomerAddModal = ({ opened, onClose }: CustomerAddModalProps) => {
     <Dialog open={opened} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogTitle>Utwórz nowego klienta</DialogTitle>
+        {/* TODO PC8: Radix console.warns "Missing Description or
+            aria-describedby={undefined}" without one (measured). sr-only
+            keeps the look; the string is the modal's own action. */}
+        <DialogDescription className="sr-only">
+          {t.add} {t.customer.singular}
+        </DialogDescription>
         <div className="flex flex-col gap-2">
           <Editable
             data={data}

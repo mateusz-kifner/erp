@@ -227,7 +227,13 @@ function SigninPage({
 
   return (
     <div className="flex h-screen w-full flex-col items-center justify-center">
-      <div className="flex w-[30rem] flex-col gap-4 rounded border border-stone-600 border-solid bg-stone-800 p-8">
+      {/* TODO PC4: the fixed 30rem card overflows a phone viewport
+          (measured: 480px card in a 375px window clipped its sides);
+          max-w-full keeps the desktop size and lets narrow screens
+          shrink the card — the exact VerifyRequestPage PC4 fix. The
+          non-demo branch is unreachable in the DEMO=true deployment
+          (recorded), but the card is one class away from correct. */}
+      <div className="flex w-[30rem] max-w-full flex-col gap-4 rounded border border-stone-600 border-solid bg-stone-800 p-8">
         <img
           src="/logo.png"
           alt="BlueVoid ERP"

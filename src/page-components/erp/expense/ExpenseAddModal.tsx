@@ -5,7 +5,8 @@ import { IconPlus } from "@tabler/icons-react";
 import EditableApiEntry from "@/components/editable/EditableApiEntry";
 import EditableText from "@/components/editable/EditableText";
 import Button from "@/components/ui/Button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/Dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/Dialog";
+import useTranslation from "@/hooks/useTranslation";
 import type { Expense } from "@/server/api/expense/validator";
 import { trpc } from "@/utils/trpc";
 import _ from "lodash";
@@ -22,6 +23,7 @@ const defaultExpense: {
 } = { expenseName: "Wydatek", template: null };
 
 const ExpenseAddModal = ({ opened, onClose }: ExpenseAddModalProps) => {
+  const t = useTranslation();
   const [data, setData] = useState(defaultExpense);
   const [error, setError] = useState<string | null>(null);
   const { mutateAsync: createExpense } = trpc.expense.create.useMutation();
@@ -37,6 +39,12 @@ const ExpenseAddModal = ({ opened, onClose }: ExpenseAddModalProps) => {
     <Dialog open={opened} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogTitle>Utwórz nowy wydatek</DialogTitle>
+        {/* TODO PC8: Radix console.warns "Missing Description or
+            aria-describedby={undefined}" without one (measured). sr-only
+            keeps the look; the string is the modal's own action. */}
+        <DialogDescription className="sr-only">
+          {t.add} {t.expense.singular}
+        </DialogDescription>
         <Editable
           data={data}
           onSubmit={(key, val) => {

@@ -21,6 +21,7 @@ import api from "@/hooks/api";
 import { getQueryKey } from "@trpc/react-query";
 import { trpc } from "@/utils/trpc";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { addressToString } from "@/server/api/address/utils";
 import { useFlag } from "@/hooks/useFlag";
 
@@ -262,6 +263,11 @@ const EditableAddress = (props: EditableAddressProps) => {
   const { mutateAsync: update } = api.address.useUpdate({
     onSuccess: (data) => {
       queryClient.setQueryData(addressGetByIdKey, data);
+    },
+    // TODO PC11: same fix as the new app — over-cap edits (varchar 255 ->
+    // zod too_big 400) died in `.catch(console.log)` with no user signal.
+    onError: () => {
+      toast("Nie udało się zapisać zmian");
     },
   });
 

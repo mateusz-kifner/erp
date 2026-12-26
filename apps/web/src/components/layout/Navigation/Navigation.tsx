@@ -202,7 +202,14 @@ function Navigation() {
             id="NavigationPortalTarget"
             ref={ref}
             className={cn(
-              "border-r",
+              // TODO PC14: base overflow-y-auto. The outer nav container is
+              // overflow-hidden and h-screen; a tall portal page (measured:
+              // product list in a 500px-tall viewport, navScrollMax 125)
+              // stretched this target past the container and the pagination
+              // was clipped and unreachable. Scrolling on the target keeps
+              // the header fixed and makes every portal row reachable; at
+              // comfortable heights there is nothing to scroll (unchanged).
+              "overflow-y-auto border-r",
               hasChildren && "relative z-30 flex grow flex-col",
               mobileOpen ? "w-full" : "w-[32rem]"
             )}

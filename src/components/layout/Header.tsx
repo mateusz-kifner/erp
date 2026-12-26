@@ -37,7 +37,10 @@ const Header = () => {
               <IconMenu2 />
             </Button>
           )}
-          <div className="flex w-[5.5rem] items-center justify-center">
+          {/* TODO PC5: same fix as the new app's Header — the 5.5rem box
+              matches the desktop rail, but on mobile the rail is hidden and
+              the cluster clipped (measured: gearRight 392 > 375 at 375px). */}
+          <div className="flex w-14 items-center justify-center md:w-[5.5rem]">
             <Link href="/erp/task" className="cursor-default">
               <img
                 src="/assets/logo_micro.png"

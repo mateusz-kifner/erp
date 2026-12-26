@@ -202,7 +202,10 @@ function Navigation() {
             id="NavigationPortalTarget"
             ref={ref}
             className={cn(
-              "border-r",
+              // TODO PC14: same fix as the new app — overflow-y-auto so a
+              // tall portal page scrolls inside the target instead of being
+              // clipped by the overflow-hidden h-screen nav container.
+              "overflow-y-auto border-r",
               hasChildren && "relative z-30 flex grow flex-col",
               mobileOpen ? "w-full" : "w-[32rem]",
             )}

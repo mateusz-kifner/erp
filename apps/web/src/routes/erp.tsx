@@ -69,7 +69,11 @@ function ErpLayout() {
   useEffect(() => {
     // zoom_level flag → html font-size (legacy _app effect)
     try {
-      const userFlags: unknown = JSON.parse(localStorage.getItem("flags") ?? "")
+      // TODO PC16: `?? ""` fed JSON.parse an empty string — measured 2 noise
+      // lines ("[erp layout]: could not load flags" + the SyntaxError) on
+      // every fresh load with no flags stored. `"{}"` parses to the same
+      // "no flags" result the catch branch produced.
+      const userFlags: unknown = JSON.parse(localStorage.getItem("flags") ?? "{}")
       const rootFlags = (userFlags as { root?: { zoom_level?: unknown } }).root
       if (typeof rootFlags?.zoom_level === "string") {
         const html = document.getElementsByTagName("html")[0]

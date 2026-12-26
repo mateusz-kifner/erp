@@ -26,9 +26,17 @@ export const UserContextProvider = ({ children }: { children: ReactNode }) => {
     key: "user-debug",
     defaultValue: false,
   })
+  // TODO PC29: default 1 (dark), not 0. The shells map a missing stored
+  // theme to dark (`theme === "0" ? "light" : "dark"`), but mantine's
+  // useLocalStorage writes its defaultValue into storage on mount — and
+  // the provider's child effect runs BEFORE the parent route's theme-init
+  // effect reads storage. Measured on a fresh profile: storage became "0"
+  // and /erp painted light, contradicting the shell's missing->dark
+  // mapping. Persisting 1 keeps the stored default and the shell fallback
+  // in agreement (toggleTheme still flips 1 -> 0 on first use).
   const [theme, setTheme] = useLocalStorage<number>({
     key: "user-theme",
-    defaultValue: 0,
+    defaultValue: 1,
   })
 
   const [mobileOpen, setMobileOpen] = useState<boolean>(false)

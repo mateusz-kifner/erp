@@ -72,7 +72,13 @@ const Header = () => {
               <IconMenu2 />
             </Button>
           )}
-          <div className="flex w-[5.5rem] items-center justify-center">
+          {/* TODO PC5: the 5.5rem (88px) box matches the desktop nav rail
+              width, but on mobile the rail is hidden — the box was dead
+              space and the action cluster clipped (measured at 375px:
+              gearRight 392 > 375, a 17px clip of the settings gear).
+              w-14 saves 32px on mobile only; the desktop #HeaderTabs calc
+              below uses 5.5rem only when !isMobile, so it is untouched. */}
+          <div className="flex w-14 items-center justify-center md:w-[5.5rem]">
             <Link to="/erp/task" className="cursor-default">
               <img
                 src="/assets/logo_micro.png"
@@ -99,7 +105,12 @@ const Header = () => {
               buttonVariants({ size: "icon", variant: "outline" }),
               "rounded-full border-stone-800 bg-stone-800 hover:bg-stone-700 hover:text-stone-50"
             )}
-            aria-label="Czaty"
+            // TODO PC20: was the hardcoded Polish "Czaty" — under the en
+            // locale the link announced itself in Polish (measured:
+            // htmlLang "en", aria-label "Czaty"). t.chat.title is the
+            // same string under pl ("Czaty") and localized under en
+            // ("Chats").
+            aria-label={t.chat.title}
           >
             <IconMessageCircle2 className="stroke-gray-200" />
           </Link>

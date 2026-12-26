@@ -160,7 +160,9 @@ function InputColor(props: InputColorProps) {
 
   return (
     <div className={"relative flex w-[388px] flex-col gap-3 p-3"}>
-      <div className={`flex gap-3${openPalette ? "overflow-hidden" : ""}`}>
+      // TODO PC15: missing space — `flex gap-3overflow-hidden` was one
+      // invalid class, so the palette-open state never applied.
+      <div className={`flex gap-3 ${openPalette ? "overflow-hidden" : ""}`}>
         <ColorArea
           value={getHSV()}
           onChange={(color) => {

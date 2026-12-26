@@ -5,7 +5,8 @@ import { IconPlus } from "@tabler/icons-react";
 import EditableApiEntry from "@/components/editable/EditableApiEntry";
 import EditableText from "@/components/editable/EditableText";
 import Button from "@/components/ui/Button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/Dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/Dialog";
+import useTranslation from "@/hooks/useTranslation";
 import type { OrderWithoutRelations } from "@/server/api/order/validator";
 import _ from "lodash";
 import Editable from "@/components/editable/Editable";
@@ -23,6 +24,7 @@ const defaultOrder: {
 } = { orderName: "Zamówienie", template: null };
 
 const OrderAddModal = ({ opened, onClose }: OrderAddModalProps) => {
+  const t = useTranslation();
   const [data, setData] = useState(defaultOrder);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +53,12 @@ const OrderAddModal = ({ opened, onClose }: OrderAddModalProps) => {
     <Dialog open={opened} onOpenChange={() => onClose()}>
       <DialogContent>
         <DialogTitle>Utwórz nowe zamówienie</DialogTitle>
+        {/* TODO PC8: Radix console.warns "Missing Description or
+            aria-describedby={undefined}" without one (measured). sr-only
+            keeps the look; the string is the modal's own action. */}
+        <DialogDescription className="sr-only">
+          {t.add} {t.order.singular}
+        </DialogDescription>
         <Editable
           data={data}
           onSubmit={(key, val) => {

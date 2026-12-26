@@ -5,7 +5,8 @@ import { IconPlus } from "@tabler/icons-react"
 import EditableApiEntry from "@/components/editable/EditableApiEntry"
 import EditableText from "@/components/editable/EditableText"
 import Button from "@/components/ui/Button"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/Dialog"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/Dialog"
+import { useTranslation } from "@bluevoid/i18n"
 import type { Product } from "@bluevoid/product"
 import _ from "lodash"
 import Editable from "@/components/editable/Editable"
@@ -22,6 +23,7 @@ const defaultProduct: {
 } = { template: null, productName: "Produkt" }
 
 const ProductAddModal = ({ opened, onClose }: ProductAddModalProps) => {
+  const t = useTranslation()
   const [data, setData] = useState(defaultProduct)
   const [error, setError] = useState<string | null>(null)
   const { createProductAsync } = api.product.useCreate()
@@ -37,6 +39,12 @@ const ProductAddModal = ({ opened, onClose }: ProductAddModalProps) => {
     <Dialog open={opened} onOpenChange={() => onClose()}>
       <DialogContent>
         <DialogTitle>Utwórz nowy produkt</DialogTitle>
+        {/* TODO PC8: Radix console.warns "Missing Description or
+            aria-describedby={undefined}" without one (measured). sr-only
+            keeps the look; the string is the modal's own action. */}
+        <DialogDescription className="sr-only">
+          {t.add} {t.product.singular}
+        </DialogDescription>
         <Editable
           data={data}
           onSubmit={(key, val) => {

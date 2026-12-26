@@ -94,7 +94,9 @@ const EditableDateTime = (props: EditableDateTimeProps) => {
 
   return (
     <div
-      className={`flex-grow${collapse ? "flex items-center" : ""}`}
+      // TODO PC15: missing space — `flex-growflex items-center` was one
+      // invalid class, so the collapse row never got `flex items-center`.
+      className={`flex-grow ${collapse ? "flex items-center" : ""}`}
       // onClick={() => !disabled && setFocus(true)}
       // onFocus={() => !disabled && setFocus(true)}
       // onBlur={handleBlurForInnerElements(() => setFocus(false))}

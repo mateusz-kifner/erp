@@ -21,6 +21,7 @@ import api from "@/hooks/api"
 import { getQueryKey } from "@trpc/react-query"
 import { trpc } from "@/lib/trpc"
 import { useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 // Subpath import — the "@" barrel would pull the postgres driver into
 // the browser bundle (see features/address/src/index.ts).
 import { addressToString } from "@bluevoid/address/utils"
@@ -256,6 +257,14 @@ const EditableAddress = (props: EditableAddressProps) => {
   const { mutateAsync: update } = api.address.useUpdate({
     onSuccess: (data) => {
       queryClient.setQueryData(addressGetByIdKey, data)
+    },
+    // TODO PC11: over-cap edits (varchar 255 -> zod too_big 400) died in
+    // `.catch(console.log)` below with no user signal — measured: a 300-char
+    // city 400'd, the toast list stayed empty and the field kept the unsaved
+    // value. Same silent-fault class as the PC15 ProductEditable fix; the
+    // `.catch` stays so the rejection is still logged (PC15 precedent).
+    onError: () => {
+      toast("Nie udało się zapisać zmian")
     },
   })
 

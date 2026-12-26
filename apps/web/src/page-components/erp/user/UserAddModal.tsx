@@ -21,7 +21,8 @@ import { IconPlus } from "@tabler/icons-react"
 import Editable from "@/components/editable/Editable"
 import EditableText from "@/components/editable/EditableText"
 import Button from "@/components/ui/Button"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/Dialog"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/Dialog"
+import { useTranslation } from "@bluevoid/i18n"
 import { trpc } from "@/lib/trpc"
 
 interface UserAddModalProps {
@@ -32,6 +33,7 @@ interface UserAddModalProps {
 const defaultData = { username: "", email: "" }
 
 const UserAddModal = ({ opened, onClose }: UserAddModalProps) => {
+  const t = useTranslation()
   const [data, setData] = useState<{ username: string; email: string }>(
     defaultData,
   )
@@ -50,6 +52,12 @@ const UserAddModal = ({ opened, onClose }: UserAddModalProps) => {
     <Dialog open={opened} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogTitle>Utwórz nowego pracownika</DialogTitle>
+        {/* TODO PC8: Radix console.warns "Missing Description or
+            aria-describedby={undefined}" without one (measured). sr-only
+            keeps the look; the string is the modal's own action. */}
+        <DialogDescription className="sr-only">
+          {t.add} {t.user.singular}
+        </DialogDescription>
         <Editable
           data={data}
           onSubmit={(key, val) => {

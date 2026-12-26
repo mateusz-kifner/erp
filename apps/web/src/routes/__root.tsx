@@ -89,6 +89,22 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     <html lang={locale}>
       <head>
         <HeadContent />
+        {/* TODO PC29: theme init BEFORE first paint. The stored `user-theme`
+            class was only added by route effects (routes/index, auth, erp)
+            after mount — measured: first observed html class at 453ms, and
+            the 404/ErrorPage surface (rendered inside this root document but
+            outside every themed route) never ran any init, so a dark user got
+            a white page there. This blocking inline script mirrors the shell
+            mapping (`theme === "0" ? "light" : "dark"`, missing -> dark) and
+            runs before the first paint on every route, including 404/500.
+            The route effects stay (idempotent classList.add). New-app only:
+            the legacy tree has no _document.tsx and is frozen. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{var t=localStorage.getItem("user-theme");document.documentElement.classList.add(t==="0"?"light":"dark")}catch(e){}',
+          }}
+        />
       </head>
       <body>
         <TrpcProvider>{children}</TrpcProvider>

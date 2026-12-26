@@ -26,9 +26,13 @@ export const UserContextProvider = ({ children }: { children: ReactNode }) => {
     key: "user-debug",
     defaultValue: false,
   });
+  // TODO PC29: default 1 (dark), not 0 — same fix as the new app's
+  // `apps/web/src/context/userContext.tsx` (mantine writes the stored
+  // default on mount before the route's theme-init reads it; the shells
+  // map a missing theme to dark, so persisting 0 contradicted that).
   const [theme, setTheme] = useLocalStorage<number>({
     key: "user-theme",
-    defaultValue: 0,
+    defaultValue: 1,
   });
 
   const [mobileOpen, setMobileOpen] = useState<boolean>(false);
